@@ -94,6 +94,8 @@ public sealed partial class Core(string mc, string data)
         {
             var update = Path.Combine(dir, "NoRiskClient", "standalone-update.properties"); // sonst tauscht der Mod seine Datei selbst aus, und Flint kennt sie nicht mehr
             if (!File.Exists(update)) WriteAtomic(update, "autoUpdate=false\n");
+            foreach (var o in new[] { "resourcepacks", "screenshots", "shaderpacks" }) // leere Ordner ersetzt er durch Verknüpfungen, falls jemand die Java-Argumente ändert
+                if (Directory.CreateDirectory(Path.Combine(dir, o)) is { LinkTarget: null } d && !d.EnumerateFileSystemInfos().Any()) File.WriteAllText(Path.Combine(d.FullName, ".flint"), "");
             const string taste = "key_norisk.ui.modules:"; // liegt sonst wie Flints Menü auf Rechts-Shift und wäre nicht zu öffnen
             var alt = File.ReadAllText(options); // ohne version-Zeile hält Minecraft die Datei für uralt und versteht nur die Zahl, beim Namen verwirft es alle Einstellungen
             if (!alt.Contains(taste)) File.AppendAllText(options, (alt.EndsWith('\n') ? "" : "\n") + taste + (InRange(p.V.Id, "1.13", "") && ("\n" + alt).Contains("\nversion:") ? "key.keyboard.right.control" : "157") + "\n");
@@ -247,7 +249,7 @@ public sealed partial class Core(string mc, string data)
             var bytes = Resource(n); var file = Path.Combine(data, n);
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
-        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V), p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} -Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false " : "");
+        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} " : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
     }
 
     /// <summary>Trägt das Profil ein und macht es zum zuletzt benutzten, damit der Launcher es vorauswählt.</summary>
