@@ -42,7 +42,7 @@ public sealed class Pixel : FrameworkElement
 
     double Punkt { get { var d = VisualTreeHelper.GetDpi(this).DpiScaleX; return Math.Max(1, Math.Round(Größe * d)) / d; } }
 
-    static (int Width, int[] Rows) Glyph(char c) => c == ' ' ? (3, []) : Glyphs.TryGetValue(c, out var g) ? g : Glyphs['?'];
+    internal static (int Width, int[] Rows) Glyph(char c) => c == ' ' ? (3, []) : Glyphs.TryGetValue(c, out var g) ? g : Glyphs['?'];
 
     protected override Size MeasureOverride(Size _) => new(Math.Max(0, (Text ?? "").Sum(c => Glyph(c).Width + 1) - 1) * Punkt, ((Text ?? "").Any(Icons.ContainsKey) ? 9 : 7) * Punkt);
 

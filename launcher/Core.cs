@@ -292,7 +292,7 @@ public sealed partial class Core(string mc, string data)
     // ---- Texturen und Skin ----
 
     static string[] TextureFiles => [.. Blöcke.Concat("loom_front anvil smithing_table_front snow dirt spruce_log spruce_log_top spruce_leaves nether_portal campfire_fire campfire_log campfire_log_lit lantern".Split(' ')).Select(n => $"textures/block/{n}.png"),
-        "textures/entity/fox/fox.png", "textures/entity/player/wide/steve.png", "textures/environment/celestial/moon/full_moon.png", "models/block/template_campfire.json", "models/block/template_lantern.json"];
+        "textures/entity/player/wide/steve.png", "textures/environment/celestial/moon/full_moon.png", "models/block/template_campfire.json", "models/block/template_lantern.json"];
 
     /// <summary>Ordner mit den Minecraft-Texturen für die Startseite und die Profilbilder. Sie kommen aus einer Minecraft-Datei auf diesem PC, gibt es keine passende, einmalig von Mojang. Flint selbst enthält keine.</summary>
     public async Task<string> Textures()

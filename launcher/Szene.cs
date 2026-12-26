@@ -9,7 +9,7 @@ using System.Windows.Media.Media3D;
 
 namespace FlintClient;
 
-/// <summary>Die Startseite: eine verschneite Lichtung aus echten Minecraft-Blöcken mit deiner Figur am Lagerfeuer. Texturen und Modelle liest Core.Textures aus der Minecraft-Datei auf diesem PC, Flint liefert keine mit.</summary>
+/// <summary>Die Startseite: Silvester auf einer Lichtung aus echten Minecraft-Blöcken, mit deiner Figur am Lagerfeuer, einem Otter und Feuerwerk. Texturen und Modelle liest Core.Textures aus der Minecraft-Datei auf diesem PC, Flint liefert keine mit.</summary>
 public sealed class Szene : Grid
 {
     enum Block { Luft, Schnee, Erde, Stein, Stamm, StammQuer, Nadeln, Obsidian }
@@ -24,7 +24,8 @@ public sealed class Szene : Grid
     readonly PointLight glut = new(Colors.Orange, Feuer + new Vector3D(.5, 1.5, 2.4)) { Range = 12, ConstantAttenuation = .6, LinearAttenuation = .12, QuadraticAttenuation = .05 };
     readonly ImageBrush flamme = Pinsel(), portal = Pinsel();
     readonly Model3DGroup figur = new();
-    readonly Himmel himmel = new(false), flocken = new(true);
+    readonly ScaleTransform3D jahr = new(1, 1, 1, -1.1, 5, -7);
+    readonly Himmel himmel = new(false), konfetti = new(true);
     BitmapSource[] flammen = [], wirbel = [];
     string ordner = "";
     double zeit, mausX, mausY;
@@ -44,7 +45,7 @@ public sealed class Szene : Grid
         var glühen = new MaterialGroup { Children = { new DiffuseMaterial(flamme), new EmissiveMaterial(flamme) } };
         Modell(alles, "template_campfire", Feuer, new() { ["#log"] = new DiffuseMaterial(Pinsel(Bilder("campfire_log")[0])), ["#lit_log"] = Leuchtet("campfire_log_lit", .5), ["#fire"] = glühen });
         Modell(alles, "template_lantern", new(1.55, 2, .15), new() { ["#lantern"] = Leuchtet("lantern", .7) });
-        Fuchs(alles);
+        Otter(alles); Jahr(alles);
         Schatten(alles, Spieler.X, Spieler.Z, 1.3); Schatten(alles, 3.1, 3.7, 1.5);
         figur.Transform = new Transform3DGroup { Children = { new ScaleTransform3D(.9375, .9375, .9375), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 24)), new TranslateTransform3D((Vector3D)Spieler) } };
         alles.Children.Add(figur);
@@ -53,7 +54,7 @@ public sealed class Szene : Grid
         alles.Children.Add(new GeometryModel3D(tor.Fertig(), new MaterialGroup { Children = { new DiffuseMaterial(portal), new EmissiveMaterial(portal) } })); // zuletzt, weil halb durchsichtig
         himmel.Mond = Größer(Bilder("full_moon")[0]);
         Children.Add(new Viewport3D { Camera = kamera, IsHitTestVisible = false, Children = { new ModelVisual3D { Content = alles } } });
-        Children.Add(flocken);
+        Children.Add(konfetti);
     }
 
     /// <summary>Fährt zum Blickwinkel einer Seite. Neben der großen Glasfläche bleibt dort links ein Streifen frei: für das Portal, das Lagerfeuer oder deine Figur.</summary>
@@ -71,13 +72,14 @@ public sealed class Szene : Grid
     public void Bewege(double dt)
     {
         zeit += dt;
-        himmel.Zeit = flocken.Zeit = zeit;
+        himmel.Zeit = konfetti.Zeit = zeit;
         if (flammen.Length == 0) return;
         double x = 0, y = 0;
         if (IsLoaded && ActualWidth > 0) { var maus = Mouse.GetPosition(this); x = Math.Clamp(maus.X / ActualWidth * 2 - 1, -1, 1); y = Math.Clamp(maus.Y / ActualHeight * 2 - 1, -1, 1); }
         mausX += (x - mausX) * Math.Min(1, dt * 3); mausY += (y - mausY) * Math.Min(1, dt * 3);
         var (o, b) = Kamera(); var nah = dt == 0 ? 1 : 1 - Math.Exp(-dt * 5);
         ort += (o - ort) * nah; blick += (b - blick) * nah;
+        jahr.ScaleX = jahr.ScaleY = jahr.ScaleZ = Math.Clamp((ort.Z - 12.8) / 3, 0, 1); // nur auf der Startseite, sonst steht es hinter dem Schriftzug
         kamera.Position = ort + new Vector3D(mausX * .5, mausY * -.25, 0); kamera.LookDirection = blick - kamera.Position;
         kopfY.Angle = mausX * 40 - 14; kopfX.Angle = mausY * 18; // schaut zum Mauszeiger
         armR.Angle = Math.Sin(zeit * 1.2) * 3; armL.Angle = -armR.Angle;
@@ -88,7 +90,7 @@ public sealed class Szene : Grid
 
     // ---- Welt ----
 
-    static double Zufall(int a, int b, int c = 0) { var h = unchecked((uint)(a * 374761393 + b * 668265263 + c * 1274126177)); h = unchecked((h ^ h >> 13) * 1274126177); return (h ^ h >> 16) % 1000 / 1000d; }
+    internal static double Zufall(int a, int b, int c = 0) { var h = unchecked((uint)(a * 374761393 + b * 668265263 + c * 1274126177)); h = unchecked((h ^ h >> 13) * 1274126177); return (h ^ h >> 16) % 1000 / 1000d; }
 
     static int Höhe(int x, int z) => x is >= 2 and <= 7 && z is >= -7 and <= -3 ? 0 : (int)Math.Round(Math.Max(0, (Math.Sqrt(x * x + (z - 2) * (z - 2)) - 6) * .2 + .9 * Math.Sin(x * .37 + 1) * Math.Cos(z * .42)) * (z > 3 ? .3 : 1));
 
@@ -98,7 +100,7 @@ public sealed class Szene : Grid
         for (var x = 3; x <= 6; x++) for (var y = 1; y <= 5; y++) if (x is 3 or 6 || y is 1 or 5) welt[(x, y, -5)] = Block.Obsidian;
         welt[(1, 1, 0)] = welt[(0, 1, 0)] = Block.StammQuer; // zum Sitzen
         foreach (var (x, z) in new[] { (-5, 0), (-6, 0), (7, 1), (-3, -4) }) welt[(x, Höhe(x, z) + 1, z)] = Block.Stein;
-        foreach (var (x, z, h) in new[] { (-7, 0, 7), (-10, -3, 8), (-7, -7, 6), (-13, -8, 7), (-12, 2, 7), (-4, -13, 6), (1, -10, 6), (5, -13, 6), (10, -3, 7), (12, -7, 7), (11, 1, 7), (14, -1, 8) }) Fichte(x, Höhe(x, z) + 1, z, h);
+        foreach (var (x, z, h) in new[] { (-7, 0, 7), (-10, -3, 8), (-13, -8, 7), (-12, 2, 7), (10, -3, 7), (12, -7, 7), (11, 1, 7), (14, -1, 8) }) Fichte(x, Höhe(x, z) + 1, z, h);
     }
 
     /// <summary>Baut eine Fichte wie Minecraft selbst: von oben wechseln schmale und immer breitere Lagen.</summary>
@@ -231,17 +233,37 @@ public sealed class Szene : Grid
         T(-4 - arm, 12, -2, arm, 12, 4, 40, 32, rechts, .25); T(4, 12, -2, arm, 12, 4, 48, 48, links, .25);
     }
 
-    /// <summary>Maße wie in Minecrafts Fuchsmodell</summary>
-    void Fuchs(Model3DGroup g)
+    /// <summary>Eigener Otter, auch das Fell ist gerechnet, dafür braucht es keine Bilddatei.</summary>
+    static void Otter(Model3DGroup g)
     {
-        var stoff = new DiffuseMaterial(Pinsel(Größer(Bilder("fox", false)[0])));
-        var fuchs = new Model3DGroup { Transform = new Transform3DGroup { Children = { new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), -52)), new TranslateTransform3D(3.1, 1, 3.7) } } };
-        var liegt = new Transform3DGroup { Children = { new RotateTransform3D(new AxisAngleRotation3D(new(1, 0, 0), 90)), new TranslateTransform3D(0, .5, 6 / 16d) } };
-        void T(double x, double y, double z, double b, double h, double t, int u, int v, Transform3D? d = null) => Teil(fuchs, stoff, 48, 32, new(x, y, z), new(b, h, t), u, v, 0, d);
-        T(-3, 0, -8, 2, 6, 2, 13, 24); T(1, 0, -8, 2, 6, 2, 4, 24); T(-3, 0, -1, 2, 6, 2, 13, 24); T(1, 0, -1, 2, 6, 2, 4, 24); // Beine
-        T(-3, -15, -2.5, 6, 11, 6, 24, 15, liegt); T(-2, -24, -3, 4, 9, 5, 30, 0, liegt); // Körper, Schwanz
-        T(-4, 3.5, 2, 8, 6, 6, 1, 5); T(-4, 9.5, 6, 2, 2, 1, 8, 1); T(2, 9.5, 6, 2, 2, 1, 15, 1); T(-2, 3.49, 8, 4, 2, 3, 6, 18); // Kopf, Ohren, Schnauze
-        g.Children.Add(fuchs);
+        static Material Fell(int r, int gr, int b, double flecken = .25) => new DiffuseMaterial(Pinsel(Größer(Male(64, 64, (x, y) => { var h = 1 - flecken * Zufall(x, y, r); return 255 << 24 | (int)(r * h) << 16 | (int)(gr * h) << 8 | (int)(b * h); }))));
+        Material braun = Fell(142, 90, 68), dunkel = Fell(94, 58, 48), hell = Fell(240, 222, 206, .14), schwarz = Fell(26, 20, 26), weiß = Fell(255, 255, 255, 0);
+        static Transform3D Kippe(double grad, double x, double y, double z, double ax = 1, double az = 0) => new RotateTransform3D(new AxisAngleRotation3D(new(ax, 0, az), grad), new Point3D(x / 16, y / 16, z / 16));
+        var otter = new Model3DGroup { Transform = new Transform3DGroup { Children = { new ScaleTransform3D(1.3, 1.3, 1.3), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), -56)), new TranslateTransform3D(3.1, 1, 3.7) } } };
+        void T(Material stoff, double x, double y, double z, double b, double h, double t, Transform3D? d = null) => Teil(otter, stoff, 64, 64, new(x, y, z), new(b, h, t), 0, 0, 0, d);
+        T(braun, -3, 2.5, -7, 6, 5.5, 12); T(hell, -2.3, 2.4, 4.4, 4.6, 5, 1); T(braun, -2.6, 5.5, 1, 5.2, 4, 6, Kippe(-30, 0, 6, 2)); // Körper, Brust, Hals
+        T(braun, -2.2, 4, -13, 4.4, 3.6, 7, Kippe(-24, 0, 6, -6.5)); T(dunkel, -1.5, 4.5, -18, 3, 2.6, 6, Kippe(-24, 0, 6, -6.5)); // Schwanz
+        foreach (var x in new[] { -3.6, 1 }) { T(dunkel, x, 0, 1.6, 2.6, 4, 2.8); T(dunkel, x, 0, 3, 2.6, 1, 2.4); T(dunkel, x, 0, -6.4, 2.6, 4, 2.8); T(dunkel, x, 0, -5, 2.6, 1, 2.4); } // Beine, Pfoten
+        T(braun, -3.6, 7, 3.6, 7.2, 6, 6.4); T(hell, -3.7, 6.9, 6.4, 7.4, 2.4, 3.7); T(hell, -2.4, 7, 9.8, 4.8, 3, 1.8); T(schwarz, -1.1, 9, 11.2, 2.2, 1.3, .7); // Kopf, Backen, Schnauze, Nase
+        foreach (var s in new[] { -1, 1 })
+        {
+            T(dunkel, s * 3.6 - .6, 11.3, 5, 1.2, 1.5, 1.3); T(schwarz, s * 2.75 - .75, 9.5, 9.7, 1.5, 1.6, .5); T(weiß, s * 2.75 - .1, 10.4, 10, .6, .6, .3); // Ohr, Auge, Glanz
+            for (var i = -1; i <= 1; i++) T(hell, s * 4 - 1.8, 8.4 + i * .8, 10, 3.6, .3, .2, Kippe(s * i * 14, s * 2.2, 8.4 + i * .8, 10, 0, 1)); // Schnurrhaare
+        }
+        g.Children.Add(otter);
+    }
+
+    /// <summary>Das Jahr, das gerade beginnt, in der Pixelschrift aus kleinen Leuchtsteinen. Ab Juli zählt schon das nächste.</summary>
+    void Jahr(Model3DGroup g)
+    {
+        var f = new Flächen(); const double n = .24; double x = -3.9;
+        foreach (var c in DateTime.Now.AddMonths(6).Year.ToString())
+        {
+            var (breit, zeilen) = Pixel.Glyph(c);
+            for (var y = 0; y < zeilen.Length; y++) for (var i = 0; i < breit; i++) if ((zeilen[y] >> 8 - i & 1) == 1) for (var s = 0; s < 6; s++) f.Seite(s, new(x + i * n, 5.95 - y * n, -7), new(n, n, n), [new(0, 0), new(1, 0), new(1, 1), new(0, 1)]);
+            x += (breit + 1) * n;
+        }
+        g.Children.Add(new GeometryModel3D(f.Fertig(), Leuchtet("glowstone", .8)) { Transform = jahr });
     }
 
     // ---- Texturen ----
@@ -288,14 +310,16 @@ public sealed class Szene : Grid
     }
 }
 
-/// <summary>Nachthimmel hinter der Lichtung oder Schneeflocken davor</summary>
-public sealed class Himmel(bool flocken) : FrameworkElement
+/// <summary>Nachthimmel mit Feuerwerk hinter der Lichtung oder Konfetti davor</summary>
+public sealed class Himmel(bool konfetti) : FrameworkElement
 {
     static readonly Random Würfel = new(7);
-    readonly (double X, double Y, double S, double P)[] punkte = [.. Enumerable.Range(0, flocken ? 60 : 130).Select(_ => (Würfel.NextDouble(), Würfel.NextDouble(), Würfel.NextDouble(), Würfel.NextDouble() * 6.28))];
+    readonly (double X, double Y, double S, double P)[] punkte = [.. Enumerable.Range(0, konfetti ? 60 : 130).Select(_ => (Würfel.NextDouble(), Würfel.NextDouble(), Würfel.NextDouble(), Würfel.NextDouble() * 6.28))];
     static readonly Brush Nacht = new LinearGradientBrush(Color.FromRgb(9, 13, 24), Color.FromRgb(30, 42, 66), 90);
-    /// <summary>Weiß in 32 Deckkräften. PushOpacity legt für jeden Punkt eine Ebene in Fenstergröße an, das lastet eine Büro-Grafikkarte ganz aus.</summary>
-    static readonly Brush[] Weiß = [.. Enumerable.Range(0, 32).Select(i => { var b = new SolidColorBrush(Color.FromArgb((byte)(i * 255 / 31), 255, 255, 255)); b.Freeze(); return b; })];
+    /// <summary>Eine Farbe in 32 Deckkräften. PushOpacity legt für jeden Punkt eine Ebene in Fenstergröße an, das lastet eine Büro-Grafikkarte ganz aus.</summary>
+    static Brush[] Töne(byte r, byte g, byte b) => [.. Enumerable.Range(0, 32).Select(i => { var p = new SolidColorBrush(Color.FromArgb((byte)(i * 255 / 31), r, g, b)); p.Freeze(); return p; })];
+    static readonly Brush[] Weiß = Töne(255, 255, 255);
+    static readonly Brush[][] Bunt = [Töne(255, 205, 92), Töne(255, 98, 88), Töne(112, 226, 132), Töne(96, 178, 255), Töne(214, 128, 255), Töne(255, 146, 206)];
     ImageBrush? mond;
     double zeit;
     public double Zeit { set { zeit = value; InvalidateVisual(); } }
@@ -314,12 +338,32 @@ public sealed class Himmel(bool flocken) : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
-        if (!flocken) dc.DrawRectangle(Nacht, null, new(0, 0, w, h));
+        if (!konfetti) dc.DrawRectangle(Nacht, null, new(0, 0, w, h));
         foreach (var (x, y, s, p) in punkte)
         {
-            var deckt = flocken ? .35 + s * .45 : .3 + .3 * s + .25 * Math.Sin(zeit * (.4 + s) + p);
-            dc.DrawRectangle(Weiß[(int)(deckt * 31)], null, flocken ? new(((x + Math.Sin(zeit * .5 + p) * .01) % 1 + 1) % 1 * w, (y + zeit * (.02 + s * .03)) % 1 * h, 2 + Math.Floor(s * 2), 2 + Math.Floor(s * 2)) : new(Math.Round(x * w), Math.Round(y * h * .7), 2, 2));
+            var deckt = konfetti ? .45 + s * .45 : .3 + .3 * s + .25 * Math.Sin(zeit * (.4 + s) + p);
+            dc.DrawRectangle((konfetti ? Bunt[(int)(p * 99) % Bunt.Length] : Weiß)[(int)(deckt * 31)], null, konfetti ? new(((x + Math.Sin(zeit * .5 + p) * .01) % 1 + 1) % 1 * w, (y + zeit * (.02 + s * .03)) % 1 * h, 2 + Math.Floor(s * 3), 2 + Math.Floor((.5 + .5 * Math.Sin(zeit * 3 + p)) * 4)) : new(Math.Round(x * w), Math.Round(y * h * .7), 2, 2));
         }
+        if (!konfetti) Feuerwerk(dc, w, h);
         if (mond != null) dc.DrawRectangle(mond, null, new(Math.Round(w * .806) - 128, Math.Round(h / 2 - w * .246) - 128, 256, 256));
+    }
+
+    /// <summary>Fünf Raketen im Wechsel. Ort, Farbe und Größe hängen nur an ihrer Nummer und Runde, deshalb zeigt auch das Standbild ein Feuerwerk.</summary>
+    void Feuerwerk(DrawingContext dc, double w, double h)
+    {
+        var n = Math.Max(3, Math.Round(h / 220));
+        for (var i = 0; i < 5; i++)
+        {
+            double t = zeit / (3.4 + i * .45) + .3 + i * .17; var runde = (int)t; double s = t - runde, x = (.08 + .84 * Szene.Zufall(i, runde)) * w, y = (.09 + .2 * Szene.Zufall(i, runde, 1)) * h;
+            var farbe = Bunt[(i + runde) % Bunt.Length];
+            void Punkt(double px, double py, double deckt, Brush[] f) => dc.DrawRectangle(f[(int)(Math.Clamp(deckt, 0, 1) * 31)], null, new(Math.Round(px / n) * n, Math.Round(py / n) * n, n, n));
+            if (s < .22) { var hoch = 1 - Math.Pow(1 - s / .22, 2); for (var k = 0; k < 6; k++) Punkt(x, y + (h * .5 - y) * (1 - hoch) + k * n * 2, (1 - k / 6d) * (1 - hoch * .5), Bunt[0]); continue; }
+            double e = (s - .22) / .78, weit = (1 - Math.Pow(1 - e, 4)) * h * (.12 + .08 * Szene.Zufall(i, runde, 2));
+            for (var k = 0; k < 60; k++)
+            {
+                double winkel = k * 2.39996, r = weit * (k % 3 == 0 ? .5 : k % 3 == 1 ? .8 : 1), funkelt = e > .5 ? .5 + .5 * Math.Sin(zeit * 20 + k * 1.7) : 1;
+                for (var schweif = 0; schweif < 2; schweif++) Punkt(x + Math.Cos(winkel) * r * (1 - schweif * .12), y + Math.Sin(winkel) * r * (1 - schweif * .12) + e * e * h * .05, (1 - e * e) * funkelt * (1 - schweif * .5), k % 3 == 0 ? Weiß : farbe);
+            }
+        }
     }
 }

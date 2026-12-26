@@ -179,7 +179,7 @@ public partial class Hauptfenster : Window
         foreach (var x in new[] { PListe, PProfil }) Sichtbar(x, nr == 1 && ansicht == x);
         var dialog = nr == 1 && ansicht == Dialog;
         VersionsRaum.Height = Math.Clamp(ActualHeight - 400, 200, 350); PaketRaum.Height = VersionsRaum.Height + 30;
-        Sichtbar(POptionen, nr == 2); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null);
+        Sichtbar(POptionen, nr == 2); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
         Lava.Visibility = PProfil.Visibility == Visibility.Visible && !liste ? Visibility.Hidden : Visibility.Visible; // dort sitzt der Knopf oben beim Namen
         Blatt.Margin = new(nr == 1 && ActualWidth < 1200 ? 0 : 262, 74, 0, 86);
         Kennzahlen.Visibility = ActualHeight < 720 ? Visibility.Collapsed : Visibility.Visible;
@@ -696,10 +696,14 @@ public partial class Hauptfenster : Window
         var da = Installiert;
         Profilwahl.IsEnabled = Anlegen.IsEnabled = Schritte.IsEnabled = Karten.IsEnabled = Kacheln.IsEnabled = ModListe.IsEnabled = Fertig.IsEnabled = Einstellen.IsEnabled = KopfVersion.IsEnabled = KopfLoader.IsEnabled = KopfGruppe.IsEnabled = Weg.IsEnabled = an; Spielen.IsEnabled = an && P != null; Doppeln.IsEnabled = Neu.IsEnabled = an && da; ModOrdner.IsEnabled = ProfilOrdner.IsEnabled = Ordner.IsEnabled = da;
         Balken.Visibility = an ? Visibility.Collapsed : Visibility.Visible;
-        Spielen.Content = P == null || da ? "Spielen" : "Installieren";
+        ZeigeKnopf();
         ProfilTitel.Text = P?.Name ?? "Kein Profil"; Blockbild.Source = null; if (P is { } p) Male(Blockbild, p);
         ProfilText.Text = P == null ? "" : $"{P.V.Id}, {LoaderName(P.Loader)}" + (da ? "" : ", nicht installiert");
     }
+
+    bool Abgemeldet => Core.AppId != "" && core.Angemeldet() == null;
+
+    void ZeigeKnopf() => Spielen.Content = Abgemeldet ? "Anmelden" : P == null || Installiert ? "Spielen" : "Installieren";
 
     async Task<bool> Arbeite(Func<Task> tun)
     {
@@ -723,6 +727,7 @@ public partial class Hauptfenster : Window
 
     async void Start(object s, RoutedEventArgs e)
     {
+        if (Abgemeldet) { await Melde(); return; }
         if (P is { } q && Core.AppId != "") { await Spiele(q); return; }
         if (P is not { } p || !LauncherZu(() => Start(s, e))) return;
         if (!await Arbeite(() => core.Installed(p.Id) ? core.WriteProfile(p, ram) : core.Install(p, ram, Fortschritt))) return;
@@ -730,10 +735,9 @@ public partial class Hauptfenster : Window
         Meldung.Text = ÖffneLauncher() ? $"Der Minecraft Launcher öffnet sich. „{Core.ProfileName(p)}“ ist dort schon ausgewählt." : "Installiert. Zum Spielen fehlt noch der Minecraft Launcher von Mojang, du findest ihn auf der Startseite.";
     }
 
-    /// <summary>Anmelden, laden und starten ohne den offiziellen Launcher</summary>
+    /// <summary>Laden und starten ohne den offiziellen Launcher</summary>
     async Task Spiele(Profil p)
     {
-        if (core.Angemeldet() == null && !await Melde()) return;
         var log = Fortschritt; Process? spiel = null;
         if (!await Arbeite(async () =>
         {
@@ -741,7 +745,7 @@ public partial class Hauptfenster : Window
             var konto = await core.Frisch(); spiel = await Task.Run(() => core.Starte(p, ram, konto, log));
             Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
             await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
-        })) return;
+        })) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
         Meldung.Text = "";
         await spiel!.WaitForExitAsync();
         if (spiel.ExitCode != 0) Meldung.Text = $"{p.Name} ist abgestürzt. Der Grund steht im Ordner des Profils unter „logs“ in latest.log.";
@@ -750,15 +754,14 @@ public partial class Hauptfenster : Window
     CancellationTokenSource? anmeldung;
 
     /// <summary>Anmelden im Browser. Wer die Seite geschlossen hat, klickt einfach noch einmal, dann beginnt es von vorne.</summary>
-    async Task<bool> Melde()
+    async Task Melde()
     {
         anmeldung?.Cancel(); var diese = anmeldung = new();
         Meldung.Text = "Melde dich in deinem Browser mit deinem Microsoft-Konto an.";
         try { Meldung.Text = $"Angemeldet als {(await core.Anmelden(Öffne, diese.Token)).Name}."; }
-        catch (OperationCanceledException) when (diese.IsCancellationRequested) { return false; }
-        catch (Exception x) when (x is HttpRequestException or TaskCanceledException or IOException) { Meldung.Text = x is IOException ? x.Message : "Die Anmeldung geht gerade nicht: " + x.Message; Activate(); return false; }
-        Activate(); await LadeSkin();
-        return true;
+        catch (OperationCanceledException) when (diese.IsCancellationRequested) { return; }
+        catch (Exception x) when (x is HttpRequestException or TaskCanceledException or IOException) { Meldung.Text = x is IOException ? x.Message : "Die Anmeldung geht gerade nicht: " + x.Message; Activate(); return; }
+        Activate(); Ordne(); await LadeSkin();
     }
 
     async void KontoGeklickt(object s, RoutedEventArgs e)
@@ -821,7 +824,7 @@ public partial class Hauptfenster : Window
     void ZeigeKonto()
     {
         var konto = core.Account(); var name = konto?.Name ?? Eingetragen; var eigene = Core.AppId != "";
-        Name.Text = name == "" ? "Steve" : name;
+        ZeigeKnopf(); Name.Text = name == "" ? "Steve" : name;
         Konto.Text = konto != null ? "Microsoft-Konto" : "Nicht angemeldet";
         if (eigene) { KontoTitel.Text = "Dein Konto"; KontoKnopf.Visibility = Visibility.Visible; KontoKnopf.Content = konto != null ? "Abmelden" : "Mit Microsoft anmelden"; }
         KontoText.Text = eigene ? konto != null ? $"Du bist als {konto.Value.Name} angemeldet." : "Melde dich mit dem Microsoft-Konto an, dem dein Minecraft gehört. Das passiert in deinem Browser, Flint bekommt dein Passwort nicht zu sehen." : konto != null ? $"Kommt automatisch von deinem Microsoft-Konto ({konto.Value.Name})." : "Sobald du im Minecraft Launcher mit deinem Microsoft-Konto angemeldet bist, erscheint hier automatisch dein Skin. Bis dahin kannst du deinen Namen eintragen.";
