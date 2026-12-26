@@ -2,7 +2,7 @@
 // node dev/seite.mjs <Zielordner>   (live ist C:/xampp/htdocs/flint, dort ist jede Datei sofort öffentlich)
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import crypto from 'node:crypto'; import assert from 'node:assert'; import { execFileSync } from 'node:child_process';
 const ziel = path.resolve(process.argv[2]), hier = path.join(path.dirname(new URL(import.meta.url).pathname.slice(1)), '..'), von = path.join(hier, 'seite'), exe = path.join(hier, 'dist/FlintClient.exe');
-const sha = b => crypto.createHash('sha256').update(b).digest('hex'), b = fs.readFileSync(exe), hash = sha(b), bilder = fs.readdirSync(von).filter(n => n != 'index.html');
+const sha = b => crypto.createHash('sha256').update(b).digest('hex'), b = fs.readFileSync(exe), hash = sha(b), bilder = fs.readdirSync(von).filter(n => !['index.html', 'en.json'].includes(n));
 
 // Überschriften in der Pixelschrift des Launchers, je Wort ein Bild, damit sie umbrechen können
 const quelle = fs.readFileSync(path.join(hier, 'launcher/Pixel.cs'), 'utf8').match(/const string Letters = ([\s\S]*?);\r?\n/)[1];
@@ -15,11 +15,15 @@ const balken = [['Vanilla', 'Vanilla'], ['Fabric', 'Fabric'], ['Legacy Fabric', 
 const version = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${exe}').VersionInfo.FileVersion`], { encoding: 'utf8' }).trim().replace(/\.0$/, ''); assert(version > '0.0.0', 'eigener Bau, nur Dateien von GitHub anbieten');
 const werte = { hash, version, alle: liste.length, datei: `https://germanpvp.de/flint/FlintClient.exe?v=${hash.slice(0, 8)}`, groesse: (b.length / 1e6).toFixed(1).replace('.', ',') + ' MB', datum: fs.statSync(exe).mtime.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }),
   bild: sha(Buffer.concat(bilder.map(n => fs.readFileSync(path.join(von, n))))).slice(0, 8), balken: balken.map(([n, z]) => `<span>${n}</span><span><i style="width:${(z / liste.length * 100).toFixed(1)}%"></i></span><b>${z}</b>`).join('') };
-const html = fs.readFileSync(path.join(von, 'index.html'), 'utf8').replace(/\[\[(.+?)\]\]/g, (_, t) => pixel(t)).replace(/\{\{(\w+)\}\}/g, (_, k) => { assert(werte[k] !== undefined, 'unbekannt: ' + k); return werte[k]; });
+const vorlage = fs.readFileSync(path.join(von, 'index.html'), 'utf8'), fülle = (t, werte) => t.replace(/\[\[(.+?)\]\]/g, (_, t) => pixel(t)).replace(/\{\{(\w+)\}\}/g, (_, k) => { assert(werte[k] !== undefined, 'unbekannt: ' + k); return werte[k]; });
+// Die englische Seite entsteht aus der deutschen: en.json sagt, welcher Text wodurch ersetzt wird.
+let en = vorlage; for (const [d, e] of Object.entries(JSON.parse(fs.readFileSync(path.join(von, 'en.json'), 'utf8')))) { assert(en.includes(d), 'en.json passt nicht mehr zu index.html: ' + d); en = en.replaceAll(d, () => e); }
+const rest = en.slice(en.indexOf('<body>')).replace(/<script>[\s\S]*|<[^>]+>/g, ' ').match(/\S*[äöüßÄÖÜ]\S*|\b(und|oder|der|die|das|nicht|mit|für|dein|deine|ist|wird)\b/g); assert(!rest, 'noch deutsch: ' + rest);
 assert(balken.every(([, z]) => z > 0), 'ein Mod-Loader hat keine Versionen');
 
 fs.mkdirSync(ziel, { recursive: true });
 for (const n of bilder) fs.copyFileSync(path.join(von, n), path.join(ziel, n));
 fs.copyFileSync(exe, path.join(ziel, 'FlintClient.neu')); fs.renameSync(path.join(ziel, 'FlintClient.neu'), path.join(ziel, 'FlintClient.exe')); // nie eine halbe Datei anbieten
-fs.writeFileSync(path.join(ziel, 'index.html'), html); // zuletzt, dann passt alles zusammen
+fs.writeFileSync(path.join(ziel, 'en.html'), fülle(en, { ...werte, groesse: werte.groesse.replace(',', '.'), datum: fs.statSync(exe).mtime.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }) }));
+fs.writeFileSync(path.join(ziel, 'index.html'), fülle(vorlage, werte)); // zuletzt, dann passt alles zusammen
 console.log(ziel, werte.groesse, hash, balken.map(x => x.join(' ')).join(', '), 'von', liste.length);

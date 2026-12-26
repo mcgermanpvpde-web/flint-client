@@ -6,10 +6,15 @@ RewriteCond %{REQUEST_URI} ^/flint$
 RewriteRule ^ https://germanpvp.de/flint/ [R=301,L]
 RewriteCond %{HTTP:X-Forwarded-Proto} =http
 RewriteRule ^(.*)$ https://germanpvp.de/flint/$1 [R=301,L]
+# Außerhalb von Deutschland, Österreich und der Schweiz gibt es die Seite auf Englisch. Das Land schickt Cloudflare mit, ?de holt trotzdem die deutsche.
+RewriteCond %{HTTP:CF-IPCountry} ^..$
+RewriteCond %{HTTP:CF-IPCountry} !^(DE|AT|CH)$
+RewriteCond %{QUERY_STRING} !^de
+RewriteRule ^(index\.html)?$ https://germanpvp.de/flint/en.html [R=302,L]
 # Sonst bekommt man über eine gemerkte Seite noch stundenlang die alte Version.
-<Files "index.html">
+<FilesMatch "^(index|en)\.html$">
 Header set Cache-Control "no-cache"
-</Files>
+</FilesMatch>
 <Files "FlintClient.exe">
 Header set Cache-Control "max-age=300"
 </Files>
