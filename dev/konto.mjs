@@ -36,7 +36,7 @@ export async function dienst(s) {
 }
 /** Startet Flint und spielt den Browser. Liefert die Ausgabe ohne die Browserzeile. */
 export const flint = (exe, args, env = {}) => new Promise((r, x) => {
-  let o = ''; const c = spawn(exe, args, { env: { ...process.env, ...env } }), uhr = setTimeout(() => { c.kill(); x(new Error('hängt: ' + o)); }, 60000);
+  let o = ''; const c = spawn(exe, args, { env: { ...process.env, ...env } }), uhr = setTimeout(() => { c.kill(); x(new Error('hängt: ' + o)); }, args.includes('--start') ? 300000 : 60000); // beim ersten Start lädt Flint alles
   c.stdout.on('data', d => { o += d; const m = String(d).match(/BROWSER\t(\S+)/); if (m) fetch(m[1]).then(a => a.text()).then(t => assert.match(t, /schließen/)).catch(x); });
   c.on('exit', () => setTimeout(() => { clearTimeout(uhr); r(o.trim().split(/\r?\n/).filter(z => !z.startsWith('BROWSER')).map(z => z.split('\t'))); }, 50));
 });

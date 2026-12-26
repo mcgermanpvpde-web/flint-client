@@ -734,15 +734,17 @@ public partial class Hauptfenster : Window
     async Task Spiele(Profil p)
     {
         if (core.Angemeldet() == null && !await Melde()) return;
-        var log = Fortschritt;
-        if (await Arbeite(async () =>
+        var log = Fortschritt; Process? spiel = null;
+        if (!await Arbeite(async () =>
         {
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
-            var konto = await core.Frisch(); using var spiel = await Task.Run(() => core.Starte(p, ram, konto, log));
+            var konto = await core.Frisch(); spiel = await Task.Run(() => core.Starte(p, ram, konto, log));
             Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
             for (var i = 0; i < 360 && !spiel.HasExited && spiel.MainWindowHandle == 0; i++) { await Task.Delay(500); spiel.Refresh(); } // bis das Fenster da ist, sonst startet ein zweiter Klick es noch einmal
-            if (spiel.HasExited && spiel.ExitCode != 0) throw new IOException("Minecraft hat sich gleich wieder beendet. Der Grund steht im Ordner des Profils unter „logs“ in latest.log.");
-        })) Meldung.Text = "";
+        })) return;
+        Meldung.Text = "";
+        await spiel!.WaitForExitAsync();
+        if (spiel.ExitCode != 0) Meldung.Text = $"{p.Name} ist abgestürzt. Der Grund steht im Ordner des Profils unter „logs“ in latest.log.";
     }
 
     CancellationTokenSource? anmeldung;
@@ -761,7 +763,7 @@ public partial class Hauptfenster : Window
 
     async void KontoGeklickt(object s, RoutedEventArgs e)
     {
-        if (core.Angemeldet() == null) await Melde(); else { core.Abmelden(); await LadeSkin(); }
+        if (core.Angemeldet() == null) await Melde(); else { core.Abmelden(); Meldung.Text = ""; await LadeSkin(); }
     }
 
     static bool ÖffneLauncher() { var l = Launcher(); if (l != null) Öffne(l); return l != null; }
@@ -808,9 +810,9 @@ public partial class Hauptfenster : Window
         var konto = core.Account(); var wer = konto?.Id ?? Eingetragen;
         if (wer == geladen && !nochmal) return;
         geladen = wer;
-        if (wer == "") { File.Delete(Path.Combine(data, "skin.png")); ZeigeSkin(); return; }
+        if (wer == "") { SkinMeldung.Text = ""; File.Delete(Path.Combine(data, "skin.png")); ZeigeSkin(); return; }
         try { await core.LoadSkin(konto?.Id ?? await core.FindPlayer(wer)); ZeigeSkin(); SkinMeldung.Text = ""; }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { SkinMeldung.Text = "Der Skin lässt sich gerade nicht laden: " + e.Message; } // bis dahin gilt der zuletzt geladene
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException) { SkinMeldung.Text = e is System.Text.Json.JsonException ? "Mojang hat zu diesem Konto noch keinen Skin." : "Der Skin lässt sich gerade nicht laden: " + e.Message; } // bis dahin gilt der zuletzt geladene
     }
 
     /// <summary>Name von Hand, nur solange die Anmeldung beim offiziellen Launcher liegt</summary>
