@@ -38,10 +38,9 @@ public sealed partial class Core
     }
 
     /// <summary>Modpacks können Hunderte Megabyte haben, deshalb direkt auf die Platte und mit Fortschritt.</summary>
-    static async Task DownloadBig(string url, string file, string sha1, string name, IProgress<string> log)
+    async Task DownloadBig(string url, string file, string sha1, string name, IProgress<string> log)
     {
-        using var a = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-        a.EnsureSuccessStatusCode();
+        using var a = await Hole(url, HttpCompletionOption.ResponseHeadersRead);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         using (var von = await a.Content.ReadAsStreamAsync()) using (var nach = File.Create(file))
         {

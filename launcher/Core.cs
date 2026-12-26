@@ -367,13 +367,13 @@ public sealed partial class Core(string mc, string data)
             catch (Exception e) when (i < 3 && e is HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError or System.Net.HttpStatusCode.TooManyRequests } or TaskCanceledException) { await Task.Delay(e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } ? 20_000 : 1000 << i); } // Modrinth erlaubt 300 Anfragen pro Minute
     }
 
-    static async Task Download(string url, string file, string sha1)
+    async Task Download(string url, string file, string sha1)
     {
         if (File.Exists(file) && Hash(File.ReadAllBytes(file)) == sha1) return;
         for (var i = 0; ; i++)
             try
             {
-                var b = await Http.GetByteArrayAsync(url);
+                using var a = await Hole(url); var b = await a.Content.ReadAsByteArrayAsync();
                 if (Hash(b) != sha1) throw new InvalidDataException("Prüfsumme falsch: " + url);
                 File.WriteAllBytes(file + ".tmp", b);
                 File.Move(file + ".tmp", file, true);

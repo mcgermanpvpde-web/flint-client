@@ -13,6 +13,7 @@ const files = {
   500: [file(6, { ...zoom, filename: '../../böse.jar' }, 1)],
   600: [file(7, { ...zoom, url: 'https://example.com/x.jar' }, 1)],
 };
+files[700] = [file(11, { ...zoom, url: '/datei/abgelehnt' }, 1)];
 const mod = (id, name, ok = true) => ({ id, name, summary: 'Test', downloadCount: 1.5e6, logo: null, links: { websiteUrl: 'https://www.curseforge.com/minecraft/mc-mods/x' }, allowModDistribution: ok });
 // Modpacks: eines aus dem Browser (dahinter ein echtes .mrpack), eines als Datei mit gesperrtem Mod und Texturen
 const pack = (await (await fetch('https://api.modrinth.com/v2/project/1KVo5zza/version?include_changelog=false')).json())[0].files.find(f => f.primary);
@@ -23,6 +24,8 @@ const srv = http.createServer(async (q, a) => {
     let t = ''; for await (const c of q) t += c; const b = JSON.parse(t); assert.equal(q.headers['x-api-key'], 'test');
     return a.end(JSON.stringify({ data: q.url == '/v1/mods/files' ? einzeln.filter(f => b.fileIds.includes(f.id)) : [{ id: 100, classId: 6, name: 'Karte' }, { id: 300, classId: 6, name: 'Gesperrt' }, { id: 900, classId: 12, name: 'Bunt' }].filter(m => b.modIds.includes(m.id)) }));
   }
+  if (q.url == '/datei/abgelehnt') { a.statusCode = 401; return a.end(); } // so antwortet CurseForge auf einen falschen Schlüssel
+  if (q.url == '/datei/karte') { mitSchlüssel += q.headers['x-api-key'] == 'test'; return a.end(karte); }
   if (q.url.startsWith('/v1/mods/800/')) return a.end(JSON.stringify({ data: files[800] }));
   const u = new URL(q.url, 'http://x'), p = Object.fromEntries(u.searchParams); seen.push(u.pathname);
   try {
@@ -32,6 +35,8 @@ const srv = http.createServer(async (q, a) => {
   } catch (e) { console.log('FALSCHE ANFRAGE', q.url, e.message); a.statusCode = 400; a.end(); }
 }).listen(0, '127.0.0.1');
 await new Promise(r => srv.on('listening', r));
+const karte = Buffer.from(await (await fetch(map.url)).arrayBuffer()); let mitSchlüssel = 0; // diese Datei liegt wie bei CurseForge hinter dem Schlüssel
+files[100][0].downloadUrl = einzeln[0].downloadUrl = `http://127.0.0.1:${srv.address().port}/datei/karte`; files[700][0].downloadUrl = `http://127.0.0.1:${srv.address().port}/datei/abgelehnt`;
 const run = (...x) => new Promise(r => { let o = ''; const c = spawn(exe, [...x, '--mc', mc, '--data', data, '--curseforge', 'http://127.0.0.1:' + srv.address().port]); c.stdout.on('data', d => o += d); c.on('close', () => { console.log(o.trim()); r(o); }); });
 const mods = () => readdirSync(data + '/instances/1.20.1/mods').sort();
 rmSync(data + '/instances/1.20.1', { recursive: true, force: true });
@@ -39,7 +44,7 @@ let o = await run('--install', '1.20.1', '--search', 'karte', '--add', 'cursefor
 const all = mods();
 assert.match(o, /CurseForge\t300\tGesperrt\t1500000\tnur Webseite/); assert(all.includes(map.filename)); assert(!all.includes('alpha.jar'));
 assert.equal(all.filter(f => f.startsWith('fabric-api')).length, 1, 'Fabric API nur einmal'); assert(all.some(f => f.startsWith('sodium')), 'Performance-Mods sind dabei');
-for (const [id, text] of [[300, /CurseForge-Seite/], [400, /Prüfsumme/], [500, /Ungültiger Dateiname/], [600, /Unerwartete Download-Adresse/], [700, /keine Datei/]]) { o = await run('--install', '1.20.1', '--add', 'curseforge:' + id); assert.match(o, text); assert.deepEqual(mods(), all, 'nach einem Fehler ist nichts verändert'); }
+for (const [id, text] of [[300, /CurseForge-Seite/], [400, /Prüfsumme/], [500, /Ungültiger Dateiname/], [600, /Unerwartete Download-Adresse/], [700, /Schlüssel abgelehnt/], [750, /keine Datei/]]) { o = await run('--install', '1.20.1', '--add', 'curseforge:' + id); assert.match(o, text); assert.deepEqual(mods(), all, 'nach einem Fehler ist nichts verändert'); }
 writeFileSync(data + '/instances/1.20.1/mods/eigene.jar', Buffer.from(await (await fetch(zoom.url)).arrayBuffer())); // von Hand hineingelegt
 o = await run('--install', '1.20.1', '--add', 'modrinth:zoomify'); assert.match(o, /schon als eigene Datei/); assert(mods().includes('eigene.jar')); assert(!mods().includes(zoom.filename), 'kein Doppel neben der eigenen Datei');
 o = await run('--install', '1.20.1'); assert(mods().includes(map.filename), 'eigene Mods überleben das Aktualisieren'); assert(mods().includes('eigene.jar'));
@@ -51,4 +56,4 @@ writeFileSync(data + '/zip/manifest.json', JSON.stringify({ name: 'Mein Pack', o
 rmSync(data + '/pack.zip', { force: true }); execFileSync('C:/Windows/System32/tar.exe', ['-a', '-cf', data + '/pack.zip', '-C', data + '/zip', 'manifest.json', 'overrides']);
 o = neu(await run('--paket', data + '/pack.zip')); assert.deepEqual(o.slice(0, 4), ['mein-pack', '1.20.1', 'Fabric', '0.16.10']); assert.match(o[6], /Von Hand laden.*Gesperrt/);
 assert.deepEqual(readdirSync(inst + 'mein-pack/mods'), [map.filename]); assert.deepEqual(readdirSync(inst + 'mein-pack/resourcepacks'), ['Texturen.zip']); assert.equal(readFileSync(inst + 'mein-pack/options.txt', 'utf8'), 'fov:1'); assert(existsSync(inst + 'mein-pack/config/x.txt'));
-console.log('ALLES OK', seen.length, 'CurseForge-Anfragen'); srv.close();
+assert.equal(mitSchlüssel, 2, 'der Schlüssel geht auch beim Download mit'); console.log('ALLES OK', seen.length, 'CurseForge-Anfragen'); srv.close();

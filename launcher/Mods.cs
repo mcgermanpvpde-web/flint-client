@@ -366,7 +366,7 @@ public sealed partial class Core
     static string Adresse(Mod m)
     {
         if (m.Url == null) throw new IOException($"{m.File} gibt es nur direkt auf der CurseForge-Seite. Lade die Datei dort und lege sie selbst in den Ordner.");
-        return new Uri(m.Url) is { Scheme: "https" } u && (u.Host == "cdn.modrinth.com" || u.Host.EndsWith(".forgecdn.net")) ? m.Url : throw new InvalidDataException("Unerwartete Download-Adresse: " + m.Url);
+        return new Uri(m.Url) is var u && (u is { Scheme: "https", Host: "cdn.modrinth.com" } || VonCurse(u)) ? m.Url : throw new InvalidDataException("Unerwartete Download-Adresse: " + m.Url);
     }
 
     public async Task<List<Hit>> Search(Source source, string text, McVersion v, Loader loader, int offset, Art art = Art.Mods)
@@ -429,18 +429,34 @@ public sealed partial class Core
         File.WriteAllBytes(KeyFile, ProtectedData.Protect(Encoding.UTF8.GetBytes(key.Trim()), null, DataProtectionScope.CurrentUser));
     }
 
-    async Task<JsonNode> Curse(string path, JsonNode? frage = null)
+    static bool VonCurse(Uri u) => u.Scheme == "https" && u.Host.EndsWith(".forgecdn.net") || CurseForge != CurseForgeApi && u.AbsoluteUri.StartsWith(CurseForge + "/");
+
+    /// <summary>Holt eine Datei. CurseForge will den Schlüssel laut Ankündigung vom Juni 2026 auch dafür (Ende 2026 geht es noch ohne), andere Server bekommen ihn nicht.</summary>
+    async Task<HttpResponseMessage> Hole(string url, HttpCompletionOption wann = HttpCompletionOption.ResponseContentRead)
+    {
+        using var r = new HttpRequestMessage(HttpMethod.Get, url);
+        if (VonCurse(r.RequestUri!)) return await MitSchlüssel(r, wann);
+        var a = await Http.SendAsync(r, wann);
+        return a.EnsureSuccessStatusCode();
+    }
+
+    async Task<HttpResponseMessage> MitSchlüssel(HttpRequestMessage r, HttpCompletionOption wann = HttpCompletionOption.ResponseContentRead)
     {
         if (!HasCurseKey) throw new IOException("Für CurseForge fehlt noch der API-Schlüssel.");
         string key;
         try { key = CurseForge != CurseForgeApi ? "test" : Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(KeyFile), null, DataProtectionScope.CurrentUser)); }
         catch (CryptographicException) { throw new IOException("Der gespeicherte CurseForge-Schlüssel ist nicht lesbar. Bitte gib ihn neu ein."); } // anderes Windows-Konto
+        if (!r.Headers.TryAddWithoutValidation("x-api-key", key)) throw new IOException("Der CurseForge-Schlüssel enthält ungültige Zeichen.");
+        var a = await Http.SendAsync(r, wann);
+        if (a.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new IOException("CurseForge hat den Schlüssel abgelehnt. Bitte gib ihn neu ein.");
+        return a.EnsureSuccessStatusCode();
+    }
+
+    async Task<JsonNode> Curse(string path, JsonNode? frage = null)
+    {
         using var r = new HttpRequestMessage(frage == null ? HttpMethod.Get : HttpMethod.Post, CurseForge + path);
         if (frage != null) r.Content = new StringContent(frage.ToJsonString(), Encoding.UTF8, "application/json");
-        if (!r.Headers.TryAddWithoutValidation("x-api-key", key)) throw new IOException("Der CurseForge-Schlüssel enthält ungültige Zeichen.");
-        using var a = await Http.SendAsync(r);
-        if (a.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new IOException("CurseForge hat den Schlüssel abgelehnt. Bitte gib ihn neu ein.");
-        a.EnsureSuccessStatusCode();
+        using var a = await MitSchlüssel(r);
         return JsonNode.Parse(await a.Content.ReadAsStringAsync())!;
     }
 }
