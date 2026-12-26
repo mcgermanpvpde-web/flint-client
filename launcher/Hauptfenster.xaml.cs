@@ -106,7 +106,7 @@ public partial class Hauptfenster : Window
         SizeChanged += (_, _) => { springe = true; Ordne(); if (!läuft) Bühne.Bewege(0); };
         LayoutUpdated += (_, _) => { if (!läuft) { glas.Miss(Grund, Draußen); glas.Fließe(); } };
         PreviewKeyDown += (_, e) => { if (e.Key != System.Windows.Input.Key.Escape || !Fänger.IsVisible && !Dialog.IsVisible) return; if (Fänger.IsVisible) Ordne(); else Abbrechen(this, e); e.Handled = true; };
-        Loaded += async (_, _) => await Task.WhenAll(Laden(), LadeSzene());
+        Loaded += async (_, _) => { await Task.WhenAll(Laden(), LadeSzene()); await SucheFassung(); };
     }
 
     RadioButton Wahl(string gruppe, string text, bool an, Action tun)
@@ -129,6 +129,15 @@ public partial class Hauptfenster : Window
         LiesProfile();
         if ((profile.FirstOrDefault() ?? (versionen.Find(v => v.Type == "release") is { } neu ? Core.Standard(neu, neu.Loaders[0]) : null)) is { } p) Wähle(p);
         Aktiv(true);
+    }
+
+    async Task SucheFassung()
+    {
+        var text = "";
+        try { if (await Task.Run(core.LadeFassung) is { } nummer) text = $"Flint {nummer} ist geladen und beim nächsten Öffnen da."; }
+        catch (UnauthorizedAccessException) { text = "Es gibt eine neue Version von Flint. In diesem Ordner darf Flint sich nicht selbst erneuern, lege FlintClient.exe zum Beispiel auf den Desktop."; }
+        catch (Exception) { } // kein Internet oder GitHub gestört: Flint läuft einfach so weiter
+        if (text != "" && !beschäftigt) Meldung.Text = text;
     }
 
     // ---- Seiten, Glas und Bewegung ----

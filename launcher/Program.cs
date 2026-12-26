@@ -49,7 +49,7 @@ static class Program
         return wrong.Count;
     }
 
-    /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER, dazu --mc ORDNER --data ORDNER.</summary>
+    /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER oder --update URL, dazu --mc ORDNER --data ORDNER.</summary>
     [STAThread]
     static int Main(string[] args)
     {
@@ -60,13 +60,20 @@ static class Program
         if (args.Contains("--selbsttest")) return Selbsttest();
         if (args.Contains("--list") || Arg("--install") != null) return Task.Run(() => Console(core, Arg("--install")?.Split(','), Arg("--add")?.Split(',') ?? [], Arg("--search"))).Result;
 
+        if (Arg("--update") is { } quelle)
+        {
+            Core.UpdateAdresse = quelle; using var o = new StreamWriter(System.Console.OpenStandardOutput(), new UTF8Encoding(false));
+            try { o.WriteLine($"{Core.Fassung}\t{Task.Run(core.LadeFassung).GetAwaiter().GetResult()}"); core.Tausche(); return 0; } catch (Exception e) { o.WriteLine($"{Core.Fassung}\tFEHLER\t{e.Message}"); return 1; }
+        }
         if ((Arg("--paket") ?? Arg("--launcher")) is { } von) return Task.Run(() => Holen(core, von, Arg("--launcher") != null)).Result;
 
         using var single = new Mutex(true, data == Data ? "FlintClient" : "FlintClient-Test", out var first);
         if (!first) { MessageBox.Show("Flint Client läuft schon.", "Flint Client"); return 0; }
         var app = new Application();
         app.DispatcherUnhandledException += (_, e) => { MessageBox.Show(e.Exception.Message, "Flint Client", MessageBoxButton.OK, MessageBoxImage.Error); e.Handled = true; };
-        return app.Run(new Hauptfenster(core, data));
+        var ende = app.Run(new Hauptfenster(core, data));
+        core.Tausche();
+        return ende;
     }
 
     static async Task<int> Holen(Core core, string von, bool launcher)

@@ -1,0 +1,24 @@
+# Neue Fassung für alle: git tag v1.2.3 && git push origin main v1.2.3
+# Jeder Flint Client lädt sie danach beim nächsten Start von selbst.
+name: Neue Fassung
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: write
+jobs:
+  bauen:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd agent && JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew assemble
+      - run: dotnet publish launcher -c Release -o dist -p:Version="${GITHUB_REF_NAME#v}"
+      - run: dist/FlintClient.exe --selbsttest
+      - name: Nummer in der Datei prüfen # sonst würde sich jeder Client endlos neu laden
+        run: test "$(powershell -c "(Get-Item dist/FlintClient.exe).VersionInfo.FileVersion")" = "${GITHUB_REF_NAME#v}.0"
+      - run: gh release create "$GITHUB_REF_NAME" dist/FlintClient.exe --title "Flint ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

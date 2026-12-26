@@ -38,7 +38,7 @@ public sealed partial class Core
     }
 
     /// <summary>Modpacks können Hunderte Megabyte haben, deshalb direkt auf die Platte und mit Fortschritt.</summary>
-    async Task DownloadBig(string url, string file, string sha1, string name, IProgress<string> log)
+    async Task DownloadBig(string url, string file, string hash, string name, IProgress<string> log)
     {
         using var a = await Hole(url, HttpCompletionOption.ResponseHeadersRead);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -47,8 +47,15 @@ public sealed partial class Core
             var b = new byte[1 << 17]; long da = 0, gemeldet = 0;
             for (int n; (n = await von.ReadAsync(b)) > 0;) { await nach.WriteAsync(b.AsMemory(0, n)); da += n; if (da - gemeldet > 2_000_000) { gemeldet = da; log.Report($"Lade {name}: {da >> 20}" + (a.Content.Headers.ContentLength is { } ganz ? $" von {ganz >> 20} MB" : " MB")); } }
         }
+        if (!await Stimmt(file, hash)) throw new InvalidDataException("Der Download ist beschädigt angekommen, bitte versuche es noch einmal.");
+    }
+
+    /// <summary>GitHub nennt SHA-256, alle anderen SHA-1.</summary>
+    static async Task<bool> Stimmt(string file, string hash)
+    {
+        if (!File.Exists(file)) return false;
         using var s = File.OpenRead(file);
-        if (Convert.ToHexString(await System.Security.Cryptography.SHA1.HashDataAsync(s)).ToLowerInvariant() != sha1) throw new InvalidDataException("Der Download ist beschädigt angekommen, bitte versuche es noch einmal.");
+        return Convert.ToHexString(hash.Length == 64 ? await System.Security.Cryptography.SHA256.HashDataAsync(s) : await System.Security.Cryptography.SHA1.HashDataAsync(s)).ToLowerInvariant() == hash;
     }
 
     /// <summary>Eine Datei, die ein Paket mitbringt oder nachlädt. Mod ist gesetzt, wenn Flint sie später aktualisieren kann.</summary>

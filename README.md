@@ -10,6 +10,8 @@ Website and download: https://germanpvp.de/flint/ (in German)
 - Mods, modpacks, resource packs and shaders can be searched and installed from Modrinth and CurseForge, filtered by game version and loader.
 - Right Shift opens the in-game menu with 33 modules such as FPS, coordinates and zoom.
 
+Flint updates itself: on start it looks for a newer release in this repository, checks its SHA-256 and swaps the file when the window is closed.
+
 Signing in and starting the game stay with the official Minecraft Launcher. Flint never asks for a password.
 
 ## CurseForge
@@ -29,6 +31,8 @@ cd ../launcher
 dotnet publish -c Release -o ../dist
 ../dist/FlintClient.exe --selbsttest
 ```
+
+A local build has version 0.0.0 and never updates itself. Pushing a tag such as `v1.0.1` builds and publishes a release (`.github/workflows/release.yml`).
 
 `agent` is the in-game menu (Java), `launcher` the Windows app (C#, WPF), `seite` the website and `dev` holds test scripts.
 
