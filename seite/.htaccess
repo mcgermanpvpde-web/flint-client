@@ -1,0 +1,8 @@
+# Apache leitet /flint sonst auf http:// um. Ein Programm soll nur verschlüsselt geladen werden.
+DirectorySlash Off
+RewriteEngine On
+RewriteOptions AllowNoSlash
+RewriteCond %{REQUEST_URI} ^/flint$
+RewriteRule ^ https://germanpvp.de/flint/ [R=301,L]
+RewriteCond %{HTTP:X-Forwarded-Proto} =http
+RewriteRule ^(.*)$ https://germanpvp.de/flint/$1 [R=301,L]

@@ -1,0 +1,102 @@
+package flint.game;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayDeque;
+import javax.imageio.ImageIO;
+import org.lwjgl.opengl.GL11;
+
+/** Fernsteuerung für automatische Tests über Dateien im Ordner aus -Dflint.dev=ORDNER: liest cmd.txt, schreibt out.txt und PNGs. */
+final class Dev implements Runnable {
+    private final Overlay o;
+    private final Path dir = Paths.get(System.getProperty("flint.dev"));
+    private final ArrayDeque<String> todo = new ArrayDeque<>();
+    private long since, wait, poll, frames, t0 = System.nanoTime();
+    private boolean announced;
+
+    Dev(Overlay o) { this.o = o; }
+
+    @Override public void run() {
+        frames++;
+        long now = System.currentTimeMillis();
+        try {
+            if (!announced) { announced = true; if (!(o.p instanceof Glfw || o.p instanceof Sdl)) java.awt.EventQueue.invokeLater(() -> { for (java.awt.Frame f : java.awt.Frame.getFrames()) f.setLocation(-4000, -4000); }); /* bis 1.5 steckt das Spiel in einem AWT-Fenster */ Input.focus(o); Files.createDirectories(dir); out("ready " + GL11.glGetString(GL11.GL_VERSION)); }
+            if (now >= poll) { poll = now + 100; Path c = dir.resolve("cmd.txt"); if (Files.exists(c)) { todo.addAll(Files.readAllLines(c)); Files.delete(c); } }
+            while (now >= wait && !todo.isEmpty()) {
+                String[] c = todo.peek().trim().split(" ");
+                if (c[0].equals("until")) { // until screen|world MAX_MS
+                    if (since == 0) since = now;
+                    boolean ok = c[1].equals("world") ? o.game.world && o.game.screen == null : o.game.screen != null && !loading();
+                    if (!ok && now - since < Long.parseLong(c[2])) return;
+                    out((ok ? "ok " : "ZEIT UM ") + c[1] + " " + (now - since) + " ms"); since = 0;
+                }
+                todo.poll(); step(c);
+            }
+        } catch (Throwable t) { try { out("error " + t); } catch (Exception e) { t.printStackTrace(); } todo.clear(); }
+    }
+
+    private void out(String s) throws Exception { Files.write(dir.resolve("out.txt"), (s + "\n").getBytes("UTF-8"), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); }
+
+    private void step(String[] c) throws Exception {
+        switch (c[0]) {
+            case "": case "until": break;
+            case "wait": wait = System.currentTimeMillis() + Long.parseLong(c[1]); break;
+            case "menu": o.toggleMenu(true); break;
+            case "close": o.toggleMenu(false); break;
+            case "edit": o.menu.edit(true); break;
+            case "all": for (Module m : o.mods.all) m.on = true; break;
+            case "nichts": for (Module m : o.mods.all) m.on = false; break;
+            case "standard": for (Module m : new Modules(o, o.game, null).all) for (Module x : o.mods.all) if (x.id.equals(m.id)) x.on = m.on; break; // null: Ordner ohne gespeicherte Einstellungen
+            case "down": case "up": o.button(0, c[0].equals("down")); break;
+            case "scroll": o.scroll(Double.parseDouble(c[1])); break;
+            case "on": case "off": for (Module m : o.mods.all) if (m.id.equals(c[1])) m.on = c[0].equals("on"); break;
+            case "key": o.key(Integer.parseInt(c[1]), Integer.parseInt(c[2]), 0); break; // Code, 1/0
+            case "klick": case "zeige": { // Fläche im Menü nach ihrem Namen
+                double[] p = o.menu.find(String.join(" ", java.util.Arrays.copyOfRange(c, 1, c.length)));
+                if (p == null) { out("FEHLT " + String.join(" ", c)); break; }
+                Input.point(o, p[0] / o.w(), p[1] / o.h()); if (c[0].equals("klick")) { o.button(0, true); o.button(0, false); } wait = System.currentTimeMillis() + 150; break; // das Menü baut sich im nächsten Bild neu auf
+            }
+            case "passt": out("zu breit: " + o.menu.tooWide()); break;
+            case "press": Input.key(o, Integer.parseInt(c[1]), c[2].equals("1")); break; // geht den echten Weg durch die Haken
+            case "mouse": Input.point(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break;
+            case "tap": o.button(0, true); o.button(0, false); break;
+            case "click": Input.click(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break; // GUI-Klick ins Spiel, Anteil der Fenstergröße
+            case "fps": t0 = System.nanoTime(); frames = 0; break;
+            case "stat": out(String.format(java.util.Locale.ROOT, "stat fps=%.0f cost_us=%.1f err=%d ns=%b world=%b screen=%s ping=%s pos=%s fov=%s gamma=%s sprint=%s sneak=%s off=%s", frames * 1e9 / (System.nanoTime() - t0), o.cost / 1000, GL11.glGetError(), o.game.found(), o.game.world, o.game.screen == null ? null : o.game.screen.getClass().getName(), o.game.ping(), java.util.Arrays.toString(o.game.position()), o.game.option("fov"), o.game.option("gamma"), o.game.pressed("sprint"), o.game.pressed("sneak"), off())); break;
+            case "texts": for (Module m : o.mods.all) if (m.hud()) { String t = m.text.get(); out("text " + m.id + " = " + (t == null ? "-" : t.replace("\n", " / ")) + (m.available.getAsBoolean() ? "" : "  (nicht verfügbar)")); } break;
+            case "shot": shot(c[1]); out("shot " + c[1]); break;
+            case "quit": out("quit"); Runtime.getRuntime().halt(0); break;
+            default: out("unbekannt: " + c[0]);
+        }
+    }
+
+    /** Ladebildschirm ab 1.14 liegt über dem Titelbild und schluckt Klicks. */
+    private boolean loading() throws Exception {
+        java.lang.reflect.Field mf = Game.class.getDeclaredField("mc"); mf.setAccessible(true);
+        Object mc = mf.get(o.game);
+        for (Object h : new Object[] {mc, o.game.field(mc, "gui")}) if (h != null) for (java.lang.reflect.Field f : h.getClass().getDeclaredFields())
+            if (f.getType().getName().matches("net\\.minecraft\\.(class_4071|client\\.gui\\.screens\\.Overlay)")) { f.setAccessible(true); if (f.get(h) != null) return true; }
+        return false;
+    }
+
+    private String off() { StringBuilder b = new StringBuilder(); for (Module m : o.mods.all) if (!m.available.getAsBoolean()) b.append(m.id).append(','); return b.toString(); }
+
+    private void shot(String name) throws Exception {
+        int w = o.w(), h = o.h();
+        ByteBuffer b = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());
+        int pack = GL11.glGetInteger(0x0D05), fbo = GL11.glGetInteger(0x8CAA), pbo = GL11.glGetInteger(0x88ED);
+        org.lwjgl.opengl.GL30.glBindFramebuffer(0x8CA8, 0); org.lwjgl.opengl.GL15.glBindBuffer(0x88EB, 0);
+        GL11.glPixelStorei(0x0D05, 4);
+        GL11.glReadPixels(0, 0, w, h, 0x80E1, 0x8367, b);
+        GL11.glPixelStorei(0x0D05, pack);
+        org.lwjgl.opengl.GL30.glBindFramebuffer(0x8CA8, fbo); org.lwjgl.opengl.GL15.glBindBuffer(0x88EB, pbo);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setRGB(x, h - 1 - y, b.getInt((y * w + x) * 4));
+        ImageIO.write(img, "png", new File(dir.toFile(), name + ".png"));
+    }
+}

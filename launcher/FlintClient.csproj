@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- vorher: agent\gradlew assemble -->
+    <EmbeddedResource Include="..\agent\build\libs\flint.jar" LogicalName="flint.jar" />
+    <EmbeddedResource Include="..\agent\build\libs\flint-core.jar" LogicalName="flint-core.jar" />
+    <EmbeddedResource Include="icon.png" LogicalName="icon.png" />
+    <!-- aus glas.hlsl, nach Änderungen: python -I dev\glas.py -->
+    <EmbeddedResource Include="glas.ps" LogicalName="glas.ps" />
+  </ItemGroup>
+</Project>

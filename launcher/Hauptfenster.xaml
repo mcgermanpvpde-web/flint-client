@@ -1,0 +1,462 @@
+<Window x:Class="FlintClient.Hauptfenster" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:FlintClient"
+        Title="Flint Client" Width="1240" Height="780" MinWidth="1040" MinHeight="640" WindowStartupLocation="CenterScreen" Background="#0B101C" FontFamily="Segoe UI" FontSize="14" Foreground="White" UseLayoutRounding="True">
+  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="80" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
+  <Window.Resources>
+    <SolidColorBrush x:Key="Leise" Color="#CDD6E6"/>
+    <SolidColorBrush x:Key="Hauch" Color="#1CFFFFFF"/>
+    <SolidColorBrush x:Key="Linie" Color="#1FFFFFFF"/>
+    <SolidColorBrush x:Key="Glut" Color="#FFB45C"/>
+    <Style x:Key="Fokus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Stroke="White" StrokeThickness="1.5" RadiusX="16" RadiusY="16"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Klein" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Leise}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style x:Key="Rückmeldung" TargetType="TextBlock" BasedOn="{StaticResource Klein}"><Setter Property="AutomationProperties.LiveSetting" Value="Polite"/><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style>
+    <Style x:Key="Feldname" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Width" Value="150"/><Setter Property="VerticalAlignment" Value="Top"/></Style>
+
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="16,8"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="#24FFFFFF" CornerRadius="17"><ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#40FFFFFF"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#18FFFFFF"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#A9B4C8"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Nur der Inhalt, die Fläche dahinter ist Glas -->
+    <Style x:Key="Blank" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="Transparent" CornerRadius="16" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Eintrag" TargetType="Button" BasedOn="{StaticResource Blank}"><Setter Property="Padding" Value="14,9"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Glut}"/></Trigger></Style.Triggers></Style>
+    <Style x:Key="Fensterknopf" TargetType="Button" BasedOn="{StaticResource Blank}"><Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="10"/><Setter Property="Width" Value="42"/><Setter Property="Height" Value="38"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Cursor" Value="Arrow"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Glut}"/></Trigger></Style.Triggers></Style>
+    <!-- Wächst dem Mauszeiger ein Stück entgegen -->
+    <Style x:Key="Tropfen" TargetType="l:Glas"><Setter Property="Margin" Value="3"/><Setter Property="Background" Value="Transparent"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Margin" Value="0"/></Trigger></Style.Triggers></Style>
+
+    <!-- Die Leiste oben: Der helle Tropfen fließt zum gewählten Punkt -->
+    <Style x:Key="Seite" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{StaticResource Leise}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Grid Background="Transparent" Height="42">
+          <l:Glas x:Name="t" Platz="0" CornerRadius="21" Visibility="Collapsed"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0"><l:Pixel Text="{TemplateBinding Tag}" Größe="2" VerticalAlignment="Center" Margin="0,0,10,0"/><ContentPresenter VerticalAlignment="Center"/></StackPanel>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="White"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="White"/><Setter TargetName="t" Property="Visibility" Value="Visible"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Auswahl aus wenigen Möglichkeiten -->
+    <Style x:Key="Wahl" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,6,6"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="Foreground" Value="White"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Background="{StaticResource Hauch}" CornerRadius="17" Padding="14,7"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#38FFFFFF"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#F2FFFFFF"/><Setter Property="Foreground" Value="#141A28"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".5"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- Bildknopf ohne Text, wird beim Darüberfahren sichtbar -->
+    <Style x:Key="Symbol" TargetType="Button" BasedOn="{StaticResource Blank}">
+      <Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="{StaticResource Leise}"/>
+      <Setter Property="ToolTip" Value="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource Self}}"/>
+      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Glut}"/></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="Haupt" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Foreground" Value="#2A0F02"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{StaticResource Glut}" CornerRadius="17"><ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#FFC988"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Karte" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="Padding" Value="12,0"/><Setter Property="BorderBrush" Value="#24FFFFFF"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="#14FFFFFF" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="16" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#26FFFFFF"/><Setter TargetName="b" Property="BorderBrush" Value="#90FFB45C"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Merkmal" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="13,6"/><Setter Property="Margin" Value="0,0,6,0"/><Setter Property="FontSize" Value="13"/><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding}"/><l:Pixel Text="✎" Größe="1" VerticalAlignment="Center" Margin="9,1,0,0" Opacity=".7"/></StackPanel></DataTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Kennzahl" TargetType="Border"><Setter Property="Background" Value="#14FFFFFF"/><Setter Property="BorderBrush" Value="#24FFFFFF"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="14,6,18,7"/><Setter Property="Margin" Value="0,0,8,0"/></Style>
+    <!-- Ein und Aus -->
+    <Style x:Key="Schalter" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border x:Name="b" Width="38" Height="22" CornerRadius="11" Background="#30FFFFFF"><Ellipse x:Name="k" Width="16" Height="16" Margin="3" Fill="#CDD6E6" HorizontalAlignment="Left"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Glut}"/><Setter TargetName="k" Property="Fill" Value="White"/><Setter TargetName="k" Property="HorizontalAlignment" Value="Right"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Bereiche rechts auf der Profilseite -->
+    <Style x:Key="Punkt" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{StaticResource Leise}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="GroupName" Value="bereich"/><Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Background="Transparent" CornerRadius="13" Padding="12,8"><DockPanel><l:Pixel Text="{TemplateBinding Tag}" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBlock DockPanel.Dock="Right" Text="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12.5"/><ContentPresenter/></DockPanel></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="White"/><Setter TargetName="b" Property="Background" Value="{StaticResource Hauch}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/><Setter TargetName="b" Property="Background" Value="#30FFFFFF"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Block" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="GroupName" Value="bild"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" BorderThickness="2" BorderBrush="Transparent" Padding="1"><Image Width="24" Height="24" Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" RenderOptions.BitmapScalingMode="NearestNeighbor"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#70FFFFFF"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Glut}"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ContextMenu">
+      <Setter Property="Foreground" Value="White"/><Setter Property="MaxHeight" Value="360"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="#F2181E2C" BorderBrush="#50FFFFFF" BorderThickness="1" CornerRadius="14" Padding="6"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel IsItemsHost="True"/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="MenuItem">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem"><Border x:Name="b" Background="Transparent" CornerRadius="10" Padding="12,7"><ContentPresenter ContentSource="Header" RecognizesAccessKey="False"/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="#30FFFFFF"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{StaticResource Glut}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <!-- Der glühende Knopf. Unten und auf der Profilseite ist es dasselbe Stück Glas (Platz 5), es fließt hin und her. -->
+    <Style x:Key="Lava" TargetType="l:Glas" BasedOn="{StaticResource Tropfen}"><Setter Property="Glut" Value="1"/><Style.Triggers><DataTrigger Binding="{Binding Child.IsEnabled, RelativeSource={RelativeSource Self}}" Value="False"><Setter Property="Glut" Value=".25"/></DataTrigger><DataTrigger Binding="{Binding Child.IsPressed, RelativeSource={RelativeSource Self}}" Value="True"><Setter Property="Margin" Value="6"/></DataTrigger></Style.Triggers></Style>
+    <DataTemplate x:Key="Startschrift"><StackPanel Orientation="Horizontal"><l:Pixel Text="▶" Größe="2" VerticalAlignment="Center" Margin="0,0,14,0"/><l:Pixel x:Name="t" Text="{Binding}" Größe="3" VerticalAlignment="Center"/></StackPanel><DataTemplate.Triggers><DataTrigger Binding="{Binding}" Value="Installieren"><Setter TargetName="t" Property="Größe" Value="2"/></DataTrigger></DataTemplate.Triggers></DataTemplate>
+
+    <DataTemplate x:Key="Trefferzeile"><Border BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1" Padding="2,10,4,10"><DockPanel>
+                <Button DockPanel.Dock="Right" Content="{Binding Knopf}" IsEnabled="{Binding An}" Tag="{Binding}" AutomationProperties.Name="{Binding Aktion}" Click="ModKnopf" Margin="16,0,0,0" MinWidth="108" VerticalAlignment="Center"/>
+                <Grid DockPanel.Dock="Left" Width="44" Height="44" Margin="0,0,14,0">
+                  <Border Background="{StaticResource Hauch}" CornerRadius="12"/><l:Pixel Text="{Binding Buchstabe}" Größe="3" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Bild}"><Image.Clip><RectangleGeometry Rect="0,0,44,44" RadiusX="12" RadiusY="12"/></Image.Clip></Image>
+                </Grid>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Titel, Mode=OneTime}" FontWeight="SemiBold"/><Run Text="{Binding Zusatz, Mode=OneTime}" FontSize="12.5" Foreground="{StaticResource Leise}"/></TextBlock>
+                  <TextBlock Text="{Binding Text}" ToolTip="{Binding Text}" FontSize="13" Foreground="{StaticResource Leise}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                </StackPanel>
+              </DockPanel></Border></DataTemplate>
+    <!-- Auswahlkachel mit Bild für die Mod-Loader -->
+    <Style x:Key="Loaderkachel" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="White"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="GroupName" Value="loader"/><Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Background="#14FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1.5" CornerRadius="16" Padding="14,11"><DockPanel>
+          <Image Width="40" Height="40" Margin="0,0,14,0" Source="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold" FontSize="15"/><TextBlock Text="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource Klein}" FontSize="12.5"/></StackPanel>
+        </DockPanel></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#26FFFFFF"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#30FFFFFF"/><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Glut}"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".4"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="#F2161B27"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#40FFFFFF"/><Setter Property="Padding" Value="10,6"/>
+      <Style.Triggers><Trigger Property="Content" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers><!-- die Meldung ist unter der Maus verschwunden -->
+    </Style>
+    <Style TargetType="Slider">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Height="26" Background="Transparent">
+        <Border Height="6" CornerRadius="3" Background="#30FFFFFF"/>
+        <Track x:Name="PART_Track">
+          <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Border Height="6" CornerRadius="3" Background="{StaticResource Glut}"/></Border></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+          <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+          <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Width="20" Height="20" Fill="White" Cursor="Hand"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+        </Track>
+      </Grid></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Weg" TargetType="Button" BasedOn="{StaticResource Karte}"><Setter Property="Padding" Value="18,0"/><Setter Property="Margin" Value="0,0,0,8"/><Setter Property="Height" Value="62"/></Style>
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="12"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+        <Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"><Border Background="#55FFFFFF" CornerRadius="2.5" Width="5" HorizontalAlignment="Right"/></Border></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="AutomationProperties.Name" Value="{Binding Titel}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="b" Background="Transparent" Padding="16,10" CornerRadius="16"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Hauch}"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#38FFFFFF"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".55"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="White"/><Setter Property="CaretBrush" Value="White"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="12,7"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style x:Key="Eingabe" TargetType="Border"><Setter Property="Background" Value="#40000814"/><Setter Property="CornerRadius" Value="17"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#38FFFFFF"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="White"/></Trigger></Style.Triggers></Style>
+    <Style x:Key="Hinweis" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Leise}"/><Setter Property="Margin" Value="15,0"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="IsHitTestVisible" Value="False"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.Style><Style TargetType="Grid"><Style.Triggers><DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized"><Setter Property="Margin" Value="7"/></DataTrigger></Style.Triggers></Style></Grid.Style>
+
+    <!-- Der Effekt malt die Szene und das Glas. Abgeschnitten wird innen, sonst verschieben Schneeflocken am Rand das Bild. -->
+    <Border x:Name="Grund"><Grid ClipToBounds="True"><l:Szene x:Name="Bühne"/></Grid></Border>
+
+    <Grid Margin="24,22">
+      <!-- Oben -->
+      <l:Pixel Text="FLINT" Größe="4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,10"/>
+      <l:Glas Platz="1" CornerRadius="26" Milch=".45" Padding="5" HorizontalAlignment="Center" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True"><StackPanel Orientation="Horizontal">
+        <RadioButton x:Name="SStart" Style="{StaticResource Seite}" GroupName="seite" Tag="⌂" Content="Start" IsChecked="True" Checked="Seite"/>
+        <RadioButton x:Name="SProfile" Style="{StaticResource Seite}" GroupName="seite" Tag="▤" Content="Profile" Checked="Seite" Click="ZurListe"/>
+        <RadioButton x:Name="SOptionen" Style="{StaticResource Seite}" GroupName="seite" Tag="⚙" Content="Optionen" Checked="Seite"/>
+      </StackPanel></l:Glas>
+      <l:Glas Platz="2" CornerRadius="19" Milch=".45" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,0,0" WindowChrome.IsHitTestVisibleInChrome="True"><StackPanel Orientation="Horizontal">
+        <Button Style="{StaticResource Fensterknopf}" Content="&#xE921;" AutomationProperties.Name="Minimieren" Click="Minimieren"/>
+        <Button Style="{StaticResource Fensterknopf}" Content="&#xE922;" AutomationProperties.Name="Maximieren" Click="Maximieren"/>
+        <Button Style="{StaticResource Fensterknopf}" Content="&#xE8BB;" AutomationProperties.Name="Schließen" Click="Schließen"/>
+      </StackPanel></l:Glas>
+      <l:Glas x:Name="LauncherFehlt" Platz="8" Quelle="1" CornerRadius="23" Milch=".6" Padding="20,5,5,5" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,66,0,0" Visibility="Collapsed"><StackPanel Orientation="Horizontal">
+        <TextBlock VerticalAlignment="Center" Text="Zum Anmelden und Spielen fehlt noch der Minecraft Launcher."/>
+        <Button Content="Herunterladen" Click="LauncherHolen" Margin="18,0,0,0"/>
+      </StackPanel></l:Glas>
+
+      <!-- Ordner, große Fläche und Profilliste sind dasselbe Stück Glas (Platz 7), es fließt von einer Form in die andere -->
+      <l:Glas x:Name="Ordner" Platz="7" CornerRadius="24" Padding="6" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,0,40"><StackPanel>
+        <Button Style="{StaticResource Eintrag}" Tag="mods" Click="ZuBereich" AutomationProperties.Name="Mods"><StackPanel Orientation="Horizontal"><l:Pixel Text="▦" Margin="0,1,12,0"/><TextBlock Text="Mods"/></StackPanel></Button>
+        <Button Style="{StaticResource Eintrag}" Tag="resourcepacks" Click="ZuBereich" AutomationProperties.Name="Texturen"><StackPanel Orientation="Horizontal"><l:Pixel Text="≋" Margin="0,1,12,0"/><TextBlock Text="Texturen"/></StackPanel></Button>
+        <Button Style="{StaticResource Eintrag}" Tag="saves" Click="ZuBereich" AutomationProperties.Name="Welten"><StackPanel Orientation="Horizontal"><l:Pixel Text="◍" Margin="0,1,12,0"/><TextBlock Text="Welten"/></StackPanel></Button>
+        <Button Style="{StaticResource Eintrag}" Tag="screenshots" Click="ZuBereich" AutomationProperties.Name="Screenshots"><StackPanel Orientation="Horizontal"><l:Pixel Text="▣" Margin="0,1,12,0"/><TextBlock Text="Screenshots"/></StackPanel></Button>
+      </StackPanel></l:Glas>
+
+      <l:Glas x:Name="Blatt" Platz="7" Milch="1" CornerRadius="30" Margin="262,74,0,86" Visibility="Collapsed"><Grid>
+        <!-- Alle Profile -->
+        <DockPanel x:Name="PListe" Margin="24,22,18,0" Visibility="Collapsed">
+          <ScrollViewer DockPanel.Dock="Right" Width="186" Margin="14,0,0,12" VerticalScrollBarVisibility="Hidden"><StackPanel>
+            <TextBlock Text="Gruppen" Style="{StaticResource Klein}" FontSize="12" Margin="12,8,0,6"/>
+            <StackPanel x:Name="Gruppen"/>
+          </StackPanel></ScrollViewer>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,12,0"><Button DockPanel.Dock="Right" Style="{StaticResource Haupt}" x:Name="Anlegen" Content="Erstellen" Click="Erstellen" ToolTip="Neues Profil erstellen" Margin="10,0,0,0" MinWidth="110"/>
+            <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ProfilSucheHinweis" Style="{StaticResource Hinweis}" Text="Profile durchsuchen"/><TextBox x:Name="ProfilSuche" AutomationProperties.Name="Profile durchsuchen" TextChanged="ProfileFiltern"/></Grid></Border></DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0"><StackPanel>
+            <TextBlock x:Name="KeinProfil" Style="{StaticResource Rückmeldung}" Margin="2,4"/>
+            <ItemsControl x:Name="Karten" Focusable="False" Margin="0,0,2,12">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:Raster Breite="300" VerticalAlignment="Top"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,0,10,10" Height="112">
+                <Button Style="{StaticResource Karte}" Tag="{Binding}" Click="ProfilÖffnen" AutomationProperties.Name="{Binding Titel}" Padding="14,0"><StackPanel>
+                  <Image Width="40" Height="40" Source="{Binding Bild}" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="{Binding Kanten}"/>
+                  <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" Margin="0,7,104,0"/>
+                  <TextBlock Text="{Binding Status}" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,104,0"/>
+                </StackPanel></Button>
+                <Button Style="{StaticResource Symbol}" Tag="{Binding}" Click="ProfilBearbeiten" AutomationProperties.Name="{Binding BearbeitenName}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,9,0"><l:Pixel Text="☼"/></Button>
+                <Button Tag="{Binding}" Click="ProfilSpielen" AutomationProperties.Name="{Binding SpielenName}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,12" Padding="13,7"><StackPanel Orientation="Horizontal"><l:Pixel Text="▶" Größe="1" VerticalAlignment="Center" Margin="0,1,9,0"/><TextBlock Text="Spielen"/></StackPanel></Button>
+              </Grid></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel></ScrollViewer>
+        </DockPanel>
+
+        <!-- Ein Profil -->
+        <DockPanel x:Name="PProfil" Margin="24,14,18,0" Visibility="Collapsed">
+          <DockPanel DockPanel.Dock="Top" LastChildFill="False">
+            <Button Style="{StaticResource Eintrag}" Padding="4,7,10,7" Click="ZurListe" AutomationProperties.Name="Zurück zu allen Profilen"><StackPanel Orientation="Horizontal"><l:Pixel Text="←" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="Profile"/></StackPanel></Button>
+            <TextBlock x:Name="Pfad" Foreground="{StaticResource Leise}" VerticalAlignment="Center"/>
+            <Button DockPanel.Dock="Right" x:Name="Weg" Style="{StaticResource Symbol}" Click="ProfilLöschen" AutomationProperties.Name="Profil löschen"><l:Pixel Text="♻"/></Button>
+            <Button DockPanel.Dock="Right" x:Name="Doppeln" Style="{StaticResource Symbol}" Click="ProfilKopieren" AutomationProperties.Name="Profil kopieren"><l:Pixel Text="❐"/></Button>
+            <Button DockPanel.Dock="Right" x:Name="ProfilOrdner" Style="{StaticResource Symbol}" Click="OrdnerÖffnen" AutomationProperties.Name="Profilordner öffnen"><l:Pixel Text="⌸"/></Button>
+          </DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+            <Border DockPanel.Dock="Left" Background="#18FFFFFF" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="18" Width="84" Height="84" Margin="0,0,18,0"><Image x:Name="KopfBild" Width="48" Height="48"/></Border>
+            <Button DockPanel.Dock="Right" x:Name="Einstellen" Style="{StaticResource Karte}" Width="54" Height="54" Margin="8,0,2,0" Padding="0" Click="ProfilBearbeiten" ToolTip="Profil bearbeiten" AutomationProperties.Name="Profil bearbeiten"><l:Pixel Text="☼" HorizontalAlignment="Center"/></Button>
+            <Grid DockPanel.Dock="Right" Width="210" Height="62" Margin="14,0,0,0"><l:Glas Style="{StaticResource Lava}" Platz="5" CornerRadius="28"><Button Style="{StaticResource Blank}" Foreground="#2A0F02" HorizontalContentAlignment="Center" Content="{Binding Content, ElementName=Spielen}" IsEnabled="{Binding IsEnabled, ElementName=Spielen}" ContentTemplate="{StaticResource Startschrift}" Click="Start"/></l:Glas></Grid>
+            <StackPanel VerticalAlignment="Center">
+              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Height="32" Margin="0,0,0,10"><Grid><l:Pixel x:Name="KopfName" Größe="4" VerticalAlignment="Center"/><TextBlock x:Name="KopfNameFremd" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"/></Grid></Viewbox>
+              <WrapPanel>
+                <Button x:Name="KopfVersion" Uid="WVersion" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="Version ändern"/>
+                <Button x:Name="KopfLoader" Uid="WLoader" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="Mod-Loader ändern"/>
+                <Button x:Name="KopfGruppe" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="Gruppe ändern"/>
+              </WrapPanel>
+            </StackPanel>
+          </DockPanel>
+          <StackPanel x:Name="Kennzahlen" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,14,0,0">
+            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="◷" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="Zuletzt gespielt" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="ZuletztText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
+            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="⧗" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="Spielzeit" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="DauerText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
+            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="▥" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="Speicherplatz" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="GrößeText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
+          </StackPanel>
+          <Rectangle DockPanel.Dock="Top" Height="1" Fill="{StaticResource Linie}" Margin="-24,16,-18,0"/>
+          <ScrollViewer DockPanel.Dock="Right" Width="186" Margin="14,12,0,8" VerticalScrollBarVisibility="Hidden"><StackPanel x:Name="Bereiche">
+              <TextBlock Text="Inhalt" Style="{StaticResource Klein}" FontSize="12" Margin="12,0,0,4"/>
+              <RadioButton x:Name="BMods" Style="{StaticResource Punkt}" Uid="mods" Tag="▦" Content="Mods" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="resourcepacks" Tag="≋" Content="Texturen" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="shaderpacks" Tag="☀" Content="Shader" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="datapacks" Tag="⛁" Content="Datenpakete" Checked="BereichGewählt"/>
+              <RadioButton x:Name="BFlint" Style="{StaticResource Punkt}" Uid="flint" Tag="⚡" Content="Flint Client" Checked="BereichGewählt"/>
+              <TextBlock Text="Welt" Style="{StaticResource Klein}" FontSize="12" Margin="12,12,0,4"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="saves" Tag="◍" Content="Welten" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="screenshots" Tag="▣" Content="Screenshots" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="logs" Tag="≡" Content="Protokolle" Checked="BereichGewählt"/>
+          </StackPanel></ScrollViewer>
+          <DockPanel DockPanel.Dock="Top" Margin="0,14,12,8">
+            <Button x:Name="Neu" DockPanel.Dock="Right" Content="Alle aktualisieren" Click="Aktualisieren" Margin="8,0,0,0"/>
+            <Button x:Name="ModOrdner" DockPanel.Dock="Right" Content="Ordner" Click="OrdnerÖffnen" Margin="8,0,0,0"/>
+            <StackPanel x:Name="Anbieterwahl" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,0,-6">
+              <RadioButton x:Name="TProfil" Style="{StaticResource Wahl}" GroupName="tab" IsChecked="True" Content="Installiert" Checked="Reiter"/>
+              <RadioButton x:Name="TModrinth" Style="{StaticResource Wahl}" GroupName="tab" Content="Modrinth" Checked="Reiter"/>
+              <RadioButton x:Name="TCurse" Style="{StaticResource Wahl}" GroupName="tab" Content="CurseForge" Checked="Reiter"/>
+            </StackPanel>
+            <Border x:Name="ModSucheFeld" Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ModSucheHinweis" Style="{StaticResource Hinweis}"/><TextBox x:Name="ModSuche" AutomationProperties.Name="Suchen" TextChanged="ModFiltern"/></Grid></Border>
+          </DockPanel>
+          <ScrollViewer x:Name="ModBereich" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,16">
+            <TextBlock x:Name="ModHinweis" Style="{StaticResource Rückmeldung}" Margin="2,8,0,8"/>
+            <Button x:Name="Hinzufügen" Style="{StaticResource Haupt}" HorizontalAlignment="Left" Margin="0,6,0,0" Click="HinzufügenGeklickt" Visibility="Collapsed"/>
+            <ItemsControl x:Name="Kacheln" Focusable="False" Margin="0,4,0,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:Raster Breite="290" VerticalAlignment="Top"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,0,8,8" Height="68" Opacity="{Binding Deckkraft}">
+                <Button Style="{StaticResource Karte}" Tag="{Binding}" Click="KachelÖffnen" IsHitTestVisible="{Binding Öffenbar}" Focusable="{Binding Öffenbar}" AutomationProperties.Name="{Binding Titel}"/>
+                <DockPanel Margin="12,0,14,0">
+                  <Grid DockPanel.Dock="Left" Width="{Binding Bildbreite}" Height="46" Margin="0,0,12,0" IsHitTestVisible="False">
+                    <Border Background="{StaticResource Hauch}" CornerRadius="10"/><l:Pixel Text="{Binding Buchstabe}" Größe="3" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Bild}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Grid>
+                  <CheckBox DockPanel.Dock="Right" Style="{StaticResource Schalter}" IsChecked="{Binding An, Mode=OneTime}" Visibility="{Binding SchalterDa}" Tag="{Binding}" Checked="Umschalten" Unchecked="Umschalten" Margin="8,0,0,0" AutomationProperties.Name="{Binding SchalterName}"/>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource Symbol}" Foreground="{StaticResource Glut}" Visibility="{Binding UpdateDa}" Tag="{Binding}" Click="EinenAktualisieren" AutomationProperties.Name="{Binding UpdateName}"><l:Pixel Text="↑"/></Button>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Titel}" ToolTip="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                    <TextBlock Text="{Binding Zusatz}" Visibility="{Binding ZusatzDa}" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                    <Button Style="{StaticResource Blank}" Visibility="{Binding FassungDa}" Tag="{Binding}" Click="FassungWählen" HorizontalAlignment="Left" Foreground="{StaticResource Leise}" AutomationProperties.Name="{Binding FassungName}"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" Größe="1" VerticalAlignment="Center" Margin="7,2,0,0" RenderTransformOrigin=".5,.5"><l:Pixel.RenderTransform><RotateTransform Angle="90"/></l:Pixel.RenderTransform></l:Pixel><TextBlock Text="{Binding Zusatz}" FontSize="12.5" TextTrimming="CharacterEllipsis"/></DockPanel></Button>
+                  </StackPanel>
+                </DockPanel>
+                <Button Visibility="{Binding WegDa}" Tag="{Binding}" Click="Wegwerfen" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,3,0" Cursor="Hand" FocusVisualStyle="{StaticResource Fokus}" AutomationProperties.Name="{Binding WegName}" ToolTip="Entfernen">
+                  <Button.Template><ControlTemplate TargetType="Button"><Border x:Name="b" Background="Transparent" Padding="5" Opacity=".35"><TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="8" Foreground="White"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="1"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Opacity" Value="1"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
+                </Button>
+              </Grid></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl x:Name="ModListe" Focusable="False" ItemTemplate="{StaticResource Trefferzeile}"/>
+            <Button x:Name="Mehr" Content="Mehr laden" Click="MehrLaden" HorizontalAlignment="Center" Margin="0,14,0,4" Visibility="Collapsed"/>
+          </StackPanel></ScrollViewer>
+        </DockPanel>
+
+        <!-- Optionen -->
+        <ScrollViewer x:Name="POptionen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,28,24,20">
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Dein Skin" Margin="0,1,0,0"/><StackPanel>
+            <TextBlock x:Name="KontoText" Style="{StaticResource Klein}"/>
+            <DockPanel x:Name="NameFeld" HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="Skin laden" Click="SkinHolen" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="NameHinweis" Style="{StaticResource Hinweis}" Text="Minecraft-Name"/><TextBox x:Name="SpielerName" MaxLength="16" AutomationProperties.Name="Minecraft-Name" TextChanged="NameGetippt"/></Grid></Border></DockPanel>
+            <TextBlock x:Name="SkinMeldung" Style="{StaticResource Rückmeldung}" Margin="0,10,0,0"/>
+          </StackPanel></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="CurseForge" Margin="0,1,0,0"/><StackPanel>
+            <TextBlock Style="{StaticResource Klein}" Text="CurseForge verlangt einen eigenen API-Schlüssel. Du bekommst ihn kostenlos auf console.curseforge.com unter „API keys“. Er wird verschlüsselt auf diesem PC gespeichert."/>
+            <DockPanel HorizontalAlignment="Left" Margin="0,12,0,0">
+              <Button DockPanel.Dock="Right" Content="Seite öffnen" Click="SchlüsselSeite" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="Speichern" Click="SchlüsselSpeichern" Margin="8,0,0,0"/>
+              <Border Style="{StaticResource Eingabe}" Width="280"><PasswordBox x:Name="SchlüsselFeld" AutomationProperties.Name="CurseForge API-Schlüssel" Background="Transparent" Foreground="White" CaretBrush="White" BorderThickness="0" Padding="12,7"/></Border>
+            </DockPanel>
+            <TextBlock x:Name="SchlüsselMeldung" Style="{StaticResource Rückmeldung}" Margin="0,10,0,0"/>
+          </StackPanel></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Hintergrund" Margin="0,7,0,0"/><WrapPanel x:Name="Animation"/></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,14,0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Speicherort" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Öffnen" Click="FlintOrdner" Margin="16,0,0,0"/><TextBlock x:Name="Datenordner" Style="{StaticResource Klein}" VerticalAlignment="Center"/></DockPanel>
+        </StackPanel></ScrollViewer>
+      </Grid></l:Glas>
+
+      <!-- Neues Profil, Schritt für Schritt. Auch dieses Fenster ist die große Fläche (Platz 7), sie zieht sich zusammen. -->
+      <l:Glas x:Name="Dialog" Platz="7" Milch="1" CornerRadius="30" Width="680" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,74,0,86" Visibility="Collapsed"><DockPanel Margin="28,24,24,22">
+        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,20">
+          <l:Pixel x:Name="DialogTitel" Größe="3" VerticalAlignment="Center"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Symbol}" Click="Abbrechen" AutomationProperties.Name="Abbrechen" Margin="0,-6,0,-6"><TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="12"/></Button>
+        </DockPanel>
+        <DockPanel x:Name="Fuß" DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,18,4,0"><Button x:Name="Zurück" Content="Zurück" Click="ZurückGeklickt" MinWidth="110"/><Button x:Name="Fertig" DockPanel.Dock="Right" Style="{StaticResource Haupt}" Click="WeiterGeklickt" IsDefault="True" MinWidth="130"/></DockPanel>
+        <Grid x:Name="Schritte">
+          <StackPanel x:Name="WNeu" Tag="Neues Profil" Margin="0,0,4,0">
+            <Button Style="{StaticResource Weg}" Height="86" Click="EigenesProfil" AutomationProperties.Name="Eigenes Profil" BorderBrush="{StaticResource Glut}"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center"/><Border Background="{StaticResource Hauch}" CornerRadius="14" Width="50" Height="50" Margin="0,0,16,0"><l:Pixel Text="▦" Größe="3" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel VerticalAlignment="Center"><TextBlock Text="Eigenes Profil" FontWeight="SemiBold" FontSize="17"/><TextBlock Text="Minecraft-Version und Mod-Loader selbst wählen" Style="{StaticResource Klein}"/></StackPanel></DockPanel></Button>
+            <TextBlock Text="oder etwas mitbringen" Style="{StaticResource Klein}" HorizontalAlignment="Center" Margin="0,8,0,14"/>
+            <Button Style="{StaticResource Weg}" Click="AusModpack" AutomationProperties.Name="Aus einem Modpack"><DockPanel><l:Pixel Text="⛁" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Aus einem Modpack" FontWeight="SemiBold"/><TextBlock Text="Modrinth und CurseForge durchsuchen und ein Pack als Profil installieren" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
+            <Button Style="{StaticResource Weg}" Click="AusDatei" AutomationProperties.Name="Aus einer Datei"><DockPanel><l:Pixel Text="⌸" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Aus einer Datei" FontWeight="SemiBold"/><TextBlock Text="Ein Modpack auf deinem PC, .mrpack oder .zip" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
+            <Button Style="{StaticResource Weg}" Click="AusLauncher" AutomationProperties.Name="Aus einem anderen Launcher" Margin="0"><DockPanel><l:Pixel Text="❐" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Aus einem anderen Launcher" FontWeight="SemiBold"/><TextBlock Text="Profile aus CurseForge, Prism und MultiMC übernehmen" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
+          </StackPanel>
+
+          <DockPanel x:Name="WVersion" Tag="Minecraft-Version" Visibility="Collapsed">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,4,6">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,-6,-6">
+                <RadioButton x:Name="FRelease" Style="{StaticResource Wahl}" GroupName="f" IsChecked="True" Content="Release" Checked="Filtern"/>
+                <RadioButton x:Name="FSnapshot" Style="{StaticResource Wahl}" GroupName="f" Content="Snapshot" Checked="Filtern"/>
+                <RadioButton x:Name="FAlt" Style="{StaticResource Wahl}" GroupName="f" Content="Beta und Alpha" Checked="Filtern"/>
+              </StackPanel>
+              <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="SucheHinweis" Style="{StaticResource Hinweis}" Text="Versionen suchen"/><TextBox x:Name="Suche" AutomationProperties.Name="Versionen suchen" TextChanged="Filtern"/></Grid></Border>
+            </DockPanel>
+            <Grid x:Name="VersionsRaum">
+              <TextBlock x:Name="NichtsGefunden" Style="{StaticResource Klein}" Text="Dazu gibt es keine Version." Margin="4,10" Visibility="Collapsed"/>
+              <ListBox x:Name="Liste" AutomationProperties.Name="Versionen" Background="Transparent" BorderThickness="0" Padding="0,6,0,0" SelectionChanged="VersionGewählt" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
+                <ListBox.ItemsPanel><ItemsPanelTemplate><l:Raster Breite="190" VerticalAlignment="Top"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                  <Border x:Name="b" Background="#14FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1.5" CornerRadius="14" Padding="8,9" Margin="0,0,8,8"><ContentPresenter HorizontalAlignment="Center"/></Border>
+                  <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#26FFFFFF"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#30FFFFFF"/><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Glut}"/></Trigger></ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate><DataTemplate><StackPanel><TextBlock Text="{Binding Titel}" FontWeight="SemiBold" FontSize="15" TextAlignment="Center" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Datum}" Style="{StaticResource Klein}" FontSize="12" TextAlignment="Center"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </DockPanel>
+
+          <StackPanel x:Name="WLoader" Tag="Mod-Loader" Visibility="Collapsed">
+            <l:Raster x:Name="LoaderWahl" Breite="260" Margin="0,0,-4,0"/>
+            <Button x:Name="LoaderFassung" Style="{StaticResource Karte}" Height="46" Margin="0,8,4,0" Padding="18,0" Click="LoaderFassungWählen" AutomationProperties.Name="Fassung des Mod-Loaders"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" RenderTransformOrigin=".5,.5"><l:Pixel.RenderTransform><RotateTransform Angle="90"/></l:Pixel.RenderTransform></l:Pixel><TextBlock x:Name="FassungText"/></DockPanel></Button>
+            <TextBlock x:Name="Info" Style="{StaticResource Klein}" Margin="4,14,4,0" LineHeight="19"/>
+          </StackPanel>
+
+          <ScrollViewer x:Name="WDetails" Tag="Dein Profil" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="0,0,4,0">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Background="#18FFFFFF" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="14" Width="60" Height="60" Margin="0,0,16,0"><Image x:Name="NeuesBild" Width="36" Height="36"/></Border>
+              <StackPanel Grid.Column="1"><TextBlock Text="Profilname" Style="{StaticResource Klein}" Margin="4,0,0,5"/><Border Style="{StaticResource Eingabe}"><TextBox x:Name="ProfilName" MaxLength="40" AutomationProperties.Name="Profilname"/></Border></StackPanel>
+              <StackPanel Grid.Column="3"><TextBlock Text="Gruppe (optional)" Style="{StaticResource Klein}" Margin="4,0,0,5"/><Border Style="{StaticResource Eingabe}"><TextBox x:Name="ProfilGruppe" MaxLength="24" AutomationProperties.Name="Gruppe"/></Border></StackPanel>
+            </Grid>
+            <WrapPanel x:Name="Bilder" Margin="0,16,0,0"/>
+            <DockPanel Margin="4,20,4,4"><TextBlock x:Name="RamText" DockPanel.Dock="Right" Style="{StaticResource Klein}"/><TextBlock Text="Arbeitsspeicher" FontWeight="SemiBold"/></DockPanel>
+            <Slider x:Name="RamRegler" Minimum="1" TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="1" SmallChange="1" ValueChanged="RamGewählt" AutomationProperties.Name="Arbeitsspeicher in GB"/>
+            <DockPanel Margin="4,20,4,0"><CheckBox x:Name="FlintAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" AutomationProperties.Name="Flint Client nutzen"/><StackPanel><TextBlock Text="Flint Client nutzen" FontWeight="SemiBold"/><TextBlock x:Name="FlintText" Style="{StaticResource Klein}"/></StackPanel></DockPanel>
+          </StackPanel></ScrollViewer>
+
+          <DockPanel x:Name="WPakete" Tag="Modpacks" Visibility="Collapsed">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,4,8">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,-6,-6"><RadioButton x:Name="PModrinth" Style="{StaticResource Wahl}" GroupName="pack" IsChecked="True" Content="Modrinth" Checked="PaketeSuchen"/><RadioButton x:Name="PCurse" Style="{StaticResource Wahl}" GroupName="pack" Content="CurseForge" Checked="PaketeSuchen"/></StackPanel>
+              <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="PaketSucheHinweis" Style="{StaticResource Hinweis}" Text="Modpacks durchsuchen"/><TextBox x:Name="PaketSuche" AutomationProperties.Name="Modpacks durchsuchen" TextChanged="PaketeFiltern"/></Grid></Border>
+            </DockPanel>
+            <ScrollViewer x:Name="PaketRaum" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,0">
+              <TextBlock x:Name="PaketHinweis" Style="{StaticResource Rückmeldung}" Margin="4,8"/>
+              <Button x:Name="ZumSchlüssel" Style="{StaticResource Haupt}" Content="Schlüssel eintragen" HorizontalAlignment="Left" Margin="0,6" Click="ZuOptionen" Visibility="Collapsed"/>
+              <ItemsControl x:Name="Pakete" Focusable="False" ItemTemplate="{StaticResource Trefferzeile}"/>
+              <Button x:Name="MehrPakete" Content="Mehr laden" Click="MehrPaketeLaden" HorizontalAlignment="Center" Margin="0,14,0,4" Visibility="Collapsed"/>
+            </StackPanel></ScrollViewer>
+          </DockPanel>
+
+          <TextBlock x:Name="WFrage" FontSize="15" LineHeight="23" TextWrapping="Wrap" Margin="0,0,4,6" AutomationProperties.LiveSetting="Assertive" Visibility="Collapsed"/>
+
+          <DockPanel x:Name="WLauncher" Tag="Aus einem anderen Launcher" Visibility="Collapsed">
+            <TextBlock x:Name="FremdHinweis" DockPanel.Dock="Top" Style="{StaticResource Klein}" Margin="2,0,4,14"/>
+            <Button DockPanel.Dock="Bottom" Content="Ordner wählen" Click="FremdOrdner" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+            <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="Fremde" Focusable="False" Margin="0,0,6,0"><ItemsControl.ItemTemplate><DataTemplate>
+              <Button Style="{StaticResource Weg}" Tag="{Binding}" Click="FremdÜbernehmen" AutomationProperties.Name="{Binding Name}"><StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Style="{StaticResource Klein}" TextWrapping="NoWrap"><Run Text="{Binding Version, Mode=OneTime}"/><Run Text=", "/><Run Text="{Binding Loader, Mode=OneTime}"/><Run Text=", aus "/><Run Text="{Binding Herkunft, Mode=OneTime}"/></TextBlock></StackPanel></Button>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+          </DockPanel>
+        </Grid>
+      </DockPanel></l:Glas>
+
+      <!-- Unten, auf jeder Seite: wer spielt, was läuft gerade, welches Profil, los -->
+      <DockPanel VerticalAlignment="Bottom" LastChildFill="False">
+        <Grid Height="66" DockPanel.Dock="Left"><l:Glas Style="{StaticResource Tropfen}" Platz="3" CornerRadius="30"><Button Style="{StaticResource Blank}" Padding="16,0,24,0" Click="ZuOptionen" AutomationProperties.Name="Dein Skin"><StackPanel Orientation="Horizontal">
+          <Grid Width="32" Height="32" RenderOptions.BitmapScalingMode="NearestNeighbor"><Image x:Name="Gesicht"/><Image x:Name="Hut"/></Grid>
+          <StackPanel Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="Name" FontWeight="SemiBold" MaxWidth="130" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Konto" Style="{StaticResource Klein}" FontSize="12" TextWrapping="NoWrap"/></StackPanel>
+        </StackPanel></Button></l:Glas></Grid>
+        <Grid DockPanel.Dock="Right" Width="216" Height="66"><l:Glas x:Name="Lava" Style="{StaticResource Lava}" Platz="5" CornerRadius="30">
+          <Button x:Name="Spielen" Style="{StaticResource Blank}" Foreground="#2A0F02" HorizontalContentAlignment="Center" Content="Spielen" ContentTemplate="{StaticResource Startschrift}" Click="Start"/>
+        </l:Glas></Grid>
+        <Grid DockPanel.Dock="Right" Width="250" Height="66" Margin="0,0,2,0"><l:Glas Style="{StaticResource Tropfen}" Platz="4" CornerRadius="30"><Button x:Name="Profilwahl" Style="{StaticResource Blank}" Click="ProfileZeigen" Padding="18,0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Profil wechseln"><DockPanel>
+          <l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" Margin="10,0,0,0" RenderTransformOrigin=".5,.5"><l:Pixel.RenderTransform><RotateTransform Angle="-90"/></l:Pixel.RenderTransform></l:Pixel>
+          <Image x:Name="Blockbild" Width="28" Height="28" Margin="0,0,13,0"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ProfilTitel" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ProfilText" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel>
+        </DockPanel></Button></l:Glas></Grid>
+        <l:Glas DockPanel.Dock="Right" Platz="6" Quelle="4" CornerRadius="30" Milch=".7" Padding="22,8" MinHeight="60" MaxWidth="420" Margin="16,3,2,3" VerticalAlignment="Center"><l:Glas.Style><Style TargetType="l:Glas"><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Meldung}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></l:Glas.Style>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="Meldung" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" FontSize="13" MaxHeight="72" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <ProgressBar x:Name="Balken" Height="3" MinWidth="180" Margin="0,7,0,0" IsIndeterminate="{Binding IsVisible, RelativeSource={RelativeSource Self}, Mode=OneWay}" Foreground="{StaticResource Glut}" Background="{StaticResource Hauch}" BorderThickness="0" Visibility="Collapsed" AutomationProperties.Name="Fortschritt"/>
+          </StackPanel>
+        </l:Glas>
+      </DockPanel>
+
+      <Border x:Name="Fänger" Margin="-24,-22" Background="Transparent" Visibility="Collapsed" MouseDown="ListeZu" WindowChrome.IsHitTestVisibleInChrome="True"/>
+      <l:Glas x:Name="Profilliste" Platz="7" Milch=".9" CornerRadius="26" Padding="7" Width="310" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,190,80" Visibility="Collapsed"><StackPanel>
+        <ListBox x:Name="Profile" AutomationProperties.Name="Profile" Background="Transparent" BorderThickness="0" Padding="0" MaxHeight="320" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ProfilGewählt">
+          <ListBox.ItemTemplate><DataTemplate><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Kurz}" Style="{StaticResource Klein}" VerticalAlignment="Center"/><TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <Button Style="{StaticResource Eintrag}" Padding="18,10" Content="Neues Profil erstellen" Click="Erstellen"/>
+      </StackPanel></l:Glas>
+    </Grid>
+  </Grid>
+</Window>

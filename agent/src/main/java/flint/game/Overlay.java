@@ -1,0 +1,165 @@
+package flint.game;
+
+import flint.Client;
+import flint.Hooks;
+
+/** Verbindet Haken, Module und Menü. */
+public final class Overlay implements Client {
+    private static final int RSHIFT = 344, ESC = 256;
+    final Platform p;
+    final Game game = new Game();
+    final Modules mods;
+    final Menu menu;
+    private final boolean[] down = new boolean[512], mouse = new boolean[8];
+    private Gl gl;
+    private Thread glThread;
+    long window;
+    private boolean grabbed, regrab;
+    private Gl.Tex cross;
+    private int crossColor = -1;
+    private Runnable dev;
+    final java.util.Map<String, Object> callbacks = new java.util.HashMap<>(); // nur im Testmodus gefüllt
+    /** Mittlere Overlay-Kosten pro Frame in Nanosekunden. */
+    double cost;
+
+    public Overlay(String platform, String config) throws Exception {
+        p = (Platform) Class.forName("flint.game." + platform, true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
+        mods = new Modules(this, game, config);
+        menu = new Menu(this);
+        if (System.getProperty("flint.dev") != null) dev = (Runnable) Class.forName("flint.game.Dev", true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
+        if (!platform.equals("Lwjgl2") && System.getProperty("java.awt.headless") == null) System.setProperty("java.awt.headless", "true");
+        Thread t = new Thread(() -> Canvas.width("Flint"), "Flint-Schrift"); // Schrift laden dauert, nicht im ersten Frame
+        t.setDaemon(true);
+        t.start();
+        String profil = System.getProperty("flint.profil");
+        if (profil != null) countTime(java.nio.file.Paths.get(config, "instances", profil, "flint-spielzeit.txt"));
+    }
+
+    /** Schreibt alle halbe Minute die gespielten Sekunden dieses Profils mit, der Launcher zeigt sie an. */
+    private static void countTime(java.nio.file.Path file) {
+        Thread t = new Thread(() -> {
+            try {
+                long before = 0, start = System.nanoTime();
+                try { before = Long.parseLong(new String(java.nio.file.Files.readAllBytes(file)).trim()); } catch (java.io.IOException | NumberFormatException e) { } // erster Start
+                java.nio.file.Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+                while (true) {
+                    try {
+                        java.nio.file.Files.write(tmp, Long.toString(before + (System.nanoTime() - start) / 1_000_000_000L).getBytes());
+                        java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    } catch (java.io.IOException e) { System.err.println("[Flint] Spielzeit nicht gespeichert: " + e); } // der Launcher liest gerade, beim nächsten Mal klappt es
+                    Thread.sleep(30_000);
+                }
+            } catch (InterruptedException e) { }
+        }, "Flint-Spielzeit");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    int w() { return p.w; }
+
+    int h() { return p.h; }
+
+    boolean open() { return menu.open; }
+
+    boolean down(int key) { return key >= 0 && key < 512 && down[key]; }
+
+    boolean mouse(int b) { return mouse[b]; }
+
+    @Override public void frame(long win) {
+        if (gl != null && Thread.currentThread() != glThread) return; // z. B. Ladebildschirm von Forge
+        long t0 = System.nanoTime();
+        window = win;
+        p.size(win);
+        if (p.w <= 0 || p.h <= 0) return;
+        game.update();
+        mods.tick();
+        boolean hud = (game.found() ? game.world && game.screen == null && !game.hidden : grabbed) || menu.open && (game.world || menu.edit);
+        if (hud || menu.open) {
+            if (gl == null) { gl = new Gl(p); glThread = Thread.currentThread(); }
+            gl.begin();
+            try {
+                if (menu.open && !menu.edit) menu.shade(gl);
+                if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit); if (mods.cross.on && !menu.open) crosshair(); }
+                if (menu.open) menu.draw(gl);
+            } finally { gl.end(); }
+        }
+        cost += (System.nanoTime() - t0 - cost) * .02;
+        if (dev != null) dev.run();
+    }
+
+    private void crosshair() {
+        if (cross == null) cross = gl.new Tex();
+        if (crossColor != mods.color()) {
+            crossColor = mods.color();
+            Canvas c = new Canvas(13, 13);
+            c.rect(5, 0, 3, 13, 0xA0000000); c.rect(0, 5, 5, 3, 0xA0000000); c.rect(8, 5, 5, 3, 0xA0000000);
+            c.rect(6, 1, 1, 11, 0xFF000000 | crossColor); c.rect(1, 6, 11, 1, 0xFF000000 | crossColor);
+            cross.set(c);
+        }
+        int s = mods.pixel();
+        gl.draw(cross, (p.w - 13 * s) / 2, (p.h - 13 * s) / 2, 13 * s, 13 * s, 1);
+    }
+
+    void toggleMenu(boolean open) {
+        if (open == menu.open) return;
+        menu.toggle(open);
+        if (open) { regrab = grabbed; if (grabbed) grab(false); }
+        else { mods.save(); if (regrab) grab(true); }
+    }
+
+    private void grab(boolean on) {
+        Hooks.own = true;
+        try { p.grab(window, on); } finally { Hooks.own = false; }
+    }
+
+    // ---- Eingabe. true = Spiel bekommt das Event nicht. Loslassen geht immer durch, damit keine Taste hängen bleibt. ----
+
+    /** ch = Zeichen der Taste nach der Tastaturbelegung, 0 = keins */
+    boolean key(int k, int action, int ch) {
+        if (k >= 0 && k < 512) down[k] = action != 0;
+        if (action != 0 && menu.open) {
+            if (!menu.key(k, ch) && action == 1 && (k == RSHIFT || k == ESC)) { if (menu.edit) menu.edit(false); else toggleMenu(false); }
+            return true;
+        }
+        if (action == 1 && k == RSHIFT && grabbed) { toggleMenu(true); return true; } // nur im Spiel, nicht beim Tippen im Chat
+        if (action == 1 && grabbed) mods.key(k);
+        return false;
+    }
+
+    boolean button(int b, boolean on) {
+        if (b >= 0 && b < 8) mouse[b] = on;
+        if (menu.open) { menu.button(b, on); return on; }
+        if (on && grabbed) mods.click(b);
+        return false;
+    }
+
+    boolean scroll(double d) {
+        if (menu.open) { menu.scroll(d); return true; }
+        if (mods.zooming()) { mods.zoomWheel(d); return true; }
+        return false;
+    }
+
+    boolean move(double x, double y) {
+        if (!menu.open) return false;
+        p.mx = x; p.my = y;
+        return true;
+    }
+
+    @Override public Object wrap(String setter, Object callback) {
+        Object r = p.wrap(setter, callback);
+        if (dev != null) callbacks.put(setter, r);
+        return r;
+    }
+
+    @Override public boolean blocked() { return menu.open; }
+
+    @Override public boolean cursor(long win, boolean grab) {
+        grabbed = grab;
+        if (grab) java.util.Arrays.fill(mouse, false); // das Loslassen nach dem Klick auf "Welt erstellen" geht beim Laden verloren
+        if (!menu.open) return false;
+        regrab = grab; // das Spiel schaltet um, während das Menü offen ist: merken und beim Schließen nachholen
+        return true;
+    }
+
+    @Override public boolean event(Object sdlEvent, int kind) { return p.event(sdlEvent, kind); }
+}

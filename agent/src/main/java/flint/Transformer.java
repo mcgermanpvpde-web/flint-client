@@ -1,0 +1,121 @@
+package flint;
+
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.security.ProtectionDomain;
+import java.util.jar.JarFile;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.*;
+
+/** Hängt sich in LWJGL ein. LWJGL ist nie verschleiert, deshalb passt das zu jeder Minecraft-Version. */
+public final class Transformer implements ClassFileTransformer, Opcodes {
+    private static final boolean DEV = System.getProperty("flint.dev") != null;
+    private static final String HOOKS = "flint/Hooks", GRAPHICS = "net/minecraft/client/PreferredGraphicsApi"; // ab 26.2, unverschleiert
+
+    public static void install(String config, JarFile core, Instrumentation inst) {
+        Hooks.config = config;
+        Hooks.core = core;
+        inst.addTransformer(new Transformer());
+    }
+
+    @Override public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain pd, byte[] bytes) {
+        if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
+        String platform = name.equals("org/lwjgl/glfw/GLFW") ? "Glfw" : name.equals("org/lwjgl/sdl/SDLVideo") ? "Sdl" : name.equals("org/lwjgl/opengl/Display") ? "Lwjgl2" : null;
+        if (platform == null && !name.equals(GRAPHICS) && !name.equals("org/lwjgl/sdl/SDLEvents") && !name.equals("org/lwjgl/sdl/SDLMouse") && !name.equals("org/lwjgl/input/Keyboard") && !name.equals("org/lwjgl/input/Mouse")) return null;
+        try {
+            if (platform != null) { Hooks.platform = platform; Hooks.loader = loader; }
+            ClassNode c = new ClassNode();
+            new ClassReader(bytes).accept(c, 0);
+            for (MethodNode m : c.methods.toArray(new MethodNode[0])) patch(c, m);
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            c.accept(w);
+            return w.toByteArray();
+        } catch (Throwable t) {
+            System.err.println("[Flint] " + name + " nicht angepasst: " + t);
+            return null;
+        }
+    }
+
+    private static void patch(ClassNode c, MethodNode m) {
+        String cls = c.name.substring(c.name.lastIndexOf('/') + 1), id = cls + "." + m.name + m.desc;
+        InsnList in = new InsnList();
+        if (c.name.equals(GRAPHICS) && m.name.equals("getBackendsToTry")) { // Das Overlay braucht OpenGL: "Standard" probiert es zuerst. Ausdrücklich gewähltes Vulkan bleibt.
+            LabelNode go = new LabelNode();
+            in.add(new VarInsnNode(ALOAD, 0)); in.add(new FieldInsnNode(GETSTATIC, c.name, "DEFAULT", "L" + c.name + ";")); in.add(new JumpInsnNode(IF_ACMPNE, go));
+            in.add(new FieldInsnNode(GETSTATIC, c.name, "OPENGL", "L" + c.name + ";")); in.add(new MethodInsnNode(INVOKEVIRTUAL, c.name, m.name, m.desc, false)); in.add(new InsnNode(ARETURN));
+            in.add(go); same(c, in);
+        } else switch (id) {
+            case "GLFW.glfwSwapBuffers(J)V":
+            case "SDLVideo.SDL_GL_SwapWindow(J)Z": in.add(new VarInsnNode(LLOAD, 0)); hook(in, "frame", "(J)V"); break;
+            case "Display.swapBuffers()V": in.add(new InsnNode(LCONST_0)); hook(in, "frame", "(J)V"); break;
+            case "GLFW.glfwSetInputMode(JII)V":
+                in.add(new VarInsnNode(LLOAD, 0)); in.add(new VarInsnNode(ILOAD, 2)); in.add(new VarInsnNode(ILOAD, 3));
+                hook(in, "inputMode", "(JII)Z"); returnIf(c, m, in); break;
+            case "SDLMouse.SDL_SetWindowRelativeMouseMode(JZ)Z":
+                in.add(new VarInsnNode(LLOAD, 0)); in.add(new VarInsnNode(ILOAD, 2)); hook(in, "cursor", "(JZ)Z"); returnIf(c, m, in); break;
+            case "Mouse.setGrabbed(Z)V":
+                in.add(new InsnNode(LCONST_0)); in.add(new VarInsnNode(ILOAD, 0)); hook(in, "cursor", "(JZ)Z"); returnIf(c, m, in);
+                if (DEV) { m.instructions.clear(); m.tryCatchBlocks.clear(); m.localVariables = null; in.add(new InsnNode(RETURN)); } break;
+            case "GLFW.glfwGetKey(JI)I":
+            case "Keyboard.isKeyDown(I)Z":
+            case "Mouse.isButtonDown(I)Z":
+            case "Mouse.getDX()I":
+            case "Mouse.getDY()I": hook(in, "blocked", "()Z"); returnIf(c, m, in); break;
+            case "Keyboard.next()Z": loop(c, m, 1); return;
+            case "Mouse.next()Z": loop(c, m, 2); return;
+            case "SDLEvents.SDL_PollEvent(Lorg/lwjgl/sdl/SDL_Event;)Z": loop(c, m, 0); return;
+            default:
+                if (cls.equals("GLFW") && m.name.matches("glfwSet(Key|Char|CharMods|MouseButton|CursorPos|Scroll" + (DEV ? "|WindowFocus" : "") + ")Callback")) {
+                    in.add(new VarInsnNode(ALOAD, 2)); in.add(new LdcInsnNode(m.name)); hook(in, "wrap", "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;");
+                    in.add(new TypeInsnNode(CHECKCAST, Type.getArgumentTypes(m.desc)[1].getInternalName())); in.add(new VarInsnNode(ASTORE, 2));
+                } else if (DEV) hidden(c, m, id, in);
+        }
+        if (in.size() > 0) m.instructions.insert(in);
+    }
+
+    /** Nur im Testmodus: Fenster unsichtbar halten, damit automatische Tests den Desktop nicht stören. */
+    private static void hidden(ClassNode c, MethodNode m, String id, InsnList in) {
+        if (id.startsWith("GLFW.glfwCreateWindow(II")) {
+            in.add(new LdcInsnNode(0x20004)); in.add(new InsnNode(ICONST_0)); in.add(new MethodInsnNode(INVOKESTATIC, c.name, "glfwWindowHint", "(II)V", false)); // GLFW_VISIBLE
+        } else if (id.startsWith("SDLVideo.SDL_CreateWindow(")) {
+            in.add(new VarInsnNode(LLOAD, 3)); in.add(new LdcInsnNode(8L)); in.add(new InsnNode(LOR)); in.add(new VarInsnNode(LSTORE, 3)); // SDL_WINDOW_HIDDEN
+        } else if (id.equals("SDLVideo.SDL_ShowWindow(J)Z") || id.equals("Display.isActive()Z")) { m.instructions.clear(); m.tryCatchBlocks.clear(); m.localVariables = null; in.add(new InsnNode(ICONST_1)); in.add(new InsnNode(IRETURN)); }
+        else if (id.startsWith("Display.create(Lorg/lwjgl/opengl/PixelFormat;Lorg/lwjgl/opengl/Drawable;Lorg/lwjgl/opengl/ContextAttribs;)")) {
+            in.add(new LdcInsnNode(-4000)); in.add(new LdcInsnNode(-4000)); in.add(new MethodInsnNode(INVOKESTATIC, c.name, "setLocation", "(II)V", false));
+        }
+    }
+
+    private static void hook(InsnList in, String name, String desc) { in.add(new MethodInsnNode(INVOKESTATIC, HOOKS, name, desc, false)); }
+
+    /** if (Haken) return 0/false; */
+    private static void returnIf(ClassNode c, MethodNode m, InsnList in) {
+        LabelNode go = new LabelNode();
+        in.add(new JumpInsnNode(IFEQ, go));
+        if (m.desc.endsWith("V")) in.add(new InsnNode(RETURN));
+        else { in.add(new InsnNode(ICONST_0)); in.add(new InsnNode(IRETURN)); }
+        in.add(go); same(c, in);
+    }
+
+    /** next()/PollEvent(): vom Menü verschluckte Events überspringen. */
+    private static void loop(ClassNode c, MethodNode m, int kind) {
+        MethodNode n = new MethodNode(m.access, m.name, m.desc, null, m.exceptions.toArray(new String[0]));
+        m.name = "flint$" + m.name; m.access = ACC_PRIVATE | ACC_STATIC;
+        InsnList in = n.instructions;
+        LabelNode top = new LabelNode(), end = new LabelNode();
+        in.add(top); same(c, in);
+        if (kind == 0) in.add(new VarInsnNode(ALOAD, 0));
+        in.add(new MethodInsnNode(INVOKESTATIC, c.name, m.name, m.desc, false));
+        in.add(new JumpInsnNode(IFEQ, end));
+        in.add(kind == 0 ? new VarInsnNode(ALOAD, 0) : new InsnNode(ACONST_NULL)); in.add(new InsnNode(ICONST_0 + kind)); hook(in, "event", "(Ljava/lang/Object;I)Z");
+        in.add(new JumpInsnNode(IFNE, top));
+        in.add(new InsnNode(ICONST_1)); in.add(new InsnNode(IRETURN));
+        in.add(end); same(c, in);
+        in.add(new InsnNode(ICONST_0)); in.add(new InsnNode(IRETURN));
+        c.methods.add(n);
+    }
+
+    private static void same(ClassNode c, InsnList in) { if ((c.version & 0xffff) >= V1_6) in.add(new FrameNode(F_SAME, 0, null, 0, null)); }
+}

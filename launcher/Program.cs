@@ -1,0 +1,106 @@
+using System.IO;
+using System.Text;
+using System.Windows;
+
+namespace FlintClient;
+
+static class Program
+{
+    static readonly string Mc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft"),
+        Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "FlintClient");
+
+    static int Selbsttest()
+    {
+        (string Version, string Range, bool Fits)[] cases =
+        [
+            ("0.8.9+mc26.1.1", "0.9.x", false), ("0.9.3", "0.9.x", true), ("1.2.0", "*", true), ("26.1.2", ">=26.1- <26.2-", true), ("26.2", ">=26.1- <26.2-", false), ("26.2-rc.1", "<26.2-", false),
+            ("1.20.4", "~1.20", true), ("1.21", "~1.20", false), ("1.9", "^1.2", true), ("2.0", "^1.2", false), ("0.5.11", ">=0.5.11", true), ("0.5.12-beta.2", ">=0.5.12", false), ("1.10", ">1.9", true), ("1.20.0", "1.20", true),
+            ("47.2", "[47,)", true), ("46.9", "[47,)", false), ("1.21", "[1.20,1.21)", false), ("1.21", "[1.20,1.21]", true), ("3", "(,4)", true), ("0.8.13+mc1.21.1", "[, 0.8.0)", false), ("0.7", "[, 0.8.0)", true), ("15.1", "[15.0.0, )", true), ("1.0", "[1.1]", false), ("mc1.20-0.4", ">=0.5", true),
+        ];
+        var wrong = cases.Where(c => Core.Fits(c.Version, [c.Range]) != c.Fits).ToList();
+        if (Core.Fits("mc1.20-0.4", [">=0.5"], false)) wrong.Add(("mc1.20-0.4", "unknown", false));
+        var mc = Directory.CreateTempSubdirectory("flint-test").FullName;
+        foreach (var (inhalt, name) in new[] { ("""{"accounts":{"a":{"minecraftProfile":{"id":"853c80ef3c3749fdaa49938b674adae6","name":"jeb_"}},"b":{}},"activeAccountLocalId":"a"}""", "jeb_"), ("""{"accounts":{"b":{}},"activeAccountLocalId":"b"}""", null), ("""{"accounts":{},"activeAccountLocalId":""}""", null), ("{\"accounts\":", null) })
+        {
+            File.WriteAllText(Path.Combine(mc, "launcher_accounts.json"), inhalt);
+            if (new Core(mc, mc).Account()?.Name != name) wrong.Add((inhalt, "Konto", name != null));
+        }
+        // Profile: gleiche Version mehrfach, unerlaubte Ordnernamen, alte Ordner ohne eigene Datei
+        var core = new Core(mc, mc); var v = new McVersion("1.21.1", "release", "", default, [Loader.Fabric, Loader.Forge]);
+        Directory.CreateDirectory(core.InstanceDir("1.21.1-forge")); File.WriteAllText(Path.Combine(core.InstanceDir("1.21.1-forge"), "flint-version.txt"), "x");
+        foreach (var name in new[] { "Größe & Spaß", "Größe & Spaß", "CON", "../..", new string('a', 90), "1.21.1-forge" }) core.Save(new(core.NeueId(name), name, v, Loader.Fabric, "Test", "stone"));
+        var ids = string.Join(' ', core.Profile([v]).Select(p => p.Id).Order(StringComparer.Ordinal));
+        if (ids != $"1.21.1-forge 1.21.1-forge-2 {new string('a', 40)} grosse-spass grosse-spass-2 profil profil-con") wrong.Add((ids, "Profil-Ordner", true));
+        if (core.Profile([v]).Find(p => p.Id == "1.21.1-forge") is not { Loader: Loader.Forge, Name: "Minecraft 1.21.1 Forge" }) wrong.Add((ids, "altes Profil", true));
+        // Von außen: Profile anderer Launcher erkennen, ein Modpack darf nichts neben seinen Ordner legen
+        void Lege(string pfad, string text) { var f = Path.Combine(mc, "fremd", pfad); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text); }
+        Lege("instances/a/mmc-pack.json", """{"components":[{"uid":"net.minecraft","version":"1.21.1"},{"uid":"net.fabricmc.fabric-loader","version":"0.16.5"}]}"""); Lege("instances/a/instance.cfg", "[General]\nname=Mein Pack\n"); Lege("instances/a/.minecraft/options.txt", "");
+        Lege("b/minecraftinstance.json", """{"name":"Zwei","gameVersion":"1.20.1","baseModLoader":{"name":"forge-47.2.0"}}"""); Lege("c/minecraftinstance.json", """{"name":"Quilt","gameVersion":"1.20.1","baseModLoader":{"name":"quilt-0.1"}}"""); Lege("d/mmc-pack.json", "{kaputt");
+        var fremde = string.Join("; ", Core.Instanzen([Path.Combine(mc, "fremd")]).OrderBy(f => f.Name).Select(f => $"{f.Name} {f.Version} {f.Loader} {f.LoaderVersion}"));
+        if (fremde != "Mein Pack 1.21.1 Fabric 0.16.5; Zwei 1.20.1 Forge 47.2.0") wrong.Add((fremde, "andere Launcher", true));
+        var böse = Path.Combine(mc, "böse.mrpack");
+        using (var zip = System.IO.Compression.ZipFile.Open(böse, System.IO.Compression.ZipArchiveMode.Create))
+            foreach (var (n, t) in new[] { ("modrinth.index.json", """{"name":"Böse","files":[],"dependencies":{"minecraft":"1.21.1"}}"""), ("overrides/../../../raus.txt", "x") }) { using var w = new StreamWriter(zip.CreateEntry(n).Open()); w.Write(t); }
+        try { Task.Run(() => core.InstallFile(böse, null, [v], 0, new Progress<string>())).Wait(); wrong.Add(("Modpack", "Pfad", false)); } catch (AggregateException e) when (e.InnerException is InvalidDataException) { }
+        if (File.Exists(Path.Combine(mc, "raus.txt")) || Directory.Exists(core.InstanceDir("bose"))) wrong.Add(("Modpack", "Reste", false));
+        Directory.Delete(mc, true);
+        using var o = new StreamWriter(System.Console.OpenStandardOutput());
+        o.WriteLine(wrong.Count == 0 ? "ALLES OK" : "FALSCH: " + string.Join("; ", wrong));
+        return wrong.Count;
+    }
+
+    /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER, dazu --mc ORDNER --data ORDNER.</summary>
+    [STAThread]
+    static int Main(string[] args)
+    {
+        string? Arg(string n) => Array.IndexOf(args, n) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
+        var data = Arg("--data") ?? Data;
+        var core = new Core(Arg("--mc") ?? Mc, data);
+        if (Arg("--curseforge") is { } url) Core.CurseForge = url;
+        if (args.Contains("--selbsttest")) return Selbsttest();
+        if (args.Contains("--list") || Arg("--install") != null) return Task.Run(() => Console(core, Arg("--install")?.Split(','), Arg("--add")?.Split(',') ?? [], Arg("--search"))).Result;
+
+        if ((Arg("--paket") ?? Arg("--launcher")) is { } von) return Task.Run(() => Holen(core, von, Arg("--launcher") != null)).Result;
+
+        using var single = new Mutex(true, data == Data ? "FlintClient" : "FlintClient-Test", out var first);
+        if (!first) { MessageBox.Show("Flint Client läuft schon.", "Flint Client"); return 0; }
+        var app = new Application();
+        app.DispatcherUnhandledException += (_, e) => { MessageBox.Show(e.Exception.Message, "Flint Client", MessageBoxButton.OK, MessageBoxImage.Error); e.Handled = true; };
+        return app.Run(new Hauptfenster(core, data));
+    }
+
+    static async Task<int> Holen(Core core, string von, bool launcher)
+    {
+        using var o = new StreamWriter(System.Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+        var alle = await core.Versions(); var log = new Progress<string>(); var teile = von.Split(':');
+        try
+        {
+            foreach (var f in launcher ? Core.Instanzen([von]) : []) { var p = await core.Übernimm(f, alle, 0, log); o.WriteLine($"{p.Id}\t{p.V.Id}\t{p.Loader}\t{p.LoaderVersion}"); }
+            if (launcher) return 0;
+            var (neu, hinweis) = Enum.TryParse<Source>(teile[0], true, out var quelle) ? await core.InstallPack(new Hit(quelle, teile[1], teile[1], "", 0, null, "", false), alle, 0, log) : await core.InstallFile(von, null, alle, 0, log);
+            o.WriteLine($"{neu.Id}\t{neu.V.Id}\t{neu.Loader}\t{neu.LoaderVersion}\t{neu.Ram} GB\t{core.Mods(neu.Id).Count} Mods\t{hinweis}"); return 0;
+        }
+        catch (Exception e) { o.WriteLine("FEHLER\t" + e.Message); return 1; }
+    }
+
+    static async Task<int> Console(Core core, string[]? ids, string[] add, string? search)
+    {
+        using var o = TextWriter.Synchronized(new StreamWriter(System.Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+        var log = new Progress<string>(t => { if (t.Contains(" ausgelassen: ")) o.WriteLine("\t\t" + t); });
+        var all = await core.Versions();
+        if (ids == null) { foreach (var v in all) o.WriteLine($"{v.Id}\t{v.Type}\t{string.Join(' ', v.Loaders)}"); return 0; }
+        var bad = 0;
+        foreach (var id in ids)
+            try
+            {
+                var p = id.Split(':'); var v = all.First(v => v.Id == p[0]); var loader = p.Length > 1 ? Enum.Parse<Loader>(p[1], true) : v.Loaders[0];
+                if (search != null) foreach (var s in Enum.GetValues<Source>()) foreach (var h in await core.Search(s, search, v, loader, 0)) o.WriteLine($"{id}\t{h.Source}\t{h.Project}\t{h.Title}\t{h.Downloads}\t{(h.Blocked ? "nur Webseite" : "")}");
+                var profil = Core.Standard(v, loader);
+                if (add.Length == 0) await core.Install(profil, 0, log);
+                foreach (var a in add) if (await core.AddMod(profil, Enum.Parse<Source>(a.Split(':')[0], true), a.Split(':')[1], 0, log) is { Length: > 0 } h) o.WriteLine($"{id}\tHINWEIS\t{h}");
+                o.WriteLine($"{id}\t{loader}\t{string.Join(' ', core.Mods(profil.Id).Select(m => (m.Preset ? "" : "+") + m.File))}");
+            }
+            catch (Exception e) { bad++; o.WriteLine($"{id}\tFEHLER\t{e.Message}"); }
+        return bad;
+    }
+}

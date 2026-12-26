@@ -1,0 +1,17 @@
+package flint;
+
+/** Brücke zwischen den Haken in LWJGL (Boot-Klassenlader) und dem Overlay (Klassenlader des Spiels). */
+public interface Client {
+    void frame(long window);
+
+    Object wrap(String setter, Object callback);
+
+    /** true = Spiel soll gedrückte Tasten gerade nicht sehen. */
+    boolean blocked();
+
+    /** true = das Spiel darf den Mauszeiger gerade nicht umschalten. */
+    boolean cursor(long window, boolean grab);
+
+    /** kind: 0 = SDL-Event, 1 = LWJGL-2-Tastatur, 2 = LWJGL-2-Maus. true = Event verschlucken. */
+    boolean event(Object sdlEvent, int kind);
+}

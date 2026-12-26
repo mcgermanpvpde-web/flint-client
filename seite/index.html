@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flint Client für Minecraft Java</title>
+<meta name="description" content="Kostenloser Minecraft-Launcher für Windows mit eigenen Profilen, fertigen Performance-Mods, Modpacks und einem Menü im Spiel. Für jede Java-Version von 2009 bis heute.">
+<link rel="canonical" href="https://germanpvp.de/flint/">
+<meta property="og:title" content="Flint Client für Minecraft Java">
+<meta property="og:description" content="Eigene Profile, fertige Performance-Mods, Modpacks und ein Menü im Spiel. Kostenlos für Windows.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://germanpvp.de/flint/">
+<meta property="og:image" content="https://germanpvp.de/flint/vorschau.jpg">
+<meta property="og:locale" content="de_DE">
+<meta name="theme-color" content="#0b0f18">
+<link rel="icon" href="icon.png">
+<style>
+:root{color-scheme:dark;--ink:#f3f5fa;--leise:#b9c1d1;--feuer:#ffb25c;--rand:rgba(255,255,255,.13);--p:4px}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:92px;background:#0b0f18}
+body{color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+img,video{display:block;max-width:100%}
+:focus-visible{outline:2px solid var(--feuer);outline-offset:3px;border-radius:8px}
+
+/* Hinten die Szene aus dem Launcher, beim Scrollen legt sich ihre unscharfe Fassung darüber */
+.szene,.szene>*{position:fixed;inset:0;width:100%;height:100%}
+.szene{z-index:-1}
+.szene>*{object-fit:cover;object-position:58% 60%}
+.szene::after{content:"";position:fixed;inset:0;background:linear-gradient(rgba(8,12,22,.55),rgba(8,12,22,.15) 45%,transparent 65%)}
+#matt{opacity:0;filter:brightness(.42)}
+
+.breit{width:min(1180px,100% - 32px);margin-inline:auto}
+.px{display:flex;flex-wrap:wrap;gap:calc(var(--p)*2) calc(var(--p)*4)}
+.px svg{display:block;fill:currentColor;height:calc(var(--p)*9);width:auto;overflow:visible}
+.v{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Glas: heller Rand oben links und unten rechts, wie bei einer dicken Scheibe */
+.glas{position:relative;border-radius:30px;background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(255,255,255,.035) 45%),rgba(15,19,29,.72);box-shadow:0 30px 70px -30px rgba(0,0,0,.8)}
+.glas::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.12) 28%,rgba(255,255,255,.08) 68%,rgba(255,255,255,.5));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+
+nav.glas{position:sticky;top:16px;z-index:5;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 32px);margin:16px auto 0;padding:7px 8px 7px 22px;-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);--p:3px}
+nav.glas{background:linear-gradient(155deg,rgba(255,255,255,.14),rgba(255,255,255,.05)),rgba(15,19,29,.5);border-radius:99px}
+nav a{padding:9px 15px;border-radius:99px;text-decoration:none;font-size:16px;white-space:nowrap}
+nav a:hover{background:rgba(255,255,255,.12)}
+nav .marke{padding:6px 14px 0 0}nav .marke:hover{background:none}
+nav .laden{background:var(--feuer);color:#1c1206;font-weight:600}nav .laden:hover{background:#ffc37f}
+@media(max-width:760px){nav{justify-content:space-between;width:calc(100% - 32px)}nav a:not(.marke,.laden){display:none}}
+
+.held{position:relative;min-height:calc(100svh - 78px);padding:clamp(36px,8vh,96px) 0 40vh}
+.held h1{--p:5px}
+@media(min-width:760px){.held h1{--p:8px}}
+@media(min-width:1240px){.held h1{--p:10px}}
+.held p{max-width:33em;margin:26px 0 30px;font-size:clamp(18px,1.5vw,21px);text-shadow:0 1px 14px rgba(5,8,16,.9)}
+.knopf{display:inline-flex;align-items:center;gap:14px;padding:17px 30px;border-radius:99px;background:linear-gradient(#ffc27a,#ff9f3f);color:#1c1206;font-size:19px;font-weight:650;text-decoration:none;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.65),inset 0 -2px 6px rgba(160,70,0,.35),0 14px 44px -8px rgba(255,140,40,.6);--p:2px}
+.knopf:hover{background:linear-gradient(#ffcf94,#ffac55)}
+.held .klein{margin:18px 0 0;font-size:16px;color:var(--ink);text-shadow:0 0 3px #080c16,0 1px 12px #080c16}
+
+#schalter{position:absolute;right:0;bottom:26px;padding:10px 18px;border:0;border-radius:99px;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+#schalter:hover{background:rgba(40,48,68,.85)}
+
+main section.glas{padding:clamp(24px,4.4vw,60px);margin-bottom:28px}
+h2{margin-bottom:20px;--p:3px}
+@media(min-width:760px){h2{--p:4px}}
+h3{font-size:20px;line-height:1.35;margin-bottom:8px}
+section>p{max-width:42em;color:var(--leise)}
+.klein{font-size:15px;color:var(--leise)}
+
+.wahl{border:0;padding:0;margin-top:30px}
+.wahl input{position:absolute;opacity:0}
+.wahl label{display:inline-block;margin:0 6px 10px 0;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.09);cursor:pointer}
+.wahl label:hover{background:rgba(255,255,255,.17)}
+.wahl input:checked+label{background:var(--ink);color:#12151d;font-weight:600}
+.wahl input:focus-visible+label{outline:2px solid var(--feuer);outline-offset:3px}
+figure{display:none;margin-top:12px}
+#b1:checked~.f1,#b2:checked~.f2,#b3:checked~.f3,#b4:checked~.f4{display:block}
+figure img,.menue img{width:100%;height:auto;border-radius:18px;box-shadow:0 0 0 1px var(--rand),0 26px 60px -26px #000}
+figcaption{max-width:46em;margin-top:18px;color:var(--leise)}
+
+.menue{display:grid;gap:clamp(28px,4vw,56px);grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;margin-top:32px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px 20px}
+dt{font-weight:600}dd{color:var(--leise)}
+kbd{display:inline-block;padding:1px 11px 2px;border-radius:8px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.6);font:inherit;font-size:.92em;white-space:nowrap;color:var(--ink)}
+
+.zwei{display:grid;gap:clamp(28px,5vw,72px);grid-template-columns:repeat(2,minmax(0,1fr));margin-top:32px}
+.zwei p{color:var(--leise)}.zwei p+p{margin-top:12px}
+.balken{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 16px;align-items:center}
+.balken i{display:block;height:14px;border-radius:7px;background:linear-gradient(rgba(255,255,255,.95),rgba(205,213,232,.8))}
+.balken b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+
+.los{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);margin-top:28px;align-items:start}
+ol{padding-left:1.4em}ol li{padding-left:8px;color:var(--leise)}ol li+li{margin-top:20px}ol b{display:block;color:var(--ink)}ol li::marker{color:var(--ink);font-weight:600}
+.datei{padding:26px;border-radius:22px;background:rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 0 1px var(--rand)}
+.datei .knopf{width:100%;justify-content:center;padding-inline:16px}
+.datei dl{margin-top:22px;font-size:15px;gap:7px 16px}
+code{font:13px/1.5 Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+@media(max-width:860px){.menue,.zwei,.los{grid-template-columns:minmax(0,1fr)}}
+
+details{border-top:1px solid var(--rand)}details:last-child{border-bottom:1px solid var(--rand)}
+summary{padding:17px 34px 17px 2px;cursor:pointer;font-weight:600;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:8px;top:24px;width:9px;height:9px;border:solid var(--leise);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open] summary::after{transform:rotate(225deg);top:29px}
+details p{padding:0 2px 20px;max-width:44em;color:var(--leise)}
+footer{padding:18px 0 54px;font-size:15px;color:var(--leise)}
+footer p+p{margin-top:8px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="szene" aria-hidden="true">
+  <video id="film" src="szene.mp4?v={{bild}}" poster="szene.webp?v={{bild}}" muted loop playsinline preload="none"></video>
+  <img id="matt" src="matt.webp?v={{bild}}" alt="">
+</div>
+
+<nav class="glas" aria-label="Seite">
+  <a class="marke" href="#oben">[[FLINT]]</a>
+  <a href="#profile">Profile</a>
+  <a href="#menue">Im Spiel</a>
+  <a href="#mods">Mods</a>
+  <a href="#fragen">Fragen</a>
+  <a class="laden" href="#download">Download</a>
+</nav>
+
+<main id="oben">
+  <div class="held breit">
+    <h1>[[Flint Client]]</h1>
+    <p>Ein Minecraft-Launcher mit eigenen Profilen, fertigen Performance-Mods und einem Menü im Spiel. Für jede Java-Version von 2009 bis heute.</p>
+    <a class="knopf" href="{{datei}}" download>Für Windows herunterladen</a>
+    <p class="klein">Kostenlos, {{groesse}}, für Windows 10 und 11 mit 64 Bit</p>
+    <button class="glas" id="schalter" type="button" hidden></button>
+  </div>
+
+  <section class="glas breit" id="profile">
+    <h2>[[Eigene Profile]]</h2>
+    <p>Jedes Profil hat eigene Mods, Welten und Einstellungen. Du legst beliebig viele an, auch mehrere für dieselbe Version.</p>
+    <fieldset class="wahl">
+      <legend class="v">Bild aus dem Launcher</legend>
+      <input type="radio" name="b" id="b1" checked><label for="b1">Übersicht</label>
+      <input type="radio" name="b" id="b2"><label for="b2">Neues Profil</label>
+      <input type="radio" name="b" id="b3"><label for="b3">Profilseite</label>
+      <input type="radio" name="b" id="b4"><label for="b4">Startseite</label>
+      <figure class="f1"><a href="uebersicht.webp?v={{bild}}"><img src="uebersicht.webp?v={{bild}}" width="1240" height="780" alt="Übersicht mit sechs Profilen als Karten, rechts die Gruppen Freunde und PvP"></a>
+        <figcaption>Auf jeder Karte stehen Version, Mod-Loader und wann du zuletzt gespielt hast. Rechts sortierst du nach deinen eigenen Gruppen.</figcaption></figure>
+      <figure class="f2"><a href="neu.webp?v={{bild}}"><img src="neu.webp?v={{bild}}" width="1240" height="780" loading="lazy" alt="Fenster Neues Profil mit vier Wegen: eigenes Profil, Modpack, Datei, anderer Launcher"></a>
+        <figcaption>Beim eigenen Profil wählst du Version, Mod-Loader, Name, Bild, Gruppe und Arbeitsspeicher. Oder du nimmst ein Modpack von Modrinth oder CurseForge, eine .mrpack- oder .zip-Datei oder ein Profil aus CurseForge, Prism und MultiMC.</figcaption></figure>
+      <figure class="f3"><a href="profil.webp?v={{bild}}"><img src="profil.webp?v={{bild}}" width="1240" height="780" loading="lazy" alt="Profilseite mit Spielzeit, installierten Mods und Schaltern"></a>
+        <figcaption>Mods schaltest du hier ein und aus, wechselst ihre Fassung oder entfernst sie. Texturen, Shader, Datenpakete, Welten und Screenshots findest du auf derselben Seite.</figcaption></figure>
+      <figure class="f4"><a href="start.webp?v={{bild}}"><img src="start.webp?v={{bild}}" width="1240" height="780" loading="lazy" alt="Startseite: Steve am Lagerfeuer im Schnee, dahinter ein Netherportal"></a>
+        <figcaption>Statt Steve steht bei dir deine eigene Figur am Lagerfeuer. Den Skin lädt Flint, sobald du im Minecraft Launcher angemeldet bist.</figcaption></figure>
+    </fieldset>
+  </section>
+
+  <section class="glas breit" id="menue">
+    <h2>[[Das Menü im Spiel]]</h2>
+    <p><kbd>Umschalt rechts</kbd> öffnet das Flint-Menü. Darin sind 33 Module, die du einzeln einschaltest. Anzeigen wie FPS oder Koordinaten schiebst du auf dem Bildschirm dorthin, wo du sie haben willst.</p>
+    <div class="menue">
+      <a href="menue.webp?v={{bild}}"><img src="menue.webp?v={{bild}}" width="1600" height="900" loading="lazy" alt="Blaues Flint-Menü in Minecraft mit Modulen wie Koordinaten, FPS, Effekte, CPS und Tasten"></a>
+      <dl>
+        <dt>Welt</dt><dd>Koordinaten, Nether-Koords, Chunk, Blocklicht, Todespunkt, Kompass</dd>
+        <dt>Sicht</dt><dd>Zoom, Fullbright, Fadenkreuz, Kein Regen</dd>
+        <dt>Kampf</dt><dd>Effekte, CPS, Tasten, Lebenswerte, Haltbarkeit, Item-Zähler, Lebenswarnung</dd>
+        <dt>Bewegung</dt><dd>Tempo, Strecke, Sprint-Status, Toggle-Sprint, Toggle-Sneak</dd>
+        <dt>Zeit</dt><dd>Uhrzeit, Spielzeit, Stoppuhr, Tageszeit</dd>
+        <dt>Leistung</dt><dd>FPS, Frametime, Speicher</dd>
+        <dt>Server</dt><dd>Ping, TPS, Adresse, Spieler online</dd>
+      </dl>
+    </div>
+    <p class="klein" style="margin-top:26px">Nicht jede Version liefert alle Werte. Bis 1.21.11 brauchen Module wie Koordinaten und Zoom einen Mod-Loader. Was nicht geht, zeigt das Menü blass an.</p>
+  </section>
+
+  <section class="glas breit" id="mods">
+    <h2>[[Mods und Versionen]]</h2>
+    <div class="zwei">
+      <div>
+        <h3>Performance-Mods sind schon drin</h3>
+        <p>Beim Anlegen lädt Flint die Mods, die zu Version und Mod-Loader passen. Bei Fabric 1.21.11 sind das zum Beispiel Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast und Iris für Shader.</p>
+        <h3 style="margin-top:28px">Weitere mit einem Klick</h3>
+        <p>Modrinth und CurseForge durchsuchst du direkt im Profil. Du siehst nur, was zu deiner Version passt, und was ein Mod zusätzlich braucht, kommt automatisch mit.</p>
+        <p>CurseForge verlangt dafür einen eigenen kostenlosen API-Schlüssel. Modrinth geht ohne.</p>
+      </div>
+      <div>
+        <h3>{{alle}} Versionen, auch Snapshots, Beta und Alpha</h3>
+        <p style="margin-bottom:22px">So viele Versionen gibt es je Mod-Loader:</p>
+        <div class="balken">{{balken}}</div>
+        <p class="klein" style="margin-top:20px">Stand {{datum}}. Neue Versionen erscheinen von selbst im Launcher.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="glas breit" id="download">
+    <h2>[[Download]]</h2>
+    <div class="los">
+      <ol>
+        <li><b>FlintClient.exe laden und öffnen</b>Du musst nichts installieren, die Datei startet direkt.</li>
+        <li><b>Windows-Hinweis bestätigen</b>Flint hat keine gekaufte Signatur. Windows kann deshalb „Der Computer wurde durch Windows geschützt“ anzeigen. Mit „Weitere Informationen“ und „Trotzdem ausführen“ startest du es, wenn du der Datei vertraust.</li>
+        <li><b>Im Minecraft Launcher anmelden</b>Flint braucht den <a href="https://www.minecraft.net/de-de/download" rel="noopener">offiziellen Launcher</a> und ein Konto, dem Minecraft: Java Edition gehört.</li>
+        <li><b>Profil anlegen und auf Spielen klicken</b>Der Minecraft Launcher öffnet sich. Wähle dort dein Flint-Profil, falls es noch nicht ausgewählt ist, und klicke auf Spielen.</li>
+      </ol>
+      <div class="datei">
+        <a class="knopf" href="{{datei}}" download>Herunterladen</a>
+        <dl>
+          <dt>Datei</dt><dd>FlintClient.exe</dd>
+          <dt>Größe</dt><dd>{{groesse}}</dd>
+          <dt>Stand</dt><dd>{{datum}}</dd>
+          <dt>System</dt><dd>Windows 10 oder 11, 64 Bit</dd>
+          <dt>SHA-256</dt><dd><code>{{hash}}</code></dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="glas breit" id="fragen">
+    <h2>[[Fragen]]</h2>
+    <details><summary>Bekommt Flint mein Passwort?</summary><p>Nein. Du meldest dich nur im Minecraft Launcher von Mojang an. Flint liest dort deinen Spielernamen und deine Spieler-ID, um deinen Skin zu laden.</p></details>
+    <details><summary>Darf ich damit auf Servern spielen?</summary><p>Das legt jeder Server selbst fest. Fullbright, Kein Regen und die Lebenswerte sind nicht überall erlaubt. Schau in die Regeln und schalte solche Module dort im Flint-Menü aus.</p></details>
+    <details><summary>Wo liegen meine Welten und Mods?</summary><p>Im Ordner FlintClient in deinem Benutzerordner, je Profil getrennt. Löschst du ein Profil in Flint, landet es im Papierkorb.</p></details>
+    <details><summary>Wie werde ich Flint wieder los?</summary><p>Lösche zuerst deine Profile in Flint, dann verschwinden sie auch aus dem Minecraft Launcher. Danach löschst du FlintClient.exe und den Ordner FlintClient. Sichere vorher Welten, die du behalten willst.</p></details>
+    <details><summary>Gibt es Flint für Mac, Linux oder Bedrock?</summary><p>Nein, nur für Minecraft: Java Edition unter Windows. Bei den Mod-Loadern fehlt Quilt.</p></details>
+  </section>
+</main>
+
+<footer class="breit">
+  <p>Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit ihnen verbunden.</p>
+  <p><a href="https://germanpvp.de/">germanpvp.de</a>, dort unten findest du Impressum und Datenschutzerklärung.</p>
+</footer>
+
+<script>
+{
+  const film = document.getElementById('film'), matt = document.getElementById('matt'), knopf = document.getElementById('schalter');
+  let bewegt = !matchMedia('(prefers-reduced-motion: reduce)').matches; // Windows-Einstellung „Animationen anzeigen“
+  const stand = () => {
+    const weg = Math.min(1, scrollY / (innerHeight * .55));
+    matt.style.opacity = weg;
+    if (weg < 1 && bewegt && !document.hidden) film.play().catch(() => {}); else film.pause(); // verdeckt oder unerwünscht: kein Strom für den Film
+    knopf.textContent = bewegt ? 'Bild anhalten' : 'Bild bewegen';
+  };
+  for (const e of ['scroll', 'resize']) addEventListener(e, stand, { passive: true });
+  document.addEventListener('visibilitychange', stand); knopf.onclick = () => { bewegt = !bewegt; stand(); }; knopf.hidden = false; stand();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+package flint.game;
+
+import java.lang.reflect.AccessibleObject;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Liest Spielwerte per Reflection. Die Namen je Laufzeit-Namensraum kommen aus dev/names.mjs und sind innerhalb eines Namensraums über alle Versionen stabil.
+ * Fehlt etwas, liefern alle Zugriffe null und das zugehörige Modul zeigt "nicht verfügbar".
+ */
+final class Game {
+    // Mojang (ab 26.1) | Fabric intermediary (1.14-1.21) | Legacy Fabric (1.3-1.13) | Forge SRG (bis 1.16: func_/field_, 1.17 bis 1.20.4: m_/f_; danach Mojang)
+    private static final String[] NAMES = {
+        "Minecraft|net.minecraft.client.Minecraft|net.minecraft.class_310|net.minecraft.class_1600,net.minecraft.client.Minecraft|net.minecraft.client.Minecraft",
+        "getInstance|getInstance|method_1551|method_2965|func_71410_x,m_91087_",
+        "player|player|field_1724|field_10310,field_3805|field_71439_g,f_91074_",
+        "level|level|field_1687|field_3803|field_71441_e,f_91073_",
+        "options|options|field_1690|field_3823|field_71474_y,f_91066_",
+        "screen|screen|field_1755|field_3816|field_71462_r,f_91080_",
+        "gui|gui|||", "hud|hud|||", "isHidden|isHidden|||",
+        "connection|getConnection|method_1562|method_2960|func_147114_u,m_91403_",
+        "server|getCurrentServer|method_1558|method_6625|func_147104_D,m_91089_",
+        "ip|ip|field_3761|field_1687|field_78845_b,f_105363_",
+        "fov|fov|field_1826|field_958,field_19984|field_74334_X,f_92068_",
+        "gamma|gamma|field_1840|field_959,field_19985|field_74333_Y,f_92071_",
+        "sensitivity|sensitivity|field_1843|field_972,field_19988|field_74341_c,f_92053_",
+        "sprint|keySprint|field_1867|field_7657|field_151444_V,f_92091_",
+        "sneak|keyShift|field_1832|field_939|field_74311_E,f_92090_,field_228046_af_",
+        "hideGui|hideGui|field_1842|field_948|field_74319_N,f_92062_",
+        "value|value|field_37868||f_231481_",
+        "pressed|isDown|field_1653|field_908|field_74513_e,f_90817_",
+        "getX|getX|method_23317||m_20185_,func_226277_ct_", "getY|getY|method_23318||m_20186_,func_226278_cu_", "getZ|getZ|method_23321||m_20189_,func_226281_cx_",
+        "x||field_5987|field_3252|field_70165_t", "y||field_6010|field_3253|field_70163_u", "z||field_6035|field_3254|field_70161_v",
+        "yaw|yRot|field_6031|field_3258|field_70177_z,f_19857_",
+        "uuid|getUUID|method_5667|method_6099|func_110124_au,m_20148_,m_142081_",
+        "playerInfo|getPlayerInfo|method_2871|method_9655|func_175102_a,m_104949_",
+        "latency|getLatency|method_2959|method_9683|func_178853_c,m_105330_",
+        "slot|getItemBySlot|method_6118|method_13043,method_4484|func_184582_a,func_71124_b,m_6844_",
+        "maxDamage|getMaxDamage|method_7936|method_3441|func_77958_k,m_41776_",
+        "damage|getDamageValue|method_7919|method_3439|func_77952_i,func_77960_j,m_41773_",
+        "effects|getActiveEffects|method_6026|method_6120|func_70651_bq,m_21220_",
+        "duration|getDuration|method_5584|method_2453|func_76459_b,m_19557_",
+        "amplifier|getAmplifier|method_5578|method_2455|func_76458_c,m_19564_",
+        "effectName|getDescriptionId|method_5586|method_2456|func_76453_d,m_19576_",
+        "biome|getBiome|method_31081,method_23753,method_8310|method_8577,method_3773|func_242406_i,m_45837_,m_204166_,func_226691_t_,func_180494_b,func_72807_a",
+        "biomeId|getDescriptionId|method_8689|method_11506,method_16446|func_185359_l,func_210773_k", "biomeName|||field_4660|field_76791_y",
+        "light|getBrightness|method_8314|method_16370,method_8501,method_3667|func_175642_b,func_72972_b,m_45517_,func_226658_a_",
+        "health|getHealth|method_6032|method_6122|func_110143_aJ,m_21223_",
+        "food|getFoodData|method_7344|method_3188|func_71024_bL,m_36324_", "saturation|getSaturationLevel|method_7589|method_3249|func_75115_e,m_38722_",
+        "dayTime|getDefaultClockTime,getDayTime|method_8532|method_3583|func_72820_D,m_46468_", "gameTime|getGameTime|method_8510,method_75260|method_4678|func_82737_E,m_46467_",
+        "rain|rainLevel|field_9235|field_4550|field_73004_o,f_46438_", "rainOld|oRainLevel|field_9253|field_4549|field_73003_n,f_46437_",
+        "getInventory|getInventory|method_31548||m_150109_", "inventory||field_7514|field_3999|field_71071_by",
+        "inventorySize|getContainerSize|method_5439|method_2388|func_70302_i_,m_6643_", "inventorySlot|getItem|method_5438|method_2381|func_70301_a,m_8020_",
+        "item|getItem|method_7909|method_3421|func_77973_b,m_41720_", "count|getCount|method_7947|method_13652|func_190916_E,m_41613_", "countField|||field_4376|field_77994_a",
+        "players|getOnlinePlayers|method_2880|method_9656|func_175106_d,m_105142_",
+    };
+    private static final Object NONE = new Object();
+    private static final java.util.regex.Pattern BIOME = java.util.regex.Pattern.compile("biome(?: / |\\.)[a-z0-9_-]+[:.]([a-z0-9_/.-]+)");
+    private final Map<String, String[]> names = new HashMap<>();
+    private final Map<Class<?>, Map<String, Object>> members = new HashMap<>();
+    private Object mc;
+    private long nextTry;
+    private int tries;
+    Object player, options, screen, level;
+    boolean world, hidden;
+
+    /** Einmal pro Frame. */
+    void update() {
+        if (mc == null) { find(); return; }
+        options = field(mc, "options"); player = field(mc, "player");
+        level = field(mc, "level"); world = player != null && level != null;
+        Object gui = field(mc, "gui");
+        Object holder = member(mc.getClass(), "screen", false) != null ? mc : gui; // ab 26.2 in Gui
+        screen = field(holder, "screen");
+        Object hide = options == null ? null : field(options, "hideGui");
+        if (hide == null && gui != null) hide = field(field(gui, "hud"), "isHidden");
+        hidden = Boolean.TRUE.equals(hide);
+    }
+
+    boolean found() { return mc != null; }
+
+    private void find() {
+        long now = System.currentTimeMillis();
+        if (now < nextTry || tries > 120) return;
+        nextTry = now + 500; tries++;
+        ClassLoader cl = Thread.currentThread().getContextClassLoader();
+        for (int ns = 1; ns <= 4 && mc == null; ns++) {
+            names.clear(); members.clear();
+            for (String n : NAMES) { String[] s = n.split("\\|", -1); names.put(s[0], s[ns].split(",")); }
+            for (String cn : names.get("Minecraft")) try {
+                Method m = (Method) member(Class.forName(cn, false, cl), "getInstance", true);
+                if (m != null) mc = m.invoke(null);
+            } catch (ReflectiveOperationException | LinkageError e) { /* anderer Namensraum */ }
+        }
+    }
+
+    private Object member(Class<?> c, String key, boolean method) {
+        Map<String, Object> m = members.get(c);
+        if (m == null) members.put(c, m = new HashMap<>());
+        Object r = m.get(key);
+        if (r == null) m.put(key, r = lookup(c, key, method));
+        return r == NONE ? null : r;
+    }
+
+    private Object lookup(Class<?> c, String key, boolean method) {
+        for (String n : names.get(key)) if (!n.isEmpty()) for (Class<?> k = c; k != null; k = k.getSuperclass()) try {
+            AccessibleObject found = null;
+            if (!method) found = k.getDeclaredField(n);
+            else for (Method m : k.getDeclaredMethods()) if (m.getName().equals(n) && fits(key, m)) found = m;
+            if (found != null) { found.setAccessible(true); return found; }
+        } catch (NoSuchFieldException e) { /* Oberklasse prüfen */ }
+        if (method) for (String n : names.get(key)) for (Method m : c.getMethods()) if (m.getName().equals(n) && fits(key, m)) { m.setAccessible(true); return m; } // Standardmethoden aus Interfaces
+        return NONE;
+    }
+
+    private static boolean fits(String key, Method m) {
+        Class<?>[] p = m.getParameterTypes();
+        if (key.equals("biome") || key.equals("light")) { for (Class<?> c : p) if (c != int.class && !c.isEnum() && blockPos(c) == null) return false; return p.length > 0; }
+        if (key.equals("inventorySlot")) return p.length == 1 && p[0] == int.class;
+        if (key.equals("slot")) return p.length == 1 && (p[0].isEnum() || p[0] == int.class);
+        if (key.equals("playerInfo")) return p.length == 1 && p[0] == UUID.class;
+        return p.length == 0 && !m.isBridge() && (key.equals("getInstance") == Modifier.isStatic(m.getModifiers()));
+    }
+
+    private static java.lang.reflect.Constructor<?> blockPos(Class<?> c) { try { return c.getConstructor(int.class, int.class, int.class); } catch (NoSuchMethodException e) { return null; } }
+
+    /** Weltmethode an der Spielerposition. Die Parameter sind je nach Version (x, z), (x, y, z) oder BlockPos, dazu eventuell die Lichtart. */
+    private Object at(String key) {
+        double[] p = position();
+        Method m = level == null || p == null ? null : (Method) member(level.getClass(), key, true);
+        if (m == null) return null;
+        int x = (int) Math.floor(p[0]), y = (int) Math.floor(p[1]), z = (int) Math.floor(p[2]), n = 0, ints = 0;
+        Class<?>[] t = m.getParameterTypes();
+        Object[] a = new Object[t.length];
+        for (Class<?> c : t) if (c == int.class) ints++;
+        int[] v = ints == 2 ? new int[] {x, z} : new int[] {x, y, z};
+        try {
+            for (int i = 0; i < t.length; i++)
+                if (t[i] == int.class) a[i] = v[n++];
+                else if (t[i].isEnum()) { for (Object e : t[i].getEnumConstants()) if (((Enum<?>) e).name().equalsIgnoreCase("block")) a[i] = e; }
+                else a[i] = blockPos(t[i]).newInstance(x, y, z);
+            return m.invoke(level, a);
+        } catch (ReflectiveOperationException e) { return null; }
+    }
+
+    Integer light() { return (Integer) at("light"); }
+
+    /** "Sunflower Plains" aus "ResourceKey[minecraft:worldgen/biome / minecraft:sunflower_plains]", "biome.minecraft.sunflower_plains" oder dem alten Klartextnamen. */
+    String biome() {
+        Object b = at("biome"), n = call(b, "biomeId");
+        if (b == null) return null;
+        if (n == null) n = field(b, "biomeName");
+        java.util.regex.Matcher m = BIOME.matcher(n == null ? b.toString() : n.toString());
+        String s = m.find() ? m.group(1) : n == null ? null : n.toString();
+        if (s == null) return null;
+        StringBuilder r = new StringBuilder();
+        for (String w : s.split("[_/ ]")) if (!w.isEmpty()) r.append(r.length() > 0 ? " " : "").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        return r.toString();
+    }
+
+    Float health() { return (Float) call(player, "health"); }
+
+    Float saturation() { return (Float) call(call(player, "food"), "saturation"); }
+
+    Long time(String key) { return (Long) call(level, key); }
+
+    Integer players() { Object l = call(call(mc, "connection"), "players"); return l instanceof java.util.Collection ? (Integer) ((java.util.Collection<?>) l).size() : null; }
+
+    /** Wie oft das Item in der Hand im ganzen Inventar steckt, 0 bei leerer Hand, null = nicht verfügbar. */
+    Integer held() {
+        if (player == null || member(player.getClass(), "slot", true) == null) return null;
+        Object item = call(stack("MAINHAND"), "item"), inv = call(player, "getInventory");
+        if (inv == null) inv = field(player, "inventory");
+        Integer size = (Integer) call(inv, "inventorySize");
+        if (size == null) return null;
+        int sum = 0;
+        if (item != null) for (int i = 0; i < size; i++) {
+            Object s = call(inv, "inventorySlot", i);
+            if (s == null || call(s, "item") != item) continue;
+            Object c = call(s, "count");
+            sum += (Integer) (c == null ? field(s, "countField") : c);
+        }
+        return sum;
+    }
+
+    private float savedRain;
+    private Object rainLevel;
+
+    /** Regen nur für die eigene Ansicht ausblenden. */
+    void rain(boolean hide) {
+        Object r = field(level, "rain");
+        if (!(r instanceof Float)) return;
+        if (hide && (Float) r > 0) { savedRain = (Float) r; rainLevel = level; set(level, "rain", 0f); set(level, "rainOld", 0f); }
+        else if (!hide && savedRain > 0) { if (rainLevel == level) { set(level, "rain", savedRain); set(level, "rainOld", savedRain); } savedRain = 0; rainLevel = null; }
+    }
+
+    boolean hasRain() { return field(level, "rain") instanceof Float; }
+
+    Object field(Object o, String key) {
+        if (o == null) return null;
+        Field f = (Field) member(o.getClass(), key, false);
+        try { return f == null ? null : f.get(o); } catch (IllegalAccessException e) { return null; }
+    }
+
+    Object call(Object o, String key, Object... args) {
+        if (o == null) return null;
+        Method m = (Method) member(o.getClass(), key, true);
+        try { return m == null ? null : m.invoke(o, args); } catch (ReflectiveOperationException e) { return null; }
+    }
+
+    private void set(Object o, String key, Object v) {
+        try { ((Field) member(o.getClass(), key, false)).set(o, v); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Option als Zahl, egal ob float, double oder OptionInstance (ab 1.19). NaN = nicht vorhanden. */
+    double option(String key) {
+        Object v = field(options, key);
+        if (v != null && !(v instanceof Number)) v = field(v, "value");
+        return v instanceof Number ? ((Number) v).doubleValue() : Double.NaN;
+    }
+
+    void option(String key, double d) {
+        Object v = field(options, key);
+        if (v instanceof Float) set(options, key, (float) d);
+        else if (v instanceof Double) set(options, key, d);
+        else if (v != null) set(v, "value", field(v, "value") instanceof Integer ? (Object) (int) Math.round(d) : (Object) d);
+    }
+
+    Boolean pressed(String key) { return (Boolean) field(field(options, key), "pressed"); }
+
+    void press(String key, boolean on) { Object k = field(options, key); if (k != null) set(k, "pressed", on); }
+
+    /** x, y, z, Blickrichtung oder null. */
+    double[] position() {
+        Object x = call(player, "getX"), y = call(player, "getY"), z = call(player, "getZ"), yaw = field(player, "yaw");
+        if (x == null) { x = field(player, "x"); y = field(player, "y"); z = field(player, "z"); }
+        return x == null || y == null || z == null || yaw == null ? null : new double[] {(Double) x, (Double) y, (Double) z, (Float) yaw};
+    }
+
+    Integer ping() {
+        Object id = call(player, "uuid"), info = id == null ? null : call(call(mc, "connection"), "playerInfo", id);
+        return (Integer) call(info, "latency");
+    }
+
+    String server() { return (String) field(call(mc, "server"), "ip"); }
+
+    /** Slots: HEAD, CHEST, LEGS, FEET, MAINHAND */
+    private Object stack(String slot) {
+        Method m = player == null ? null : (Method) member(player.getClass(), "slot", true);
+        if (m == null) return null;
+        Object arg = null;
+        Class<?> t = m.getParameterTypes()[0];
+        if (t == int.class) arg = "MAINHAND FEET LEGS CHEST HEAD".substring(0, "MAINHAND FEET LEGS CHEST HEAD".indexOf(slot)).split(" ", -1).length - 1;
+        else for (Object e : t.getEnumConstants()) if (((Enum<?>) e).name().equals(slot)) arg = e;
+        return call(player, "slot", arg);
+    }
+
+    /** Verbleibende Haltbarkeit in Prozent oder -1 */
+    int durability(String slot) {
+        Object stack = stack(slot);
+        Integer max = (Integer) call(stack, "maxDamage"), dmg = (Integer) call(stack, "damage");
+        return max == null || dmg == null || max <= 0 ? -1 : Math.max(0, 100 * (max - dmg) / max);
+    }
+
+    boolean has(String key, boolean method) { return player != null && member(player.getClass(), key, method) != null; }
+}

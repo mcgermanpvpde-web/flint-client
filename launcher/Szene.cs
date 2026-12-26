@@ -1,0 +1,325 @@
+using System.IO;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
+
+namespace FlintClient;
+
+/// <summary>Die Startseite: eine verschneite Lichtung aus echten Minecraft-Blöcken mit deiner Figur am Lagerfeuer. Texturen und Modelle liest Core.Textures aus der Minecraft-Datei auf diesem PC, Flint liefert keine mit.</summary>
+public sealed class Szene : Grid
+{
+    enum Block { Luft, Schnee, Erde, Stein, Stamm, StammQuer, Nadeln, Obsidian }
+    static readonly string[] Muster = ["snow", "grass_block_snow", "dirt", "stone", "spruce_log", "spruce_log_top", "spruce_leaves", "obsidian"];
+    const int Oben = 0, Seite = 1, ErdeM = 2, SteinM = 3, Rinde = 4, Ringe = 5, NadelnM = 6, ObsidianM = 7, Ecken = 7, Nebel = 6;
+    static readonly Point3D Feuer = new(.4, 1, 2.6), Spieler = new(-2.1, 1, 4.1);
+    static readonly Color Dunst = Color.FromRgb(24, 34, 54);
+
+    readonly Dictionary<(int X, int Y, int Z), Block> welt = [];
+    readonly PerspectiveCamera kamera = new() { FieldOfView = 46 };
+    readonly AxisAngleRotation3D kopfY = new(new(0, 1, 0), 0), kopfX = new(new(1, 0, 0), 0), armR = new(new(1, 0, 0), 0), armL = new(new(1, 0, 0), 0);
+    readonly PointLight glut = new(Colors.Orange, Feuer + new Vector3D(.5, 1.5, 2.4)) { Range = 12, ConstantAttenuation = .6, LinearAttenuation = .12, QuadraticAttenuation = .05 };
+    readonly ImageBrush flamme = Pinsel(), portal = Pinsel();
+    readonly Model3DGroup figur = new();
+    readonly Himmel himmel = new(false), flocken = new(true);
+    BitmapSource[] flammen = [], wirbel = [];
+    string ordner = "";
+    double zeit, mausX, mausY;
+    Point3D ort, blick;
+    int seite;
+
+    public Szene() => Children.Add(himmel);
+
+    /// <summary>Baut die Welt auf, sobald die Texturen da sind.</summary>
+    public void Lade(string texturen)
+    {
+        ordner = texturen;
+        flammen = Bilder("campfire_fire"); wirbel = Bilder("nether_portal");
+        Baue();
+        var alles = new Model3DGroup { Children = { new AmbientLight(Color.FromRgb(62, 72, 102)), new DirectionalLight(Color.FromRgb(88, 100, 134), new(.5, -1, -.75)), glut, new PointLight(Color.FromRgb(120, 56, 200), new(4.5, 3.5, -3.6)) { Range = 7, ConstantAttenuation = .5, LinearAttenuation = .2, QuadraticAttenuation = .06 } } };
+        alles.Children.Add(new GeometryModel3D(Netz(), new DiffuseMaterial(Pinsel(Atlas()))));
+        var glühen = new MaterialGroup { Children = { new DiffuseMaterial(flamme), new EmissiveMaterial(flamme) } };
+        Modell(alles, "template_campfire", Feuer, new() { ["#log"] = new DiffuseMaterial(Pinsel(Bilder("campfire_log")[0])), ["#lit_log"] = Leuchtet("campfire_log_lit", .5), ["#fire"] = glühen });
+        Modell(alles, "template_lantern", new(1.55, 2, .15), new() { ["#lantern"] = Leuchtet("lantern", .7) });
+        Fuchs(alles);
+        Schatten(alles, Spieler.X, Spieler.Z, 1.3); Schatten(alles, 3.1, 3.7, 1.5);
+        figur.Transform = new Transform3DGroup { Children = { new ScaleTransform3D(.9375, .9375, .9375), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 24)), new TranslateTransform3D((Vector3D)Spieler) } };
+        alles.Children.Add(figur);
+        var tor = new Flächen(); tor.Fläche(new(4, 5, -4.5), new(2, 0, 0), new(0, -3, 0), [new(0, 0), new(2, 0), new(2, 3), new(0, 3)]);
+        portal.TileMode = TileMode.Tile;
+        alles.Children.Add(new GeometryModel3D(tor.Fertig(), new MaterialGroup { Children = { new DiffuseMaterial(portal), new EmissiveMaterial(portal) } })); // zuletzt, weil halb durchsichtig
+        himmel.Mond = Größer(Bilder("full_moon")[0]);
+        Children.Add(new Viewport3D { Camera = kamera, IsHitTestVisible = false, Children = { new ModelVisual3D { Content = alles } } });
+        Children.Add(flocken);
+    }
+
+    /// <summary>Fährt zum Blickwinkel einer Seite. Neben der großen Glasfläche bleibt dort links ein Streifen frei: für das Portal, das Lagerfeuer oder deine Figur.</summary>
+    public void Fahre(int zu) => seite = zu;
+
+    (Point3D Ort, Point3D Blick) Kamera()
+    {
+        if (seite == 0) return (new(0, 4.3, 15.8), new(.2, 2.75, 0));
+        var (ziel, weit) = seite switch { 1 => (new Point3D(5, 3.4, -4.5), 13d), 2 => (new Point3D(.9, 2.1, 3.1), 8), _ => (new Point3D(-2.1, 2.2, 4.1), 6.5) };
+        var x = ziel.X + (1 - 280 / Math.Max(600, ActualWidth)) * Math.Tan(kamera.FieldOfView * Math.PI / 360) * weit;
+        return (new(x, ziel.Y + .5, ziel.Z + weit), new(x, ziel.Y - .1, ziel.Z));
+    }
+
+    /// <summary>Ein Bild weiter, 0 = Standbild</summary>
+    public void Bewege(double dt)
+    {
+        zeit += dt;
+        himmel.Zeit = flocken.Zeit = zeit;
+        if (flammen.Length == 0) return;
+        double x = 0, y = 0;
+        if (IsLoaded && ActualWidth > 0) { var maus = Mouse.GetPosition(this); x = Math.Clamp(maus.X / ActualWidth * 2 - 1, -1, 1); y = Math.Clamp(maus.Y / ActualHeight * 2 - 1, -1, 1); }
+        mausX += (x - mausX) * Math.Min(1, dt * 3); mausY += (y - mausY) * Math.Min(1, dt * 3);
+        var (o, b) = Kamera(); var nah = dt == 0 ? 1 : 1 - Math.Exp(-dt * 5);
+        ort += (o - ort) * nah; blick += (b - blick) * nah;
+        kamera.Position = ort + new Vector3D(mausX * .5, mausY * -.25, 0); kamera.LookDirection = blick - kamera.Position;
+        kopfY.Angle = mausX * 40 - 14; kopfX.Angle = mausY * 18; // schaut zum Mauszeiger
+        armR.Angle = Math.Sin(zeit * 1.2) * 3; armL.Angle = -armR.Angle;
+        flamme.ImageSource = flammen[(int)(zeit * 10) % flammen.Length]; portal.ImageSource = wirbel[(int)(zeit * 20) % wirbel.Length];
+        var hell = .92 + .08 * Math.Sin(zeit * 11) * Math.Sin(zeit * 7.3);
+        glut.Color = Color.FromRgb((byte)(255 * hell), (byte)(138 * hell), (byte)(56 * hell));
+    }
+
+    // ---- Welt ----
+
+    static double Zufall(int a, int b, int c = 0) { var h = unchecked((uint)(a * 374761393 + b * 668265263 + c * 1274126177)); h = unchecked((h ^ h >> 13) * 1274126177); return (h ^ h >> 16) % 1000 / 1000d; }
+
+    static int Höhe(int x, int z) => x is >= 2 and <= 7 && z is >= -7 and <= -3 ? 0 : (int)Math.Round(Math.Max(0, (Math.Sqrt(x * x + (z - 2) * (z - 2)) - 6) * .2 + .9 * Math.Sin(x * .37 + 1) * Math.Cos(z * .42)) * (z > 3 ? .3 : 1));
+
+    void Baue()
+    {
+        for (var x = -18; x <= 18; x++) for (var z = -18; z <= 9; z++) { var h = Höhe(x, z); for (var y = h - 3; y <= h; y++) welt[(x, y, z)] = y == h ? Block.Schnee : Block.Erde; }
+        for (var x = 3; x <= 6; x++) for (var y = 1; y <= 5; y++) if (x is 3 or 6 || y is 1 or 5) welt[(x, y, -5)] = Block.Obsidian;
+        welt[(1, 1, 0)] = welt[(0, 1, 0)] = Block.StammQuer; // zum Sitzen
+        foreach (var (x, z) in new[] { (-5, 0), (-6, 0), (7, 1), (-3, -4) }) welt[(x, Höhe(x, z) + 1, z)] = Block.Stein;
+        foreach (var (x, z, h) in new[] { (-7, 0, 7), (-10, -3, 8), (-7, -7, 6), (-13, -8, 7), (-12, 2, 7), (-4, -13, 6), (1, -10, 6), (5, -13, 6), (10, -3, 7), (12, -7, 7), (11, 1, 7), (14, -1, 8) }) Fichte(x, Höhe(x, z) + 1, z, h);
+    }
+
+    /// <summary>Baut eine Fichte wie Minecraft selbst: von oben wechseln schmale und immer breitere Lagen.</summary>
+    void Fichte(int x, int y, int z, int h)
+    {
+        for (var i = 0; i < h; i++) welt[(x, y + i, z)] = Block.Stamm;
+        for (int lage = y + h, r = 0, grenze = 1, start = 0; lage > y + 1; lage--)
+        {
+            for (var a = -r; a <= r; a++) for (var b = -r; b <= r; b++) if (r == 0 || Math.Abs(a) != r || Math.Abs(b) != r) welt.TryAdd((x + a, lage, z + b), Block.Nadeln);
+            if (r >= grenze) { r = start; start = 1; grenze = Math.Min(grenze + 1, 2); } else r++;
+        }
+    }
+
+    Block An(double x, double y, double z) => welt.GetValueOrDefault(((int)x, (int)y, (int)z));
+
+    /// <summary>Alle sichtbaren Blockseiten als ein Netz. Je mehr Blöcke an der Ecke einer Seite stehen, desto dunkler wird sie dort, so wie bei Minecrafts weichem Licht. Mit der Entfernung verschwindet alles im Dunst.</summary>
+    MeshGeometry3D Netz()
+    {
+        var f = new Flächen();
+        void Teile(Point3D ecke, Vector3D u, Vector3D v, int muster, int nebel, bool quer, Func<int, int, int> dunkel)
+        {
+            var d = new[] { dunkel(-1, -1), dunkel(1, -1), dunkel(-1, 1), dunkel(1, 1) }; var n = d.All(k => k == d[0]) ? 1 : 4;
+            for (var i = 0; i < n * n; i++)
+            {
+                double a = i % n / (double)n, b = i / n / (double)n, g = 1d / n, rand = .004, x = a + g / 2, y = b + g / 2;
+                var schatten = Math.Round(((d[0] * (1 - x) + d[1] * x) * (1 - y) + (d[2] * (1 - x) + d[3] * x) * y) * 2);
+                Point P(double s, double t) { if (quer) (s, t) = (t, s); return new((muster + rand + s * (1 - 2 * rand)) / Muster.Length, (nebel * Ecken + schatten + rand + t * (1 - 2 * rand)) / (Ecken * Nebel)); }
+                f.Fläche(ecke + u * a + v * b, u * g, v * g, [P(a, b), P(a + g, b), P(a + g, b + g), P(a, b + g)]);
+            }
+        }
+        foreach (var ((x, y, z), b) in welt)
+        {
+            var nebel = (int)Math.Clamp((Math.Sqrt(x * x + (z - 4) * (z - 4)) - 7) / 2.6, 0, Nebel - 1); var frei = An(x, y + 1, z) == Block.Luft;
+            foreach (var (n, o, u, v) in Seiten)
+            {
+                if (An(x + n.X, y + n.Y, z + n.Z) != Block.Luft) continue;
+                var muster = b switch
+                {
+                    Block.Schnee => n.Y > 0 ? Oben : n.Y < 0 || !frei ? ErdeM : Seite, Block.Erde => ErdeM, Block.Stein => SteinM, Block.Stamm => n.Y == 0 ? Rinde : Ringe, Block.StammQuer => n.X == 0 ? Rinde : Ringe, Block.Nadeln => NadelnM, _ => ObsidianM,
+                };
+                Teile(new Point3D(x, y, z) + o, u, v, muster, nebel, b == Block.StammQuer && n.X == 0, (i, j) => { int A(int p, int q) => An(x + n.X + u.X * p + v.X * q, y + n.Y + u.Y * p + v.Y * q, z + n.Z + u.Z * p + v.Z * q) == Block.Luft ? 0 : 1; return A(i, 0) + A(0, j) + A(i, j); });
+            }
+            if (frei && b is (Block.Nadeln or Block.Stein)) // dünne Schneeschicht obendrauf
+                foreach (var (n, o, u, v) in Seiten)
+                    if (n.Y > 0) Teile(new(x, y + 1.125, z), u, v, Oben, nebel, false, (i, j) => An(x + i, y + 1, z) != Block.Luft || An(x, y + 1, z + j) != Block.Luft ? 1 : 0);
+                    else if (n.Y == 0 && !(An(x + n.X, y, z + n.Z) is Block.Nadeln && An(x + n.X, y + 1, z + n.Z) == Block.Luft)) Teile(new(x + o.X, y + 1.125, z + o.Z), u, v * .125, Oben, nebel, false, (_, _) => 0);
+        }
+        return f.Fertig();
+    }
+
+    /// <summary>Normale, linke obere Ecke, Richtung nach rechts und nach unten</summary>
+    static readonly (Vector3D N, Vector3D O, Vector3D U, Vector3D V)[] Seiten =
+    [
+        (new(0, 0, 1), new(0, 1, 1), new(1, 0, 0), new(0, -1, 0)), (new(0, 0, -1), new(1, 1, 0), new(-1, 0, 0), new(0, -1, 0)), (new(1, 0, 0), new(1, 1, 1), new(0, 0, -1), new(0, -1, 0)),
+        (new(-1, 0, 0), new(0, 1, 0), new(0, 0, 1), new(0, -1, 0)), (new(0, 1, 0), new(0, 1, 0), new(1, 0, 0), new(0, 0, 1)), (new(0, -1, 0), new(0, 0, 1), new(1, 0, 0), new(0, 0, -1)),
+    ];
+    static readonly string[] SeitenNamen = ["south", "north", "east", "west", "up", "down"];
+
+    /// <summary>Sammelt Vierecke zu einem Netz.</summary>
+    sealed class Flächen
+    {
+        readonly MeshGeometry3D m = new();
+
+        /// <summary>bild: Texturpunkte links oben, rechts oben, rechts unten, links unten</summary>
+        public void Fläche(Point3D ecke, Vector3D u, Vector3D v, Point[] bild)
+        {
+            var i = m.Positions.Count; var n = Vector3D.CrossProduct(v, u); n.Normalize();
+            foreach (var p in new[] { ecke, ecke + u, ecke + u + v, ecke + v }) { m.Positions.Add(p); m.Normals.Add(n); }
+            foreach (var p in bild) m.TextureCoordinates.Add(p);
+            foreach (var k in new[] { 0, 3, 2, 0, 2, 1 }) m.TriangleIndices.Add(i + k);
+        }
+
+        /// <summary>Eine Seite (siehe Seiten) eines Quaders</summary>
+        public void Seite(int s, Point3D ecke, Vector3D g, Point[] bild) { Vector3D Mal(Vector3D a) => new(a.X * g.X, a.Y * g.Y, a.Z * g.Z); Fläche(ecke + Mal(Seiten[s].O), Mal(Seiten[s].U), Mal(Seiten[s].V), bild); }
+
+        public MeshGeometry3D Fertig() { m.Freeze(); return m; }
+    }
+
+    /// <summary>Zeichnet ein Blockmodell aus Minecrafts eigener Beschreibung.</summary>
+    void Modell(Model3DGroup g, string name, Point3D ort, Dictionary<string, Material> stoffe)
+    {
+        foreach (var e in JsonNode.Parse(File.ReadAllText(Path.Combine(ordner, name + ".json")))!["elements"]!.AsArray())
+        {
+            Point3D P(string k) { var a = e![k]!.AsArray(); return new((double)a[0]! / 16, (double)a[1]! / 16, (double)a[2]! / 16); }
+            var drehen = e!["rotation"] is { } r ? new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), (double)r["angle"]!), new(.5, .5, .5)) : Transform3D.Identity;
+            foreach (var (seite, fläche) in e["faces"]!.AsObject())
+            {
+                var uv = fläche!["uv"]!.AsArray().Select(n => (double)n! / 16).ToArray(); var dreh = (int?)fläche["rotation"] / 90 ?? 0;
+                Point[] ecken = [new(uv[0], uv[1]), new(uv[2], uv[1]), new(uv[2], uv[3]), new(uv[0], uv[3])];
+                var f = new Flächen(); f.Seite(Array.IndexOf(SeitenNamen, seite), P("from"), P("to") - P("from"), [.. Enumerable.Range(0, 4).Select(i => ecken[(i + 4 - dreh) % 4])]);
+                g.Children.Add(new GeometryModel3D(f.Fertig(), stoffe[(string)fläche["texture"]!]) { Transform = new Transform3DGroup { Children = { drehen, new TranslateTransform3D((Vector3D)ort) } } });
+            }
+        }
+    }
+
+    static void Schatten(Model3DGroup g, double x, double z, double größe)
+    {
+        var f = new Flächen(); f.Fläche(new(x - größe / 2, 1.01, z - größe / 2), new(größe, 0, 0), new(0, 0, größe), [new(0, 0), new(1, 0), new(1, 1), new(0, 1)]);
+        g.Children.Add(new GeometryModel3D(f.Fertig(), new DiffuseMaterial(new RadialGradientBrush(Color.FromArgb(110, 8, 12, 24), Color.FromArgb(0, 8, 12, 24)))));
+    }
+
+    // ---- Figuren ----
+
+    /// <summary>Ein Körperteil, aufgebaut wie in Minecraft: Quader in Pixeln, dazu die Ecke seiner Abwicklung in der Textur.</summary>
+    static void Teil(Model3DGroup g, Material stoff, double bildB, double bildH, Point3D ecke, Vector3D größe, double u, double v, double dicker = 0, Transform3D? drehen = null)
+    {
+        double b = größe.X, h = größe.Y, t = größe.Z; var f = new Flächen();
+        for (var i = 0; i < 6; i++)
+        {
+            var (x, y, w, k) = i switch { 0 => (t, t, b, h), 1 => (2 * t + b, t, b, h), 2 => (t + b, t, t, h), 3 => (0, t, t, h), 4 => (t, 0, b, t), _ => (t + b, 0, b, t) };
+            double l = (u + x + .02) / bildB, o = (v + y + .02) / bildH, r = (u + x + w - .02) / bildB, un = (v + y + k - .02) / bildH;
+            f.Seite(i, new((ecke.X - dicker) / 16, (ecke.Y - dicker) / 16, (ecke.Z - dicker) / 16), new((b + 2 * dicker) / 16, (h + 2 * dicker) / 16, (t + 2 * dicker) / 16), [new(l, o), new(r, o), new(r, un), new(l, un)]);
+        }
+        g.Children.Add(new GeometryModel3D(f.Fertig(), stoff) { Transform = drehen ?? Transform3D.Identity });
+    }
+
+    /// <summary>Zeigt den Skin des Spielers.</summary>
+    public void ZeigeSkin(BitmapSource skin, bool schmal)
+    {
+        var stoff = new DiffuseMaterial(Pinsel(Größer(skin))); var alt = skin.PixelHeight < skin.PixelWidth; double arm = schmal ? 3 : 4, hoch = alt ? 32 : 64; // Skins von früher: keine zweite Schicht, linke Seite wie rechte
+        figur.Children.Clear();
+        var kopf = new Transform3DGroup { Children = { new RotateTransform3D(kopfX, new(0, 1.5, 0)), new RotateTransform3D(kopfY, new(0, 1.5, 0)) } };
+        Transform3D rechts = new RotateTransform3D(armR, new(0, 1.4, 0)), links = new RotateTransform3D(armL, new(0, 1.4, 0));
+        void T(double x, double y, double z, double b, double h, double t, int u, int v, Transform3D? d = null, double dicker = 0) => Teil(figur, stoff, 64, hoch, new(x, y, z), new(b, h, t), u, v, dicker, d);
+        T(-4, 0, -2, 4, 12, 4, 0, 16); T(0, 0, -2, 4, 12, 4, alt ? 0 : 16, alt ? 16 : 48); T(-4, 12, -2, 8, 12, 4, 16, 16);
+        T(-4 - arm, 12, -2, arm, 12, 4, 40, 16, rechts); T(4, 12, -2, arm, 12, 4, alt ? 40 : 32, alt ? 16 : 48, links); T(-4, 24, -4, 8, 8, 8, 0, 0, kopf);
+        T(-4, 24, -4, 8, 8, 8, 32, 0, kopf, .5);
+        if (alt) return;
+        T(-4, 0, -2, 4, 12, 4, 0, 32, null, .25); T(0, 0, -2, 4, 12, 4, 0, 48, null, .25); T(-4, 12, -2, 8, 12, 4, 16, 32, null, .25);
+        T(-4 - arm, 12, -2, arm, 12, 4, 40, 32, rechts, .25); T(4, 12, -2, arm, 12, 4, 48, 48, links, .25);
+    }
+
+    /// <summary>Maße wie in Minecrafts Fuchsmodell</summary>
+    void Fuchs(Model3DGroup g)
+    {
+        var stoff = new DiffuseMaterial(Pinsel(Größer(Bilder("fox", false)[0])));
+        var fuchs = new Model3DGroup { Transform = new Transform3DGroup { Children = { new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), -52)), new TranslateTransform3D(3.1, 1, 3.7) } } };
+        var liegt = new Transform3DGroup { Children = { new RotateTransform3D(new AxisAngleRotation3D(new(1, 0, 0), 90)), new TranslateTransform3D(0, .5, 6 / 16d) } };
+        void T(double x, double y, double z, double b, double h, double t, int u, int v, Transform3D? d = null) => Teil(fuchs, stoff, 48, 32, new(x, y, z), new(b, h, t), u, v, 0, d);
+        T(-3, 0, -8, 2, 6, 2, 13, 24); T(1, 0, -8, 2, 6, 2, 4, 24); T(-3, 0, -1, 2, 6, 2, 13, 24); T(1, 0, -1, 2, 6, 2, 4, 24); // Beine
+        T(-3, -15, -2.5, 6, 11, 6, 24, 15, liegt); T(-2, -24, -3, 4, 9, 5, 30, 0, liegt); // Körper, Schwanz
+        T(-4, 3.5, 2, 8, 6, 6, 1, 5); T(-4, 9.5, 6, 2, 2, 1, 8, 1); T(2, 9.5, 6, 2, 2, 1, 15, 1); T(-2, 3.49, 8, 4, 2, 3, 6, 18); // Kopf, Ohren, Schnauze
+        g.Children.Add(fuchs);
+    }
+
+    // ---- Texturen ----
+
+    static int[] Punkte(BitmapSource b) { b = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0); var px = new int[b.PixelWidth * b.PixelHeight]; b.CopyPixels(px, b.PixelWidth * 4, 0); return px; }
+
+    static BitmapSource Male(int w, int h, Func<int, int, int> farbe)
+    {
+        var px = new int[w * h];
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) px[y * w + x] = farbe(x, y);
+        var b = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, w * 4); b.Freeze();
+        return b;
+    }
+
+    /// <summary>Hart vergrößert, sonst verwischt die Grafikkarte die Pixel.</summary>
+    static BitmapSource Größer(BitmapSource b) { const int n = 8; var px = Punkte(b); int w = b.PixelWidth; return Male(w * n, b.PixelHeight * n, (x, y) => px[y / n * w + x / n]); }
+
+    /// <summary>Lädt eine Textur. Animierte bestehen aus quadratischen Bildern untereinander.</summary>
+    BitmapSource[] Bilder(string name, bool animiert = true)
+    {
+        using var s = File.OpenRead(Path.Combine(ordner, name + ".png"));
+        BitmapSource b = BitmapFrame.Create(s, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        int w = b.PixelWidth, n = animiert ? Math.Max(1, b.PixelHeight / w) : 1;
+        return [.. Enumerable.Range(0, n).Select(i => n == 1 ? b : Größer(new CroppedBitmap(b, new(0, i * w, w, w))))];
+    }
+
+    /// <summary>Absolute = die Texturpunkte des Netzes gelten so, wie sie sind.</summary>
+    static ImageBrush Pinsel(BitmapSource? b = null) { var i = new ImageBrush(b) { ViewportUnits = BrushMappingMode.Absolute }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.NearestNeighbor); return i; }
+
+    MaterialGroup Leuchtet(string name, double stärke) { var p = Pinsel(Bilder(name)[0]); var hell = p.Clone(); hell.Opacity = stärke; return new() { Children = { new DiffuseMaterial(p), new EmissiveMaterial(hell) } }; }
+
+    /// <summary>Alle Blockmuster nebeneinander, nach unten in dunkleren Ecken und immer dichterem Dunst</summary>
+    BitmapSource Atlas()
+    {
+        const int groß = 6, n = 16 * groß; var bilder = Muster.Select(m => Punkte(Bilder(m, false)[0])).ToArray();
+        return Male(n * Muster.Length, n * Ecken * Nebel, (px, py) =>
+        {
+            int m = px / n, c = bilder[m][py % n / groß * 16 + px % n / groß], stufe = py / n; double hell = 1 - stufe % Ecken * .08, weit = stufe / Ecken * .16;
+            double r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            if (m == NadelnM) { if (c >>> 24 < 128) (r, g, b) = (36, 36, 36); (r, g, b) = (r * 97 / 255, g * 153 / 255, b * 97 / 255); } // graue Vorlage, Minecraft färbt Fichten so ein
+            int K(double v, byte dunst) => (int)(v * hell * (1 - weit) + dunst * weit);
+            return 255 << 24 | K(r, Dunst.R) << 16 | K(g, Dunst.G) << 8 | K(b, Dunst.B);
+        });
+    }
+}
+
+/// <summary>Nachthimmel hinter der Lichtung oder Schneeflocken davor</summary>
+public sealed class Himmel(bool flocken) : FrameworkElement
+{
+    static readonly Random Würfel = new(7);
+    readonly (double X, double Y, double S, double P)[] punkte = [.. Enumerable.Range(0, flocken ? 60 : 130).Select(_ => (Würfel.NextDouble(), Würfel.NextDouble(), Würfel.NextDouble(), Würfel.NextDouble() * 6.28))];
+    static readonly Brush Nacht = new LinearGradientBrush(Color.FromRgb(9, 13, 24), Color.FromRgb(30, 42, 66), 90);
+    /// <summary>Weiß in 32 Deckkräften. PushOpacity legt für jeden Punkt eine Ebene in Fenstergröße an, das lastet eine Büro-Grafikkarte ganz aus.</summary>
+    static readonly Brush[] Weiß = [.. Enumerable.Range(0, 32).Select(i => { var b = new SolidColorBrush(Color.FromArgb((byte)(i * 255 / 31), 255, 255, 255)); b.Freeze(); return b; })];
+    ImageBrush? mond;
+    double zeit;
+    public double Zeit { set { zeit = value; InvalidateVisual(); } }
+
+    /// <summary>Minecrafts Mond liegt auf Schwarz und wird im Spiel zum Himmel addiert, hier wird Schwarz durchsichtig.</summary>
+    public BitmapSource Mond
+    {
+        set
+        {
+            var b = new FormatConvertedBitmap(value, PixelFormats.Bgra32, null, 0); var px = new byte[b.PixelWidth * b.PixelHeight * 4]; b.CopyPixels(px, b.PixelWidth * 4, 0);
+            for (var i = 0; i < px.Length; i += 4) { var a = Math.Max(px[i], Math.Max(px[i + 1], px[i + 2])); for (var k = 0; k < 3; k++) px[i + k] = (byte)(a == 0 ? 0 : px[i + k] * 255 / a); px[i + 3] = a; }
+            mond = new(BitmapSource.Create(b.PixelWidth, b.PixelHeight, 96, 96, PixelFormats.Bgra32, null, px, b.PixelWidth * 4)); RenderOptions.SetBitmapScalingMode(mond, BitmapScalingMode.NearestNeighbor);
+        }
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double w = ActualWidth, h = ActualHeight;
+        if (!flocken) dc.DrawRectangle(Nacht, null, new(0, 0, w, h));
+        foreach (var (x, y, s, p) in punkte)
+        {
+            var deckt = flocken ? .35 + s * .45 : .3 + .3 * s + .25 * Math.Sin(zeit * (.4 + s) + p);
+            dc.DrawRectangle(Weiß[(int)(deckt * 31)], null, flocken ? new(((x + Math.Sin(zeit * .5 + p) * .01) % 1 + 1) % 1 * w, (y + zeit * (.02 + s * .03)) % 1 * h, 2 + Math.Floor(s * 2), 2 + Math.Floor(s * 2)) : new(Math.Round(x * w), Math.Round(y * h * .7), 2, 2));
+        }
+        if (mond != null) dc.DrawRectangle(mond, null, new(Math.Round(w * .806) - 128, Math.Round(h / 2 - w * .246) - 128, 256, 256));
+    }
+}
