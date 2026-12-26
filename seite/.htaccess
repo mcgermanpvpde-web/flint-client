@@ -6,3 +6,10 @@ RewriteCond %{REQUEST_URI} ^/flint$
 RewriteRule ^ https://germanpvp.de/flint/ [R=301,L]
 RewriteCond %{HTTP:X-Forwarded-Proto} =http
 RewriteRule ^(.*)$ https://germanpvp.de/flint/$1 [R=301,L]
+# Sonst bekommt man über eine gemerkte Seite noch stundenlang die alte Version.
+<Files "index.html">
+Header set Cache-Control "no-cache"
+</Files>
+<Files "FlintClient.exe">
+Header set Cache-Control "max-age=300"
+</Files>
