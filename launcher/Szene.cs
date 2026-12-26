@@ -45,13 +45,15 @@ public sealed class Szene : Grid
         var glühen = new MaterialGroup { Children = { new DiffuseMaterial(flamme), new EmissiveMaterial(flamme) } };
         Modell(alles, "template_campfire", Feuer, new() { ["#log"] = new DiffuseMaterial(Pinsel(Bilder("campfire_log")[0])), ["#lit_log"] = Leuchtet("campfire_log_lit", .5), ["#fire"] = glühen });
         Modell(alles, "template_lantern", new(1.55, 2, .15), new() { ["#lantern"] = Leuchtet("lantern", .7) });
-        Otter(alles); Jahr(alles);
+        Jahr(alles);
         Schatten(alles, Spieler.X, Spieler.Z, 1.3); Schatten(alles, 3.1, 3.7, 1.5);
         figur.Transform = new Transform3DGroup { Children = { new ScaleTransform3D(.9375, .9375, .9375), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 24)), new TranslateTransform3D((Vector3D)Spieler) } };
         alles.Children.Add(figur);
         var tor = new Flächen(); tor.Fläche(new(4, 5, -4.5), new(2, 0, 0), new(0, -3, 0), [new(0, 0), new(2, 0), new(2, 3), new(0, 3)]);
         portal.TileMode = TileMode.Tile;
-        alles.Children.Add(new GeometryModel3D(tor.Fertig(), new MaterialGroup { Children = { new DiffuseMaterial(portal), new EmissiveMaterial(portal) } })); // zuletzt, weil halb durchsichtig
+        alles.Children.Add(new GeometryModel3D(tor.Fertig(), new MaterialGroup { Children = { new DiffuseMaterial(portal), new EmissiveMaterial(portal) } })); // spät, weil halb durchsichtig
+        var eigen = Path.Combine(ordner, "..", "otter.bbmodel");
+        try { if (File.Exists(eigen)) Blockbench(alles, eigen); else Otter(alles); } catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidOperationException or FormatException or NullReferenceException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { Otter(alles); } // kaputte Datei: dann der von Flint
         himmel.Mond = Größer(Bilder("full_moon")[0]);
         Children.Add(new Viewport3D { Camera = kamera, IsHitTestVisible = false, Children = { new ModelVisual3D { Content = alles } } });
         Children.Add(konfetti);
@@ -251,6 +253,36 @@ public sealed class Szene : Grid
             for (var i = -1; i <= 1; i++) T(hell, s * 4 - 1.8, 8.4 + i * .8, 10, 3.6, .3, .2, Kippe(s * i * 14, s * 2.2, 8.4 + i * .8, 10, 0, 1)); // Schnurrhaare
         }
         g.Children.Add(otter);
+    }
+
+    /// <summary>Ein eigenes Blockbench-Modell statt des Otters: otter.bbmodel im Flint-Ordner. So bleiben fremde Modelle auf diesem PC, Flint gibt sie nicht weiter.</summary>
+    static void Blockbench(Model3DGroup g, string datei)
+    {
+        var j = JsonNode.Parse(File.ReadAllText(datei))!; double breit = (double)j["resolution"]!["width"]!, hoch = (double)j["resolution"]!["height"]!;
+        var stoffe = j["textures"]!.AsArray().Select(t => new DiffuseMaterial(Pinsel(Größer(BitmapFrame.Create(new MemoryStream(Convert.FromBase64String(((string)t!["source"]!).Split(',')[1]))))))).ToArray();
+        var teile = j["elements"]!.AsArray().ToDictionary(e => (string)e!["uuid"]!, e => e!); var dünn = new List<Model3D>();
+        var modell = new Model3DGroup { Transform = new Transform3DGroup { Children = { new ScaleTransform3D(1.5, 1.5, 1.5), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 140)), new TranslateTransform3D(3.1, 1, 3.7) } } };
+        static Vector3D V(JsonNode? n) => n is JsonArray a ? new((double)a[0]! / 16, (double)a[1]! / 16, (double)a[2]! / 16) : default;
+        void Gehe(JsonNode n, Matrix3D eltern)
+        {
+            var teil = n is JsonValue ? teile[(string)n!] : n; var lage = Matrix3D.Identity;
+            if (teil["rotation"] is JsonArray w) for (var i = 0; i < 3; i++) lage.RotateAt(new Quaternion(new(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0), (double)w[i]!), (Point3D)V(teil["origin"]));
+            lage.Append(eltern);
+            if (n is not JsonValue) { foreach (var kind in n["children"]!.AsArray()) Gehe(kind!, lage); return; }
+            var mehr = ((double?)teil["inflate"] ?? 0) / 16 * new Vector3D(1, 1, 1); Vector3D von = V(teil["from"]) - mehr, g2 = V(teil["to"]) + mehr - von;
+            foreach (var (seite, fläche) in teil["faces"]!.AsObject())
+            {
+                if (fläche!["texture"] is not { } bild) continue;
+                var uv = fläche["uv"]!.AsArray().Select((k, i) => ((double)k! * .99 + (double)fläche["uv"]![(i + 2) % 4]! * .01) / (i % 2 == 0 ? breit : hoch)).ToArray(); var dreh = (int?)fläche["rotation"] / 90 ?? 0;
+                Point[] ecken = [new(uv[0], uv[1]), new(uv[2], uv[1]), new(uv[2], uv[3]), new(uv[0], uv[3])];
+                var f = new Flächen(); f.Seite(Array.IndexOf(SeitenNamen, seite), (Point3D)von, g2, [.. Enumerable.Range(0, 4).Select(i => ecken[(i + 4 - dreh) % 4])]);
+                var m = new GeometryModel3D(f.Fertig(), stoffe[(int)bild]) { Transform = new MatrixTransform3D(lage) };
+                if (g2.X * g2.Y * g2.Z == 0) dünn.Add(m); else modell.Children.Add(m);
+            }
+        }
+        foreach (var n in j["outliner"]!.AsArray()) Gehe(n!, Matrix3D.Identity);
+        foreach (var m in dünn) modell.Children.Add(m); // durchsichtige Stellen verdecken sonst, was danach kommt
+        g.Children.Add(modell);
     }
 
     /// <summary>Das Jahr, das gerade beginnt, in der Pixelschrift aus kleinen Leuchtsteinen. Ab Juli zählt schon das nächste.</summary>
