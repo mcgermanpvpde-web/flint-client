@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace FlintClient;
 
-public enum Source { Modrinth, CurseForge }
+public enum Source { Modrinth, CurseForge, NoRisk }
 
 /// <summary>Eine Mod-Datei. Preset: kommt aus unserer Liste, sonst hat der Nutzer sie ausgesucht. Url ist null, wenn der Autor nur Downloads über die CurseForge-Seite erlaubt.</summary>
 public sealed record Mod(Source Source, string Project, string Id, string File, string? Url, string Sha1, bool Preset, bool Aus = false)
@@ -77,21 +77,28 @@ public sealed partial class Core
             return wechsel ? m with { Aus = true } : m; // die alte Datei passt nicht zur neuen Version
         }));
         var without = File.Exists(Removed(key)) ? File.ReadAllLines(Removed(key)) : [];
-        var presets = !p.Flint || p.Paket ? [] : (await Presets(v, loader)).Where(m => !without.Contains(m.Project)).ToList();
+        var presets = !p.Flint || p.Paket ? [] : (await Presets(v, loader)).Concat(await NoRiskOderAlt(key, v, loader)).Where(m => !without.Contains(m.Project)).ToList();
         if (!ForgeMods.ContainsKey(v.Id) || loader != Loader.Forge) presets = await Resolve(v, loader, presets, [.. own.Select(m => m.Key)]);
         var needed = await Resolve(v, loader, own, [.. presets.Select(m => m.Key)]);
         var hint = await Apply(p, [.. own, .. presets.Select(m => m with { Preset = true }), .. needed], log);
         return wechsel && own.Where(m => m.Aus).Select(m => m.File).ToList() is { Count: > 0 } ohne ? $"Für {v.Id} mit {loader} gibt es {string.Join(", ", ohne)} nicht. Das bleibt ausgeschaltet." : hint;
     }
 
+    /// <summary>Ist der Server von NoRisk weg, bleibt die vorhandene Datei, und alles andere geht weiter.</summary>
+    async Task<List<Mod>> NoRiskOderAlt(string key, McVersion v, Loader loader)
+    {
+        try { return await Files(Source.NoRisk, "nrc-mini", v, loader); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return [.. Mods(key).Where(m => m.Source == Source.NoRisk && m.Id.EndsWith($"+{ModrinthLoader(loader)}.{v.Id}"))]; }
+    }
+
     /// <summary>Stürzen beim Start ab oder bleiben im Ladebild hängen, ohne dass die Mod-Datei es verrät. Gefunden, indem jede Version einmal gestartet wurde.</summary>
-    static readonly HashSet<(string, string)> Broken = [("1.16", "entityculling"), ("1.16.2", "dynamic-fps"), ("1.16.3", "dynamic-fps"), ("1.17", "iris"), ("1.19", "immediatelyfast"), ("1.20", "moreculling"), ("1.21.2", "moreculling"), ("1.21.3", "moreculling")];
+    static readonly HashSet<(string, string)> Broken = [("1.16", "entityculling"), ("1.16.2", "dynamic-fps"), ("1.16.3", "dynamic-fps"), ("1.17", "iris"), ("1.19", "immediatelyfast"), ("1.20", "moreculling"), ("1.21.2", "moreculling"), ("1.21.3", "moreculling"), ("1.21-NeoForge", "moreculling"), ("1.21.9-NeoForge", "badoptimizations"), ("26.1-NeoForge", "iris"), ("26.1.1-NeoForge", "iris")];
 
     async Task<List<Mod>> Presets(McVersion v, Loader loader)
     {
         if (loader == Loader.Forge && !InRange(v.Id, "1.15.2", "")) // davor bringt Forge kein Mixin mit, da helfen nur handverlesene Kombinationen
             return !ForgeMods.TryGetValue(v.Id, out var ids) ? [] : [.. (await Json($"{Modrinth}/versions?ids=[{string.Join(',', ids.Select(i => $"\"{i}\""))}]")).AsArray().Select(x => FromModrinth(x!))];
-        var slugs = loader == Loader.LegacyFabric ? ["legacy-fabric-api", "ksyxis"] : Performance.Where(m => InRange(v.Id, m.From, m.To) && !Broken.Contains((v.Id, m.Slugs.Split('|')[0]))).Select(m => m.Slugs);
+        var slugs = loader == Loader.LegacyFabric ? ["legacy-fabric-api", "ksyxis"] : Performance.Where(m => InRange(v.Id, m.From, m.To) && !Broken.Contains((v.Id, m.Slugs.Split('|')[0])) && !Broken.Contains(($"{v.Id}-{loader}", m.Slugs.Split('|')[0]))).Select(m => m.Slugs);
         return [.. (await Task.WhenAll(slugs.Select(async s =>
         {
             foreach (var slug in s.Split('|')) if (await Latest(Source.Modrinth, slug, v, loader, false) is { } m) return m;
@@ -366,7 +373,7 @@ public sealed partial class Core
     static string Adresse(Mod m)
     {
         if (m.Url == null) throw new IOException($"{m.File} gibt es nur direkt auf der CurseForge-Seite. Lade die Datei dort und lege sie selbst in den Ordner.");
-        return new Uri(m.Url) is var u && (u is { Scheme: "https", Host: "cdn.modrinth.com" } || VonCurse(u)) ? m.Url : throw new InvalidDataException("Unerwartete Download-Adresse: " + m.Url);
+        return new Uri(m.Url) is var u && (u is { Scheme: "https", Host: "cdn.modrinth.com" or "maven.norisk.gg" } || VonCurse(u)) ? m.Url : throw new InvalidDataException("Unerwartete Download-Adresse: " + m.Url);
     }
 
     public async Task<List<Hit>> Search(Source source, string text, McVersion v, Loader loader, int offset, Art art = Art.Mods)
@@ -390,6 +397,7 @@ public sealed partial class Core
     async Task<List<Mod>> Files(Source source, string project, McVersion v, Loader loader, bool alpha = true, Art art = Art.Mods)
     {
         IEnumerable<JsonNode> Sorted(IEnumerable<JsonNode?> newestFirst, Func<JsonNode, int> kind) => newestFirst.Select(f => f!).Where(f => alpha || kind(f) < 3).OrderBy(kind);
+        if (source == Source.NoRisk) return await NoRisk(v, loader) is { } nrc ? [nrc] : [];
         if (source == Source.Modrinth)
         {
             var all = (await Json($"{Modrinth}/project/{project}/version?include_changelog=false{(art == Art.Mods ? $"&loaders=[\"{ModrinthLoader(loader)}\"]" : "")}&game_versions=[\"{Uri.EscapeDataString(v.Id)}\"]")).AsArray();
@@ -397,6 +405,17 @@ public sealed partial class Core
         }
         var files = (await Curse($"/v1/mods/{project}/files?gameVersion={Uri.EscapeDataString(v.Id)}{(art == Art.Mods ? CurseLoader(v, loader) : "")}&pageSize=50"))["data"]!.AsArray().OrderByDescending(f => (DateTime)f!["fileDate"]!);
         return [.. Sorted(files, f => (int)f["releaseType"]!).Select(y => FromCurse(y, project))];
+    }
+
+    /// <summary>NRC Mini, der NoRisk Client als einzelner Mod. Kommt unverändert vom Server von NoRisk, so erlaubt es deren Lizenz für kostenlose Modpacks. null: Für diese Version gibt es ihn nicht.</summary>
+    async Task<Mod?> NoRisk(McVersion v, Loader loader)
+    {
+        if (loader is not (Loader.Fabric or Loader.Forge or Loader.NeoForge) || loader == Loader.Forge && InRange(v.Id, "1.20", "")) return null; // ab 1.20.1 lädt Forge die Datei nicht, auch ohne Flint
+        // shortcut: feste Fassung, bei einer neuen von NoRisk hier die Nummern ändern
+        var id = (v.Id is "26.4" or "26.4.1" ? "26.4.7478217-working" : "26.4.5142853") + $"+{ModrinthLoader(loader)}.{v.Id}"; var datei = $"nrc-mini-{id}.jar"; var url = $"https://maven.norisk.gg/repository/norisk-production/gg/norisk/nrc-mini/{id}/{datei}";
+        using var a = await Http.GetAsync(url + ".sha1");
+        if (a.StatusCode == HttpStatusCode.NotFound) return null;
+        return new Mod(Source.NoRisk, "nrc-mini", id, datei, url, (await a.EnsureSuccessStatusCode().Content.ReadAsStringAsync()).Trim(), false);
     }
 
     static Mod FromCurse(JsonNode y, string project) => new(Source.CurseForge, project, "" + y["id"], (string)y["fileName"]!, (string?)y["downloadUrl"], (string?)y["hashes"]!.AsArray().FirstOrDefault(h => (int)h!["algo"]! == 1)?["value"] ?? "", false)

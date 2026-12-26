@@ -119,7 +119,7 @@ static class Program
             try
             {
                 var p = id.Split(':'); var v = all.First(v => v.Id == p[0]); var loader = p.Length > 1 ? Enum.Parse<Loader>(p[1], true) : v.Loaders[0];
-                if (search != null) foreach (var s in Enum.GetValues<Source>()) foreach (var h in await core.Search(s, search, v, loader, 0)) o.WriteLine($"{id}\t{h.Source}\t{h.Project}\t{h.Title}\t{h.Downloads}\t{(h.Blocked ? "nur Webseite" : "")}");
+                if (search != null) foreach (var s in new[] { Source.Modrinth, Source.CurseForge }) foreach (var h in await core.Search(s, search, v, loader, 0)) o.WriteLine($"{id}\t{h.Source}\t{h.Project}\t{h.Title}\t{h.Downloads}\t{(h.Blocked ? "nur Webseite" : "")}");
                 var profil = Core.Standard(v, loader);
                 if (add.Length == 0) await core.Install(profil, 0, log);
                 foreach (var a in add) if (await core.AddMod(profil, Enum.Parse<Source>(a.Split(':')[0], true), a.Split(':')[1], 0, log) is { Length: > 0 } h) o.WriteLine($"{id}\tHINWEIS\t{h}");

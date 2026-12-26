@@ -8,6 +8,7 @@ Website and download: https://germanpvp.de/flint/ (in German)
 
 - Each profile has its own mods, worlds and settings. Supported loaders are Vanilla, Fabric, Legacy Fabric, Forge and NeoForge.
 - Mods, modpacks, resource packs and shaders can be searched and installed from Modrinth and CurseForge, filtered by game version and loader.
+- NRC Mini by [NoRisk](https://norisk.gg) is downloaded unmodified from their server for profiles it supports. It is their work, not part of Flint, and can be removed per profile. Its menu is on Right Ctrl or in the pause menu.
 - Right Shift opens the in-game menu with 33 modules such as FPS, coordinates and zoom.
 
 Flint updates itself: on start it looks for a newer release in this repository, checks its SHA-256 and swaps the file when the window is closed.
