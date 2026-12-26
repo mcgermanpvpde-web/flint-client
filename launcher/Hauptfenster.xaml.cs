@@ -179,7 +179,7 @@ public partial class Hauptfenster : Window
         foreach (var x in new[] { PListe, PProfil }) Sichtbar(x, nr == 1 && ansicht == x);
         var dialog = nr == 1 && ansicht == Dialog;
         VersionsRaum.Height = Math.Clamp(ActualHeight - 400, 200, 350); PaketRaum.Height = VersionsRaum.Height + 30;
-        Sichtbar(POptionen, nr == 2); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Launcher() == null);
+        Sichtbar(POptionen, nr == 2); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null);
         Lava.Visibility = PProfil.Visibility == Visibility.Visible && !liste ? Visibility.Hidden : Visibility.Visible; // dort sitzt der Knopf oben beim Namen
         Blatt.Margin = new(nr == 1 && ActualWidth < 1200 ? 0 : 262, 74, 0, 86);
         Kennzahlen.Visibility = ActualHeight < 720 ? Visibility.Collapsed : Visibility.Visible;
@@ -723,10 +723,45 @@ public partial class Hauptfenster : Window
 
     async void Start(object s, RoutedEventArgs e)
     {
+        if (P is { } q && Core.AppId != "") { await Spiele(q); return; }
         if (P is not { } p || !LauncherZu(() => Start(s, e))) return;
         if (!await Arbeite(() => core.Installed(p.Id) ? core.WriteProfile(p, ram) : core.Install(p, ram, Fortschritt))) return;
         Merke(p.Id); LiesProfile(); Aktiv(true);
         Meldung.Text = ÖffneLauncher() ? $"Der Minecraft Launcher öffnet sich. „{Core.ProfileName(p)}“ ist dort schon ausgewählt." : "Installiert. Zum Spielen fehlt noch der Minecraft Launcher von Mojang, du findest ihn auf der Startseite.";
+    }
+
+    /// <summary>Anmelden, laden und starten ohne den offiziellen Launcher</summary>
+    async Task Spiele(Profil p)
+    {
+        if (core.Angemeldet() == null && !await Melde()) return;
+        var log = Fortschritt;
+        if (await Arbeite(async () =>
+        {
+            if (!core.Installed(p.Id)) await core.Install(p, ram, log);
+            var konto = await core.Frisch(); using var spiel = await Task.Run(() => core.Starte(p, ram, konto, log));
+            Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
+            for (var i = 0; i < 360 && !spiel.HasExited && spiel.MainWindowHandle == 0; i++) { await Task.Delay(500); spiel.Refresh(); } // bis das Fenster da ist, sonst startet ein zweiter Klick es noch einmal
+            if (spiel.HasExited && spiel.ExitCode != 0) throw new IOException("Minecraft hat sich gleich wieder beendet. Der Grund steht im Ordner des Profils unter „logs“ in latest.log.");
+        })) Meldung.Text = "";
+    }
+
+    CancellationTokenSource? anmeldung;
+
+    /// <summary>Anmelden im Browser. Wer die Seite geschlossen hat, klickt einfach noch einmal, dann beginnt es von vorne.</summary>
+    async Task<bool> Melde()
+    {
+        anmeldung?.Cancel(); var diese = anmeldung = new();
+        Meldung.Text = "Melde dich in deinem Browser mit deinem Microsoft-Konto an.";
+        try { Meldung.Text = $"Angemeldet als {(await core.Anmelden(Öffne, diese.Token)).Name}."; }
+        catch (OperationCanceledException) when (diese.IsCancellationRequested) { return false; }
+        catch (Exception x) when (x is HttpRequestException or TaskCanceledException or IOException) { Meldung.Text = x is IOException ? x.Message : "Die Anmeldung geht gerade nicht: " + x.Message; Activate(); return false; }
+        Activate(); await LadeSkin();
+        return true;
+    }
+
+    async void KontoGeklickt(object s, RoutedEventArgs e)
+    {
+        if (core.Angemeldet() == null) await Melde(); else { core.Abmelden(); await LadeSkin(); }
     }
 
     static bool ÖffneLauncher() { var l = Launcher(); if (l != null) Öffne(l); return l != null; }
@@ -770,7 +805,7 @@ public partial class Hauptfenster : Window
     async Task LadeSkin(bool nochmal = false)
     {
         ZeigeKonto();
-        var konto = core.Account(); var wer = konto?.Id ?? Lies("spieler.txt");
+        var konto = core.Account(); var wer = konto?.Id ?? Eingetragen;
         if (wer == geladen && !nochmal) return;
         geladen = wer;
         if (wer == "") { File.Delete(Path.Combine(data, "skin.png")); ZeigeSkin(); return; }
@@ -778,13 +813,17 @@ public partial class Hauptfenster : Window
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { SkinMeldung.Text = "Der Skin lässt sich gerade nicht laden: " + e.Message; } // bis dahin gilt der zuletzt geladene
     }
 
+    /// <summary>Name von Hand, nur solange die Anmeldung beim offiziellen Launcher liegt</summary>
+    string Eingetragen => Core.AppId == "" ? Lies("spieler.txt") : "";
+
     void ZeigeKonto()
     {
-        var konto = core.Account(); var name = konto?.Name ?? Lies("spieler.txt");
+        var konto = core.Account(); var name = konto?.Name ?? Eingetragen; var eigene = Core.AppId != "";
         Name.Text = name == "" ? "Steve" : name;
         Konto.Text = konto != null ? "Microsoft-Konto" : "Nicht angemeldet";
-        KontoText.Text = konto != null ? $"Kommt automatisch von deinem Microsoft-Konto ({konto.Value.Name})." : "Sobald du im Minecraft Launcher mit deinem Microsoft-Konto angemeldet bist, erscheint hier automatisch dein Skin. Bis dahin kannst du deinen Namen eintragen.";
-        NameFeld.Visibility = konto != null ? Visibility.Collapsed : Visibility.Visible;
+        if (eigene) { KontoTitel.Text = "Dein Konto"; KontoKnopf.Visibility = Visibility.Visible; KontoKnopf.Content = konto != null ? "Abmelden" : "Mit Microsoft anmelden"; }
+        KontoText.Text = eigene ? konto != null ? $"Du bist als {konto.Value.Name} angemeldet." : "Melde dich mit dem Microsoft-Konto an, dem dein Minecraft gehört. Das passiert in deinem Browser, Flint bekommt dein Passwort nicht zu sehen." : konto != null ? $"Kommt automatisch von deinem Microsoft-Konto ({konto.Value.Name})." : "Sobald du im Minecraft Launcher mit deinem Microsoft-Konto angemeldet bist, erscheint hier automatisch dein Skin. Bis dahin kannst du deinen Namen eintragen.";
+        NameFeld.Visibility = eigene || konto != null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     readonly Dictionary<string, ImageSource> blöcke = [];

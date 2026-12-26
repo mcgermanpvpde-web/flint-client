@@ -23,7 +23,7 @@ static class Program
         foreach (var (inhalt, name) in new[] { ("""{"accounts":{"a":{"minecraftProfile":{"id":"853c80ef3c3749fdaa49938b674adae6","name":"jeb_"}},"b":{}},"activeAccountLocalId":"a"}""", "jeb_"), ("""{"accounts":{"b":{}},"activeAccountLocalId":"b"}""", null), ("""{"accounts":{},"activeAccountLocalId":""}""", null), ("{\"accounts\":", null) })
         {
             File.WriteAllText(Path.Combine(mc, "launcher_accounts.json"), inhalt);
-            if (new Core(mc, mc).Account()?.Name != name) wrong.Add((inhalt, "Konto", name != null));
+            if (new Core(mc, mc).LauncherKonto()?.Name != name) wrong.Add((inhalt, "Konto", name != null));
         }
         // Profile: gleiche Version mehrfach, unerlaubte Ordnernamen, alte Ordner ohne eigene Datei
         var core = new Core(mc, mc); var v = new McVersion("1.21.1", "release", "", default, [Loader.Fabric, Loader.Forge]);
@@ -49,7 +49,7 @@ static class Program
         return wrong.Count;
     }
 
-    /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER oder --update URL, dazu --mc ORDNER --data ORDNER.</summary>
+    /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER oder --update URL, im eigenen Bau auch --anmeldung URL [--konto] [--start PROFIL], dazu --mc ORDNER --data ORDNER.</summary>
     [STAThread]
     static int Main(string[] args)
     {
@@ -60,6 +60,11 @@ static class Program
         if (args.Contains("--selbsttest")) return Selbsttest();
         if (args.Contains("--list") || Arg("--install") != null) return Task.Run(() => Console(core, Arg("--install")?.Split(','), Arg("--add")?.Split(',') ?? [], Arg("--search"))).Result;
 
+        if (Core.Fassung == new Version(0, 0, 0) && Arg("--anmeldung") is { } test) // in einer veröffentlichten Fassung meldet nur Microsoft an
+        {
+            (Core.Testserver, Core.AppId) = (test, "test");
+            if (args.Contains("--konto") || Arg("--start") != null) return Task.Run(() => Spielen(core, Arg("--start"))).Result;
+        }
         if (Arg("--update") is { } quelle)
         {
             Core.UpdateAdresse = quelle; using var o = new StreamWriter(System.Console.OpenStandardOutput(), new UTF8Encoding(false));
@@ -74,6 +79,19 @@ static class Program
         var ende = app.Run(new Hauptfenster(core, data));
         core.Tausche();
         return ende;
+    }
+
+    static async Task<int> Spielen(Core core, string? id)
+    {
+        using var o = new StreamWriter(System.Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+        try
+        {
+            if (core.Angemeldet() == null) await core.Anmelden(u => o.WriteLine("BROWSER\t" + u), default);
+            var k = await core.Frisch(); o.WriteLine($"KONTO\t{k.Id}\t{k.Name}\t{k.Token}");
+            if (id != null) { var p = core.Profile(await core.Versions()).First(p => p.Id == id); o.WriteLine("PID\t" + (await core.Starte(p, 0, k, new Progress<string>())).Id); }
+            return 0;
+        }
+        catch (Exception e) { o.WriteLine("FEHLER\t" + e.Message); return 1; }
     }
 
     static async Task<int> Holen(Core core, string von, bool launcher)

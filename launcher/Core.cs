@@ -172,7 +172,7 @@ public sealed partial class Core(string mc, string data)
     /// <summary>Lässt den offiziellen Installer ohne Fenster laufen. Sein eigenes Profil im Launcher wird wieder entfernt, wir legen ja unseres an.</summary>
     async Task RunInstaller(byte[] jar, IProgress<string> log)
     {
-        var java = await Java(log);
+        var java = await Java(Installer, log);
         log.Report("Der Installer richtet den Mod-Loader ein, das dauert etwa eine Minute …");
         var temp = Directory.CreateTempSubdirectory("flint").FullName;
         var profiles = Path.Combine(mc, "launcher_profiles.json");
@@ -192,22 +192,15 @@ public sealed partial class Core(string mc, string data)
         finally { WriteAtomic(profiles, before); Directory.Delete(temp, true); }
     }
 
-    /// <summary>Mojangs eigene Java-Laufzeit, nur für die Installer. Das Spiel bekommt sein Java vom Minecraft Launcher.</summary>
-    async Task<string> Java(IProgress<string> log)
+    const string Installer = "java-runtime-delta";
+
+    /// <summary>Mojangs eigene Java-Laufzeit für die Installer und fürs Spiel</summary>
+    async Task<string> Java(string art, IProgress<string> log)
     {
-        var dir = Path.Combine(data, "java"); var exe = Path.Combine(dir, "bin", "java.exe"); var ok = Path.Combine(dir, "ok");
+        var dir = Path.Combine(data, art == Installer ? "java" : art); var exe = Path.Combine(dir, "bin", "java.exe"); var ok = Path.Combine(dir, "ok");
         if (File.Exists(ok)) return exe;
-        var files = (await Json((string)(await Json(Runtimes))["windows-x64"]!["java-runtime-delta"]![0]!["manifest"]!["url"]!))["files"]!.AsObject().Where(f => (string)f.Value!["type"]! == "file").ToList();
-        var done = 0;
-        await Parallel.ForEachAsync(files, new ParallelOptions { MaxDegreeOfParallelism = 12 }, async (f, _) =>
-        {
-            var target = Path.GetFullPath(Path.Combine(dir, f.Key));
-            if (!target.StartsWith(Path.GetFullPath(dir) + Path.DirectorySeparatorChar)) throw new InvalidDataException(f.Key);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            var raw = f.Value!["downloads"]!["raw"]!;
-            await Download((string)raw["url"]!, target, (string)raw["sha1"]!);
-            if (Interlocked.Increment(ref done) % 10 == 0) log.Report($"Hole Java für den Installer {done}/{files.Count} …");
-        });
+        var files = (await Json((string)(await Json(Runtimes))["windows-x64"]![art]![0]!["manifest"]!["url"]!))["files"]!.AsObject().Where(f => (string)f.Value!["type"]! == "file").ToList();
+        await LadeAlle(files.Select(f => (f.Key, Raw: f.Value!["downloads"]!["raw"]!)).Select(f => new Datei((string)f.Raw["url"]!, Unter(dir, f.Key), (string)f.Raw["sha1"]!, (long)f.Raw["size"]!)), log, "Java");
         File.WriteAllText(ok, "");
         return exe;
     }
@@ -216,14 +209,14 @@ public sealed partial class Core(string mc, string data)
 
     void Extract(ZipArchiveEntry e, string file)
     {
-        if (!Path.GetFullPath(file).StartsWith(Path.GetFullPath(Path.Combine(mc, "libraries")) + Path.DirectorySeparatorChar)) throw new InvalidDataException(e.FullName);
+        file = Unter(Path.Combine(mc, "libraries"), file);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         e.ExtractToFile(file, true);
     }
 
     static JsonNode Read(ZipArchive zip, string name) { using var s = zip.GetEntry(name)!.Open(); return JsonNode.Parse(s)!; }
 
-    static string MavenPath(string name) { var p = name.Split(':'); return Path.Combine(p[0].Replace('.', '/'), p[1], p[2], $"{p[1]}-{p[2]}.jar"); }
+    static string MavenPath(string name) { var p = name.Split(':'); return Path.Combine(p[0].Replace('.', '/'), p[1], p[2], $"{string.Join('-', p[1..])}.jar"); }
 
     static bool InRange(string id, string from, string to)
     {
@@ -238,19 +231,25 @@ public sealed partial class Core(string mc, string data)
 
     IEnumerable<string> LauncherFiles() => new[] { "launcher_profiles.json", "launcher_profiles_microsoft_store.json" }.Select(n => Path.Combine(mc, n));
 
-    /// <summary>Trägt das Profil ein und macht es zum zuletzt benutzten, damit der Launcher es vorauswählt.</summary>
-    public async Task WriteProfile(Profil p, int ramGb)
+    /// <summary>Legt Flints Teil fürs Spiel bereit und liefert die Java-Argumente.</summary>
+    string Argumente(Profil p, int ramGb, int java)
     {
         foreach (var n in new[] { "flint-core.jar", "flint.jar" })
         {
             var bytes = Resource(n); var file = Path.Combine(data, n);
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
+        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V), p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} " : "");
+    }
+
+    /// <summary>Trägt das Profil ein und macht es zum zuletzt benutzten, damit der Launcher es vorauswählt.</summary>
+    public async Task WriteProfile(Profil p, int ramGb)
+    {
         var java = (int?)(await Json(p.V.Url))["javaVersion"]?["majorVersion"] ?? 8;
         var entry = new JsonObject
         {
             ["created"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"), ["lastUsed"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"), ["type"] = "custom", ["name"] = ProfileName(p),
-            ["lastVersionId"] = File.ReadAllText(Path.Combine(InstanceDir(p.Id), "flint-version.txt")), ["gameDir"] = InstanceDir(p.Id), ["javaArgs"] = JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V), p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} " : ""), ["icon"] = "data:image/png;base64," + Convert.ToBase64String(Resource("icon.png")),
+            ["lastVersionId"] = File.ReadAllText(Path.Combine(InstanceDir(p.Id), "flint-version.txt")), ["gameDir"] = InstanceDir(p.Id), ["javaArgs"] = Argumente(p, ramGb, java), ["icon"] = "data:image/png;base64," + Convert.ToBase64String(Resource("icon.png")),
         };
         foreach (var f in LauncherFiles().Where(File.Exists).DefaultIfEmpty(LauncherFiles().First()))
         {
@@ -320,8 +319,10 @@ public sealed partial class Core(string mc, string data)
         try { return Unpack(temp) ? dir : throw new IOException("Die neueste Minecraft-Version hat ihre Texturen umbenannt."); } finally { File.Delete(temp); }
     }
 
+    public (string Id, string Name)? Account() => AppId == "" ? LauncherKonto() : Angemeldet() is { } k ? (k.Id, k.Name) : null;
+
     /// <summary>Das Microsoft-Konto, das im Minecraft Launcher angemeldet ist. Gelesen werden nur Spielername und Spieler-ID, keine Anmeldedaten.</summary>
-    public (string Id, string Name)? Account()
+    public (string Id, string Name)? LauncherKonto()
     {
         foreach (var f in new[] { "launcher_accounts_microsoft_store.json", "launcher_accounts.json" }.Select(n => Path.Combine(mc, n)).Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc))
             try
@@ -374,7 +375,7 @@ public sealed partial class Core(string mc, string data)
             try
             {
                 using var a = await Hole(url); var b = await a.Content.ReadAsByteArrayAsync();
-                if (Hash(b) != sha1) throw new InvalidDataException("Prüfsumme falsch: " + url);
+                if (sha1 != "" && Hash(b) != sha1) throw new InvalidDataException("Prüfsumme falsch: " + url);
                 File.WriteAllBytes(file + ".tmp", b);
                 File.Move(file + ".tmp", file, true);
                 return;

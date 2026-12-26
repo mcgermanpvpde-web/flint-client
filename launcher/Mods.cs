@@ -423,11 +423,7 @@ public sealed partial class Core
     string KeyFile => Path.Combine(data, "curseforge.key");
     public bool HasCurseKey => CurseForge != CurseForgeApi || File.Exists(KeyFile);
 
-    public void SaveCurseKey(string key)
-    {
-        Directory.CreateDirectory(data);
-        File.WriteAllBytes(KeyFile, ProtectedData.Protect(Encoding.UTF8.GetBytes(key.Trim()), null, DataProtectionScope.CurrentUser));
-    }
+    public void SaveCurseKey(string key) => Verschlüssele(KeyFile, key.Trim());
 
     static bool VonCurse(Uri u) => u.Scheme == "https" && u.Host.EndsWith(".forgecdn.net") || CurseForge != CurseForgeApi && u.AbsoluteUri.StartsWith(CurseForge + "/");
 
@@ -444,7 +440,7 @@ public sealed partial class Core
     {
         if (!HasCurseKey) throw new IOException("Für CurseForge fehlt noch der API-Schlüssel.");
         string key;
-        try { key = CurseForge != CurseForgeApi ? "test" : Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(KeyFile), null, DataProtectionScope.CurrentUser)); }
+        try { key = CurseForge != CurseForgeApi ? "test" : Entschlüssele(KeyFile); }
         catch (CryptographicException) { throw new IOException("Der gespeicherte CurseForge-Schlüssel ist nicht lesbar. Bitte gib ihn neu ein."); } // anderes Windows-Konto
         if (!r.Headers.TryAddWithoutValidation("x-api-key", key)) throw new IOException("Der CurseForge-Schlüssel enthält ungültige Zeichen.");
         var a = await Http.SendAsync(r, wann);

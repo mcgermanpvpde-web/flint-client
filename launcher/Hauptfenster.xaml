@@ -325,8 +325,9 @@
 
         <!-- Optionen -->
         <ScrollViewer x:Name="POptionen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,28,24,20">
-          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Dein Skin" Margin="0,1,0,0"/><StackPanel>
+          <DockPanel><TextBlock x:Name="KontoTitel" Style="{StaticResource Feldname}" Text="Dein Skin" Margin="0,1,0,0"/><StackPanel>
             <TextBlock x:Name="KontoText" Style="{StaticResource Klein}"/>
+            <Button x:Name="KontoKnopf" Click="KontoGeklickt" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed"/>
             <DockPanel x:Name="NameFeld" HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="Skin laden" Click="SkinHolen" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="NameHinweis" Style="{StaticResource Hinweis}" Text="Minecraft-Name"/><TextBox x:Name="SpielerName" MaxLength="16" AutomationProperties.Name="Minecraft-Name" TextChanged="NameGetippt"/></Grid></Border></DockPanel>
             <TextBlock x:Name="SkinMeldung" Style="{StaticResource Rückmeldung}" Margin="0,10,0,0"/>
           </StackPanel></DockPanel>
