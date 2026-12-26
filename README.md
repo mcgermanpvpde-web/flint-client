@@ -20,7 +20,7 @@ Flint's own sign-in (`launcher/Konto.cs`) and game start (`launcher/Spiel.cs`) a
 
 - Sign-in happens on Microsoft's page in the user's own browser (OAuth 2.0 authorization code flow with PKCE, no client secret). Flint never sees the password.
 - Before anything is saved or started, Flint checks that the account owns Minecraft: Java Edition and has a profile. There is no offline or guest mode without a verified account.
-- Tokens are encrypted with the Windows account and stay on that PC. They only go to Microsoft, Xbox and Mojang services.
+- Tokens are encrypted with the Windows account and stay on that PC. They only go to Microsoft, Xbox and Mojang services, and the Minecraft token to the game itself when it starts. Versions up to 1.8.9 write that token to their log file, so Flint overwrites it there.
 
 ## CurseForge
 

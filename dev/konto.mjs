@@ -22,6 +22,7 @@ export async function dienst(s) {
       else { assert.equal(f.grant_type, 'refresh_token'); assert.equal(f.refresh_token, 'refresh' + merk.nr, 'immer der neueste'); }
       return json({ access_token: 'ms', refresh_token: 'refresh' + ++merk.nr, expires_in: 3600 });
     }
+    if (b) assert.equal(+q.headers['content-length'], Buffer.byteLength(b)); // nicht jeder Server nimmt Anfragen ohne Länge
     const j = b && JSON.parse(b), xbl = t => ({ Token: t, DisplayClaims: { xui: [{ uhs: 'wer' }] } });
     if (host == 'user.auth.xboxlive.com') { assert.deepEqual(j, { Properties: { AuthMethod: 'RPS', SiteName: 'user.auth.xboxlive.com', RpsTicket: 'd=ms' }, RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT' }); return json(xbl('xbox')); }
     if (host == 'xsts.auth.xboxlive.com') { assert.deepEqual(j, { Properties: { SandboxId: 'RETAIL', UserTokens: ['xbox'] }, RelyingParty: 'rp://api.minecraftservices.com/', TokenType: 'JWT' }); return s.xerr ? json({ XErr: s.xerr }, 401) : json(xbl('xsts')); }

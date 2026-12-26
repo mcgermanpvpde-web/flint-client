@@ -1,7 +1,6 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -83,7 +82,7 @@ public sealed partial class Core
         }
         var (xbox, _) = await Xbox("user.auth.xboxlive.com/user/authenticate", "http://auth.xboxlive.com", new { AuthMethod = "RPS", SiteName = "user.auth.xboxlive.com", RpsTicket = "d=" + zugang });
         var (xsts, wer) = await Xbox("xsts.auth.xboxlive.com/xsts/authorize", "rp://api.minecraftservices.com/", new { SandboxId = "RETAIL", UserTokens = new[] { xbox } });
-        var (stand, spiel) = await Rede(Dienste + "authentication/login_with_xbox", JsonContent.Create(new { identityToken = $"XBL3.0 x={wer};{xsts}" }));
+        var (stand, spiel) = await Rede(Dienste + "authentication/login_with_xbox", Text(new { identityToken = $"XBL3.0 x={wer};{xsts}" }));
         if ((string?)spiel?["access_token"] is not { } token) throw new IOException(stand == HttpStatusCode.Forbidden ? "Mojang hat Flint für die Anmeldung noch nicht freigeschaltet." : $"Minecraft hat die Anmeldung abgelehnt ({(int)stand}).");
         var (_, liste) = await Rede(Dienste + "entitlements/mcstore", null, token);
         if (liste?["items"]?.AsArray().Any(i => Besitz.Contains((string?)i!["name"])) != true) throw new IOException("Zu diesem Microsoft-Konto gehört kein Minecraft: Java Edition.");
@@ -96,7 +95,7 @@ public sealed partial class Core
 
     static async Task<(string Token, string Wer)> Xbox(string adresse, string wofür, object angaben)
     {
-        var (_, x) = await Rede("https://" + adresse, JsonContent.Create(new { Properties = angaben, RelyingParty = wofür, TokenType = "JWT" }, options: new())); // Xbox achtet auf Groß- und Kleinschreibung
+        var (_, x) = await Rede("https://" + adresse, Text(new { Properties = angaben, RelyingParty = wofür, TokenType = "JWT" }));
         return (string?)x?["Token"] is { } t ? (t, (string)x["DisplayClaims"]!["xui"]![0]!["uhs"]!) : throw new IOException((long?)x?["XErr"] switch
         {
             2148916233 => "Dieses Microsoft-Konto hat noch kein Xbox-Profil. Melde dich einmal auf xbox.com an, danach klappt es hier.",
@@ -107,6 +106,8 @@ public sealed partial class Core
             var nr => $"Xbox hat die Anmeldung abgelehnt ({nr}).",
         });
     }
+
+    static StringContent Text(object o) => new(JsonSerializer.Serialize(o), Encoding.UTF8, "application/json");
 
     static string Ort(string url) => Testserver == "" ? url : Testserver + url["https:/".Length..];
 

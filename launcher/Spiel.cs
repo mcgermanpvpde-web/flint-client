@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -96,6 +97,21 @@ public sealed partial class Core
         var start = new ProcessStartInfo(java[..^"java.exe".Length] + "javaw.exe") { WorkingDirectory = spiel, UseShellExecute = false };
         foreach (var a in vorlage) start.ArgumentList.Add(Regex.Replace(a, @"\$\{(\w+)\}", m => werte.GetValueOrDefault(m.Groups[1].Value, m.Value)));
         return Process.Start(start)!;
+    }
+
+    /// <summary>Wartet, bis das Spiel ein Fenster hat. Bis 1.8.9 schreibt Minecraft beim Starten den Schlüssel des Kontos in sein Protokoll. Weil man Protokolle gern weitergibt, wird er dort überschrieben, das Spiel schreibt dahinter weiter.</summary>
+    public async Task WarteAufFenster(Process spiel, Profil p, Konto konto)
+    {
+        for (var i = 0; i < 360 && !spiel.HasExited && spiel.MainWindowHandle == 0; i++) { await Task.Delay(500); spiel.Refresh(); }
+        var token = Encoding.ASCII.GetBytes(konto.Token);
+        foreach (var f in new[] { "", "logs" }.Select(o => Path.Combine(InstanceDir(p.Id), o)).Where(Directory.Exists).SelectMany(o => Directory.GetFiles(o, "*.log")))
+            try
+            {
+                using var s = new FileStream(f, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+                var b = new byte[s.Length]; s.ReadExactly(b);
+                for (int i = 0, n; (n = b.AsSpan(i).IndexOf(token)) >= 0; i += n + token.Length) { s.Position = i + n; s.Write(Enumerable.Repeat((byte)'*', token.Length).ToArray()); }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Regeln für Windows mit 64 Bit. Regeln mit features (Demo, feste Fenstergröße) nutzt Flint nicht. ^10\. ist die einzige Windows-Version, die vorkommt, und gilt auch für Windows 11.</summary>

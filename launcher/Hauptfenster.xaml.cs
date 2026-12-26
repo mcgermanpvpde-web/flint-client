@@ -740,7 +740,7 @@ public partial class Hauptfenster : Window
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
             var konto = await core.Frisch(); spiel = await Task.Run(() => core.Starte(p, ram, konto, log));
             Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
-            for (var i = 0; i < 360 && !spiel.HasExited && spiel.MainWindowHandle == 0; i++) { await Task.Delay(500); spiel.Refresh(); } // bis das Fenster da ist, sonst startet ein zweiter Klick es noch einmal
+            await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
         })) return;
         Meldung.Text = "";
         await spiel!.WaitForExitAsync();
