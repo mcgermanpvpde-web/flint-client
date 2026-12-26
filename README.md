@@ -2,7 +2,7 @@
 
 A Minecraft: Java Edition launcher for Windows with separate profiles, preinstalled performance mods and an in-game menu.
 
-Website and download: https://germanpvp.de/flint/ (in German)
+Website and download: https://germanpvp.de/flint/ (German and English)
 
 ## What it does
 
