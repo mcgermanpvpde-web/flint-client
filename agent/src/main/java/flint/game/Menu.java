@@ -179,10 +179,10 @@ final class Menu {
     }
 
     private void hudRows(Canvas c) {
-        button(c, 0, "Anordnen", "Elemente mit der Maus verschieben", "Starten", () -> edit(true));
+        button(c, 0, "Anordnen", "Elemente mit der Maus verschieben, sie rasten aneinander ein", "Starten", () -> edit(true));
         stepper(c, 1, "Größe", "Einzelne Elemente änderst du beim Anordnen mit dem Mausrad", m.hudSize == 0 ? "Auto" : m.hudSize + "x", d -> m.hudSize = Math.max(0, Math.min(8, m.hudSize + d)));
         button(c, 2, "Hintergrund", "Dunkle Fläche hinter den Texten", m.background ? "An" : "Aus", () -> m.background = !m.background);
-        button(c, 3, "Positionen", "Alle Elemente zurück an ihren Startplatz", "Zurücksetzen", () -> { for (Module x : m.all) { x.x = -1; x.size = 0; } });
+        button(c, 3, "Positionen", "Alle Elemente zurück an ihren Startplatz", "Zurücksetzen", () -> { for (Module x : m.all) { x.x = -1; x.size = 0; x.to = null; } });
     }
 
     private void settings(Canvas c) {
@@ -223,13 +223,13 @@ final class Menu {
         Module over = drag != null ? drag : at();
         for (Module mod : m.all) {
             if (!mod.visible()) continue;
-            if (mod == drag) { mod.x = clamp((o.p.mx - dragX) / (o.w() - mod.pw)); mod.y = clamp((o.p.my - dragY) / (o.h() - mod.ph)); }
-            int t = m.pixel(); float a = mod == over ? 1 : .4f;
+            if (mod == drag) m.drag(mod, o.p.mx - dragX, o.p.my - dragY);
+            int t = m.pixel(); float a = mod == over || over != null && over.docked() && mod == over.to ? 1 : .4f;
             gl.draw(white, mod.px, mod.py, mod.pw, t, a); gl.draw(white, mod.px, mod.py + mod.ph - t, mod.pw, t, a);
             gl.draw(white, mod.px, mod.py + t, t, mod.ph - 2 * t, a); gl.draw(white, mod.px + mod.pw - t, mod.py + t, t, mod.ph - 2 * t, a);
         }
         if (hint.w == 0) {
-            String s = "Ziehen verschiebt, Mausrad ändert die Größe, Rechts-Shift ist fertig";
+            String s = "Ziehen verschiebt und rastet an Nachbarn ein, Mausrad ändert die Größe, Rechts-Shift ist fertig";
             Canvas c = new Canvas(Canvas.width(s) + 12, 17);
             c.text(s, 6, 5, 0xFFFFFF);
             hint.set(c);
@@ -239,8 +239,6 @@ final class Menu {
         gl.round(x, y, hint.w * s, hint.h * s, 5 * s, 0, 0xF02A62E0, 0xF4163A9C, fade());
         gl.draw(hint, x, y, hint.w * s, hint.h * s, fade());
     }
-
-    private static float clamp(double d) { return (float) Math.max(0, Math.min(1, d)); }
 
     private Module at() {
         for (int i = m.all.size() - 1; i >= 0; i--) {

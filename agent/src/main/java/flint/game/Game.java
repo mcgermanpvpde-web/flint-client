@@ -16,6 +16,8 @@ final class Game {
     // Mojang (ab 26.1) | Fabric intermediary (1.14-1.21) | Legacy Fabric (1.3-1.13) | Forge SRG (bis 1.16: func_/field_, 1.17 bis 1.20.4: m_/f_; danach Mojang)
     private static final String[] NAMES = {
         "Minecraft|net.minecraft.client.Minecraft|net.minecraft.class_310|net.minecraft.class_1600,net.minecraft.client.Minecraft|net.minecraft.client.Minecraft",
+        "chatScreen|net.minecraft.client.gui.screens.ChatScreen|net.minecraft.class_408|net.minecraft.class_359|net.minecraft.client.gui.GuiChat,net.minecraft.client.gui.screen.ChatScreen,net.minecraft.client.gui.screens.ChatScreen",
+        "titleScreen|net.minecraft.client.gui.screens.TitleScreen|net.minecraft.class_442|net.minecraft.class_624|net.minecraft.client.gui.GuiMainMenu,net.minecraft.client.gui.screen.MainMenuScreen,net.minecraft.client.gui.screens.TitleScreen",
         "getInstance|getInstance|method_1551|method_2965|func_71410_x,m_91087_",
         "player|player|field_1724|field_10310,field_3805|field_71439_g,f_91074_",
         "level|level|field_1687|field_3803|field_71441_e,f_91073_",
@@ -66,7 +68,7 @@ final class Game {
     private long nextTry;
     private int tries;
     Object player, options, screen, level;
-    boolean world, hidden;
+    boolean world, hidden, chat, title;
 
     /** Einmal pro Frame. */
     void update() {
@@ -75,13 +77,20 @@ final class Game {
         level = field(mc, "level"); world = player != null && level != null;
         Object gui = field(mc, "gui");
         Object holder = member(mc.getClass(), "screen", false) != null ? mc : gui; // ab 26.2 in Gui
+        Object before = screen;
         screen = field(holder, "screen");
+        if (screen != before) { chat = shows("chatScreen"); title = shows("titleScreen"); }
         Object hide = options == null ? null : field(options, "hideGui");
         if (hide == null && gui != null) hide = field(field(gui, "hud"), "isHidden");
         hidden = Boolean.TRUE.equals(hide);
     }
 
     boolean found() { return mc != null; }
+
+    private boolean shows(String key) {
+        if (screen != null) for (Class<?> c = screen.getClass(); c != null; c = c.getSuperclass()) for (String n : names.get(key)) if (c.getName().equals(n)) return true;
+        return false;
+    }
 
     private void find() {
         long now = System.currentTimeMillis();

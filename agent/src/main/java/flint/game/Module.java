@@ -15,14 +15,16 @@ final class Module {
     final int home, tab;
     boolean on;
     Function<String, Canvas> paint;
-    /** Folgt der Kamera oder den Tasten und wird deshalb in jedem Frame geprüft. */
-    boolean live;
     /** Verschoben: Position als Anteil des freien Platzes, passt so bei jeder Auflösung. x &lt; 0 = Startplatz. */
     float x = -1, y;
+    /** Eingerastet an diesem Element und folgt ihm, null = frei. ax, ay = Kante dort (0 oder 1), bx, by = Kante hier, ox, oy = Abstand in Schriftpixeln */
+    Module to;
+    float ax, bx, ox, ay, by, oy;
     /** Größe in Pixelstufen gegenüber der allgemeinen HUD-Größe */
     int size;
     /** Zuletzt gezeichnete Fläche */
     int px, py, pw, ph;
+    boolean seen, placed;
     Gl.Tex tex;
     String shown;
 
@@ -32,5 +34,10 @@ final class Module {
 
     boolean hud() { return sample != null; }
 
-    boolean visible() { return on && hud() && pw > 0; }
+    boolean visible() { return on && hud() && seen; }
+
+    boolean docked() { return to != null && to.on; }
+
+    /** Hängt direkt oder über andere an m. */
+    boolean hangsOn(Module m) { for (Module t = to; t != null; t = t.to) if (t == m) return true; return false; }
 }

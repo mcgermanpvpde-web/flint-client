@@ -53,6 +53,9 @@ final class Dev implements Runnable {
             case "nichts": for (Module m : o.mods.all) m.on = false; break;
             case "standard": for (Module m : new Modules(o, o.game, null).all) for (Module x : o.mods.all) if (x.id.equals(m.id)) x.on = m.on; break; // null: Ordner ohne gespeicherte Einstellungen
             case "down": case "up": o.button(0, c[0].equals("down")); break;
+            case "fass": for (Module m : o.mods.all) if (m.id.equals(c[1])) Input.point(o, (m.px + m.pw / 2d) / o.w(), (m.py + m.ph / 2d) / o.h()); o.button(0, true); break; // Element beim Anordnen greifen
+            case "lage": for (Module m : o.mods.all) if (m.visible()) out(String.format(java.util.Locale.ROOT, "lage %s %d %d %d %d %s", m.id, m.px, m.py, m.pw, m.ph, m.docked() ? "an " + m.to.id : "frei")); break;
+            case "gespeichert": for (Module m : new Modules(o, o.game, dir.toString()).all) if (m.to != null) out("gespeichert " + m.id + " an " + m.to.id + " " + m.ax + m.bx + m.ox + " " + m.ay + m.by + m.oy); break;
             case "scroll": o.scroll(Double.parseDouble(c[1])); break;
             case "on": case "off": for (Module m : o.mods.all) if (m.id.equals(c[1])) m.on = c[0].equals("on"); break;
             case "key": o.key(Integer.parseInt(c[1]), Integer.parseInt(c[2]), 0); break; // Code, 1/0

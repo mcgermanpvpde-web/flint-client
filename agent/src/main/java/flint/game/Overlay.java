@@ -14,8 +14,14 @@ public final class Overlay implements Client {
     private Gl gl;
     private Thread glThread;
     long window;
-    private boolean grabbed, regrab;
-    private Gl.Tex cross;
+    private final boolean[] tap = new boolean[512], click = new boolean[8];
+    private boolean grabbed, regrab, typing;
+    private int lastKey;
+    private static final String PATH = System.getProperty("java.class.path", "").replace('\\', '/');
+    private static final boolean FORGE = PATH.contains("/net/minecraftforge/") || PATH.contains("/net/neoforged/");
+    /** Ohne Mod-Loader sind die Klassennamen vor 26.1 verschlüsselt, dann zählt nur, ob die Maus gefangen ist. */
+    private static final boolean VANILLA = !FORGE && !PATH.contains("/net/fabricmc/");
+    private Gl.Tex cross, brand;
     private int crossColor = -1;
     private Runnable dev;
     final java.util.Map<String, Object> callbacks = new java.util.HashMap<>(); // nur im Testmodus gefüllt
@@ -65,6 +71,14 @@ public final class Overlay implements Client {
 
     boolean mouse(int b) { return mouse[b]; }
 
+    /** Auch wer kürzer drückt, als die Anzeige wartet, sieht den Druck. */
+    boolean tapped(int key) { boolean t = down[key] || tap[key]; tap[key] = false; return t; }
+
+    boolean clicked(int b) { boolean c = mouse[b] || click[b]; click[b] = false; return c; }
+
+    /** Minecrafts eigene Menügröße bei "Auto" */
+    private int gui() { return Math.max(1, Math.min(p.w / 320, p.h / 240)); }
+
     @Override public void frame(long win) {
         if (gl != null && Thread.currentThread() != glThread) return; // z. B. Ladebildschirm von Forge
         long t0 = System.nanoTime();
@@ -73,18 +87,28 @@ public final class Overlay implements Client {
         if (p.w <= 0 || p.h <= 0) return;
         game.update();
         mods.tick();
-        boolean hud = (game.found() ? game.world && game.screen == null && !game.hidden : grabbed) || menu.open && (game.world || menu.edit);
-        if (hud || menu.open) {
+        boolean chat = game.found() ? game.chat : typing, screen = !menu.open && !chat && (game.found() ? game.screen != null : VANILLA && !grabbed);
+        if (gl == null && FORGE && !(p instanceof Glfw || p instanceof Sdl) && Thread.currentThread().getId() != 1) screen = false; // der Ladebildschirm von Forge bis 1.12 zeichnet in einem eigenen Thread, der bekäme sonst das Overlay
+        boolean hud = (game.found() ? game.world && (game.screen == null || chat) && !game.hidden : grabbed || chat) || menu.open && (game.world || menu.edit);
+        if (hud || menu.open || screen) {
             if (gl == null) { gl = new Gl(p); glThread = Thread.currentThread(); }
             gl.begin();
             try {
                 if (menu.open && !menu.edit) menu.shade(gl);
-                if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit); if (mods.cross.on && !menu.open) crosshair(); }
+                if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit, chat && !menu.open ? 14 * gui() : 0); if (mods.cross.on && !menu.open) crosshair(); }
                 if (menu.open) menu.draw(gl);
+                if (screen) brand();
             } finally { gl.end(); }
         }
         cost += (System.nanoTime() - t0 - cost) * .02;
         if (dev != null) dev.run();
+    }
+
+    /** Schriftzug unten links in allen Fenstern des Spiels. Im Startmenü steht dort schon die Version, bei Forge in mehreren Zeilen. */
+    private void brand() {
+        if (brand == null) { brand = gl.new Tex(); Canvas c = new Canvas(Canvas.width("Flint Client") + 1, 9); c.text("Flint Client", 0, 0, 0xFFFFFF); brand.set(c); }
+        int s = gui(), lines = game.found() && !game.title ? 0 : FORGE ? 5 : 1;
+        gl.draw(brand, 2 * s, p.h - (10 + lines * 10) * s, brand.w * s, brand.h * s, 1);
     }
 
     private void crosshair() {
@@ -116,7 +140,8 @@ public final class Overlay implements Client {
 
     /** ch = Zeichen der Taste nach der Tastaturbelegung, 0 = keins */
     boolean key(int k, int action, int ch) {
-        if (k >= 0 && k < 512) down[k] = action != 0;
+        if (k >= 0 && k < 512) { down[k] = action != 0; tap[k] |= action != 0; }
+        if (action == 1) lastKey = k;
         if (action != 0 && menu.open) {
             if (!menu.key(k, ch) && action == 1 && (k == RSHIFT || k == ESC)) { if (menu.edit) menu.edit(false); else toggleMenu(false); }
             return true;
@@ -127,7 +152,7 @@ public final class Overlay implements Client {
     }
 
     boolean button(int b, boolean on) {
-        if (b >= 0 && b < 8) mouse[b] = on;
+        if (b >= 0 && b < 8) { mouse[b] = on; click[b] |= on; }
         if (menu.open) { menu.button(b, on); return on; }
         if (on && grabbed) mods.click(b);
         return false;
@@ -154,6 +179,7 @@ public final class Overlay implements Client {
     @Override public boolean blocked() { return menu.open; }
 
     @Override public boolean cursor(long win, boolean grab) {
+        if (grabbed != grab) typing = !grab && (lastKey == 'T' || lastKey == '/'); // shortcut: nur die Standardtasten für den Chat, wer sie ändert, braucht einen Mod-Loader
         grabbed = grab;
         if (grab) java.util.Arrays.fill(mouse, false); // das Loslassen nach dem Klick auf "Welt erstellen" geht beim Laden verloren
         if (!menu.open) return false;

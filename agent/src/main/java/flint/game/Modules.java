@@ -81,7 +81,7 @@ final class Modules {
         hud(SERVER, "players", "Spieler online", "Spieler in der Tabliste", false, RO, "Spieler: 12", () -> line("Spieler: ", g.players(), ""), () -> g.players() != null);
         hud(KAMPF, "cps", "CPS", "Klicks pro Sekunde, links und rechts", false, RO, "CPS: 8 - 2", () -> "CPS: " + clicks(left) + " - " + clicks(right), ok);
         Module keys = hud(KAMPF, "keys", "Tasten", "WASD, Leertaste und Maustasten", false, RO, "0000000", this::keyState, ok);
-        keys.paint = this::paintKeys; keys.live = true;
+        keys.paint = this::paintKeys;
         hud(LAUF, "speed", "Tempo", "Blöcke pro Sekunde", false, LU, "Tempo: 5.6 b/s", () -> speedPos == null ? null : String.format(Locale.ROOT, "Tempo: %.1f b/s", speed), pos);
         distance = hud(LAUF, "distance", "Strecke", "Zurückgelegter Weg seit dem Start", false, LU, "Strecke: 1240 m", () -> "Strecke: " + (long) walked + " m", pos);
         hud(WELT, "nether", "Nether-Koords", "Umgerechnet für Portale, in beide Richtungen", false, LU, "Nether: 238 / 120\nOberwelt: 15272 / 7704", this::nether, pos);
@@ -93,7 +93,7 @@ final class Modules {
         hud(KAMPF, "count", "Item-Zähler", "Item in der Hand, im ganzen Inventar gezählt", false, RU, "Anzahl: 320", () -> { Integer n = g.held(); return n == null || n < 2 ? null : "Anzahl: " + n; }, () -> g.held() != null);
         death = hud(WELT, "death", "Todespunkt", "Merkt sich, wo du gestorben bist", true, RU, "Tod: 120 64 -30 (85 m)", this::deathText, () -> g.health() != null);
         Module compass = hud(WELT, "compass", "Kompass", "Leiste oben in der Mitte", false, Module.OBEN, "0", () -> { double[] p = g.position(); return p == null ? null : "" + Math.floorMod((int) Math.round(p[3]), 360); }, pos);
-        compass.paint = this::paintCompass; compass.live = true;
+        compass.paint = this::paintCompass;
         zoom = mod(SICHT, "zoom", "Zoom", "Taste halten, das Mausrad ändert die Stärke", true, () -> !Double.isNaN(g.option("fov")));
         bright = mod(SICHT, "fullbright", "Fullbright", "Volle Helligkeit auch nachts und in Höhlen", false, () -> !Double.isNaN(g.option("gamma")));
         sprint = mod(LAUF, "sprint", "Toggle-Sprint", "Sprint-Taste einmal tippen statt halten", true, () -> g.pressed("sprint") != null);
@@ -188,7 +188,7 @@ final class Modules {
         else watchStart = now;
     }
 
-    // ---- HUD-Inhalte, zehnmal pro Sekunde und nur für eingeschaltete Module ----
+    // ---- HUD-Inhalte, fünfmal pro Sekunde und nur für eingeschaltete Module ----
 
     private static String line(String label, Object value, String unit) { return value == null ? null : label + value + unit; }
 
@@ -291,17 +291,17 @@ final class Modules {
     }
 
     /** Aktualisiert Texturen nur bei geändertem Inhalt. Nur zwischen gl.begin() und gl.end(). */
-    void draw(Gl gl, boolean edit) {
+    void draw(Gl gl, boolean edit, int chat) {
         if (owner != gl) { owner = gl; vignette = null; for (Module m : all) { m.tex = null; m.shown = null; } } // Texturen gehören zum GL-Kontext
         long now = System.currentTimeMillis();
-        boolean fresh = now - textAt >= 100;
+        boolean fresh = now - textAt >= 200;
         if (fresh) textAt = now;
         if (frametime.on && now - lowAt >= 500) { lowAt = now; frametimes(); }
         if (danger.on && !edit) danger(gl, now);
         int[] used = new int[5];
         for (Module m : all) {
             if (!m.on || !m.hud()) continue;
-            if (fresh || m.live || m.shown == null) {
+            if (fresh || m.shown == null) {
                 String t = m.text.get();
                 if (t == null && edit) t = m.sample;
                 String key = t == null ? "" : t + "/" + accent + background;
@@ -310,17 +310,72 @@ final class Modules {
                     if (t != null) { if (m.tex == null) m.tex = gl.new Tex(); m.tex.set(m.paint.apply(t)); }
                 }
             }
-            if (m.shown.isEmpty() || m.tex == null) { m.pw = 0; continue; }
+            m.seen = !m.shown.isEmpty() && m.tex != null;
             int s = Math.max(1, pixel() + m.size);
-            m.pw = m.tex.w * s; m.ph = m.tex.h * s;
+            m.pw = m.tex == null ? 0 : m.tex.w * s; m.ph = m.seen ? m.tex.h * s : 0; // unsichtbar ohne Höhe: was daran hängt, rückt nach
+            m.placed = !m.docked();
+            if (!m.placed) continue;
             if (m.x >= 0) { m.px = Math.round(m.x * (o.w() - m.pw)); m.py = Math.round(m.y * (o.h() - m.ph)); }
             else {
                 m.px = m.home == Module.OBEN ? (o.w() - m.pw) / 2 : m.home % 2 == 0 ? 0 : o.w() - m.pw;
                 m.py = m.home == Module.LU || m.home == Module.RU ? o.h() - m.ph - used[m.home] : used[m.home];
-                used[m.home] += m.ph + s;
+                if (m.seen) used[m.home] += m.ph + s;
             }
-            gl.draw(m.tex, m.px, m.py, m.pw, m.ph, 1);
         }
+        for (Module m : all) {
+            if (!m.on || !m.hud()) continue;
+            place(m);
+            if (m.seen) gl.draw(m.tex, m.px, m.py - (m.py + m.ph / 2 > o.h() / 2 ? chat : 0), m.pw, m.ph, 1);
+        }
+    }
+
+    /** Eingerastete Elemente an ihren Nachbarn setzen, der kommt zuerst. */
+    private void place(Module m) {
+        if (m.placed) return;
+        m.placed = true;
+        Module t = m.to;
+        place(t);
+        int w = o.w() - m.pw, h = o.h() - m.ph;
+        m.px = Math.max(0, Math.min(w, Math.round(t.px + m.ax * t.pw - m.bx * m.pw + m.ox * pixel())));
+        m.py = Math.max(0, Math.min(h, Math.round(t.py + m.ay * t.ph - m.by * m.ph + m.oy * pixel())));
+        if (w > 0 && h > 0) { m.x = (float) m.px / w; m.y = (float) m.py / h; } // bleibt hier, falls der Nachbar ausgeschaltet wird
+    }
+
+    /** Setzt ein gezogenes Element: neben oder unter einen nahen Nachbarn, sonst an Rand oder Mitte, sonst frei. */
+    void drag(Module m, double x, double y) {
+        int u = pixel(), w = o.w() - m.pw, h = o.h() - m.ph;
+        double near = 8 * u, best = near + 1;
+        x = Math.max(0, Math.min(w, x)); y = Math.max(0, Math.min(h, y));
+        m.to = null;
+        for (Module t : all) {
+            if (t == m || !t.visible() || t.hangsOn(m)) continue;
+            for (int side = 0; side < 4; side++) { // rechts, links, darunter, darüber
+                boolean across = side < 2; float a = 1 - side % 2, b = side % 2; int gap = side % 2 == 0 ? u : -u;
+                double nx = across ? t.px + a * t.pw - b * m.pw + gap : line(x, m.pw, t.px, t.pw, near), ny = across ? line(y, m.ph, t.py, t.ph, near) : t.py + a * t.ph - b * m.ph + gap;
+                double d = across ? Math.abs(nx - x) : Math.abs(ny - y), beside = across ? apart(y, m.ph, t.py, t.ph) : apart(x, m.pw, t.px, t.pw);
+                if (d >= best || beside > near || nx < 0 || ny < 0 || nx > w || ny > h || covered(m, nx, ny)) continue;
+                best = d; m.to = t;
+                boolean endX = !across && nx == t.px + t.pw - m.pw, endY = across && ny == t.py + t.ph - m.ph; // an der hinteren Kante bündig, bleibt es auch bei anderer Breite
+                m.ax = across ? a : endX ? 1 : 0; m.bx = across ? b : endX ? 1 : 0; m.ay = across ? endY ? 1 : 0 : a; m.by = across ? endY ? 1 : 0 : b;
+                m.ox = (float) (nx - t.px - m.ax * t.pw + m.bx * m.pw) / u; m.oy = (float) (ny - t.py - m.ay * t.ph + m.by * m.ph) / u;
+            }
+        }
+        if (m.to == null) { x = line(x, m.pw, 0, o.w(), near); y = line(y, m.ph, 0, o.h(), near); if (Math.abs(x - w / 2d) <= near) x = w / 2d; if (Math.abs(y - h / 2d) <= near) y = h / 2d; }
+        m.x = w > 0 ? (float) (x / w) : 0; m.y = h > 0 ? (float) (y / h) : 0;
+    }
+
+    /** Bündig mit der vorderen oder hinteren Kante, wenn eine davon nah ist. */
+    private static double line(double p, int size, int at, int atSize, double near) {
+        double end = at + atSize - size, a = Math.abs(p - at), b = Math.abs(p - end);
+        return Math.min(a, b) > near ? p : a <= b ? at : end;
+    }
+
+    /** Lücke zwischen zwei Strecken, 0 bei Überschneidung */
+    private static double apart(double p, int size, int at, int atSize) { return Math.max(0, Math.max(at - p - size, p - at - atSize)); }
+
+    private boolean covered(Module m, double x, double y) {
+        for (Module t : all) if (t != m && t.visible() && !t.hangsOn(m) && x < t.px + t.pw && x + m.pw > t.px && y < t.py + t.ph && y + m.ph > t.py) return true;
+        return false;
     }
 
     private void danger(Gl gl, long now) {
@@ -365,8 +420,8 @@ final class Modules {
 
     private String keyState() {
         StringBuilder b = new StringBuilder();
-        for (int k : new int[] {W, A, S, D, SPACE}) b.append(o.down(k) ? 1 : 0);
-        return b.append(o.mouse(0) ? 1 : 0).append(o.mouse(1) ? 1 : 0).toString();
+        for (int k : new int[] {W, A, S, D, SPACE}) b.append(o.tapped(k) ? 1 : 0);
+        return b.append(o.clicked(0) ? 1 : 0).append(o.clicked(1) ? 1 : 0).toString();
     }
 
     private Canvas paintKeys(String st) {
@@ -397,6 +452,12 @@ final class Modules {
                 m.on = Boolean.parseBoolean(p.getProperty(m.id, "" + m.on));
                 m.x = clamp(p.getProperty(m.id + ".x", "-1"), -1, 1); m.y = clamp(p.getProperty(m.id + ".y", "0"), 0, 1); m.size = (int) clamp(p.getProperty(m.id + ".size", "0"), -8, 8);
             }
+            for (Module m : all) {
+                String[] d = p.getProperty(m.id + ".dock", "").split(",");
+                if (d.length == 7) for (Module t : all) if (t != m && t.hud() && t.id.equals(d[0]) && !t.hangsOn(m)) { // im Kreis hängen geht nicht
+                    m.ax = clamp(d[1], 0, 1); m.bx = clamp(d[2], 0, 1); m.ox = clamp(d[3], -4000, 4000); m.ay = clamp(d[4], 0, 1); m.by = clamp(d[5], 0, 1); m.oy = clamp(d[6], -4000, 4000); m.to = t;
+                }
+            }
         } catch (NumberFormatException e) { System.err.println("[Flint] " + file + ": " + e.getMessage()); }
     }
 
@@ -406,7 +467,7 @@ final class Modules {
         Properties p = new Properties();
         p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
         p.setProperty("gamma", "" + savedGamma);
-        for (Module m : all) { p.setProperty(m.id, "" + m.on); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); } }
+        for (Module m : all) { p.setProperty(m.id, "" + m.on); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
         try {
             Path tmp = file.resolveSibling("flint.properties." + System.nanoTime() + ".tmp"); // mehrere Instanzen können gleichzeitig laufen
             try (OutputStream out = Files.newOutputStream(tmp)) { p.store(out, "Flint Client"); }
