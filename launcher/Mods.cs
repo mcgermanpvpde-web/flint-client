@@ -412,7 +412,7 @@ public sealed partial class Core
     {
         if (loader is not (Loader.Fabric or Loader.Forge or Loader.NeoForge) || loader == Loader.Forge && InRange(v.Id, "1.20", "")) return null; // ab 1.20.1 lädt Forge die Datei nicht, auch ohne Flint
         // shortcut: feste Fassung, bei einer neuen von NoRisk hier die Nummern ändern
-        var id = (v.Id is "26.4" or "26.4.1" ? "26.4.7478217-working" : "26.4.5142853") + $"+{ModrinthLoader(loader)}.{v.Id}"; var datei = $"nrc-mini-{id}.jar"; var url = $"https://maven.norisk.gg/repository/norisk-production/gg/norisk/nrc-mini/{id}/{datei}";
+        var id = (v.Id is "26.4" or "26.4.1" ? "26.4.7496998-working" : "26.4.5142853") + $"+{ModrinthLoader(loader)}.{v.Id}"; var datei = $"nrc-mini-{id}.jar"; var url = $"https://maven.norisk.gg/repository/norisk-production/gg/norisk/nrc-mini/{id}/{datei}";
         using var a = await Http.GetAsync(url + ".sha1");
         if (a.StatusCode == HttpStatusCode.NotFound) return null;
         return new Mod(Source.NoRisk, "nrc-mini", id, datei, url, (await a.EnsureSuccessStatusCode().Content.ReadAsStringAsync()).Trim(), false);
