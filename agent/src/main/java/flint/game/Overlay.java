@@ -71,10 +71,10 @@ public final class Overlay implements Client {
 
     boolean mouse(int b) { return mouse[b]; }
 
-    /** Auch wer kürzer drückt, als die Anzeige wartet, sieht den Druck. */
-    boolean tapped(int key) { boolean t = down[key] || tap[key]; tap[key] = false; return t; }
+    /** Auch wer kürzer drückt, als die Anzeige wartet, sieht den Druck. Tippen im Chat und Klicks in Fenstern zählen nicht. */
+    boolean tapped(int key) { boolean t = grabbed && down[key] || tap[key]; tap[key] = false; return t; }
 
-    boolean clicked(int b) { boolean c = mouse[b] || click[b]; click[b] = false; return c; }
+    boolean clicked(int b) { boolean c = grabbed && mouse[b] || click[b]; click[b] = false; return c; }
 
     /** Minecrafts eigene Menügröße bei "Auto" */
     private int gui() { return Math.max(1, Math.min(p.w / 320, p.h / 240)); }
@@ -140,7 +140,7 @@ public final class Overlay implements Client {
 
     /** ch = Zeichen der Taste nach der Tastaturbelegung, 0 = keins */
     boolean key(int k, int action, int ch) {
-        if (k >= 0 && k < 512) { down[k] = action != 0; tap[k] |= action != 0; }
+        if (k >= 0 && k < 512) { down[k] = action != 0; tap[k] |= action != 0 && grabbed; }
         if (action == 1) lastKey = k;
         if (action != 0 && menu.open) {
             if (!menu.key(k, ch) && action == 1 && (k == RSHIFT || k == ESC)) { if (menu.edit) menu.edit(false); else toggleMenu(false); }
@@ -152,7 +152,7 @@ public final class Overlay implements Client {
     }
 
     boolean button(int b, boolean on) {
-        if (b >= 0 && b < 8) { mouse[b] = on; click[b] |= on; }
+        if (b >= 0 && b < 8) { mouse[b] = on; click[b] |= on && grabbed; }
         if (menu.open) { menu.button(b, on); return on; }
         if (on && grabbed) mods.click(b);
         return false;

@@ -179,8 +179,8 @@ final class Menu {
     }
 
     private void hudRows(Canvas c) {
-        button(c, 0, "Anordnen", "Elemente mit der Maus verschieben, sie rasten aneinander ein", "Starten", () -> edit(true));
-        stepper(c, 1, "Größe", "Einzelne Elemente änderst du beim Anordnen mit dem Mausrad", m.hudSize == 0 ? "Auto" : m.hudSize + "x", d -> m.hudSize = Math.max(0, Math.min(8, m.hudSize + d)));
+        button(c, 0, "Anordnen", "Elemente verschieben, sie rasten aneinander ein", "Starten", () -> edit(true));
+        stepper(c, 1, "Größe", "Einzelne Elemente änderst du beim Anordnen per Mausrad", m.hudSize == 0 ? "Auto" : m.hudSize + "x", d -> m.hudSize = Math.max(0, Math.min(8, m.hudSize + d)));
         button(c, 2, "Hintergrund", "Dunkle Fläche hinter den Texten", m.background ? "An" : "Aus", () -> m.background = !m.background);
         button(c, 3, "Positionen", "Alle Elemente zurück an ihren Startplatz", "Zurücksetzen", () -> { for (Module x : m.all) { x.x = -1; x.size = 0; x.to = null; } });
     }
