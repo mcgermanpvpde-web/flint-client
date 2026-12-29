@@ -137,7 +137,7 @@ public sealed partial class Core
             var start = await InstallLoader(p, log);
             var mods = await fülle(dir);
             WriteAtomic(ModList(p.Id), JsonSerializer.Serialize(mods.DistinctBy(m => m.Key), Pretty));
-            if (Directory.GetFiles(Path.Combine(dir, "mods"), "*.jar").Length > 60) p = p with { Ram = Math.Max(Empfohlen(v), (int)Math.Min(6, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1L << 31))) }; // große Modpacks laufen sonst voll
+            if (Directory.GetFiles(Path.Combine(dir, "mods"), "*.jar").Length > 60) p = p with { Ram = Empfohlen(v, Loader.Fabric) }; // große Modpacks laufen sonst voll, deshalb so viel wie mit Fabric
             await Abschluss(p, start, ramGb);
             return p;
         }

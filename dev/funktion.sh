@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.."
 T="wait 3500;off danger;off fullbright;off rain;shot nacht;on fullbright;wait 600;shot hell;on rain;wait 1200;shot trocken;on danger;on count;on health;on light;on day;wait 600;shot status;texts"
 T="$T;press 341 1;wait 250;press 341 0;wait 500;stat;shot sprint;press 341 1;wait 250;press 341 0;wait 500;stat;on sneak;press 340 1;wait 250;press 340 0;wait 500;stat;press 340 1;wait 250;press 340 0;wait 400;stat"
-T="$T;on watch;press 74 1;press 74 0;wait 1300;press 74 1;press 74 0;wait 200;texts;press 344 1;press 344 0;wait 900;shot start;passt;scroll -1;scroll -1;zeige Kompass;wait 500;shot rollen"
+T="$T;on watch;press 74 1;press 74 0;wait 1300;press 74 1;press 74 0;wait 200;texts;press 344 1;press 344 0;wait 900;shot start;passt;scroll -1;scroll -1;zeige Kompass;wait 500;shot rollen;rechts Koordinaten;klick Farbe 1;klick Biom;klick Größe +;wait 400;shot modul;passt;press 256 1;press 256 0;wait 300;passt"
 T="$T;klick Kampf;wait 400;klick CPS;wait 500;shot kampf;press 89 1;press 89 0;press 90 1;press 90 0;wait 300;shot suche-zy;press 259 1;press 259 0;press 259 1;press 259 0;press 70 1;press 70 0;press 80 1;press 80 0;wait 400;klick FPS;wait 500;shot suche"
 T="$T;klick HUD;klick Größe +;klick Hintergrund;wait 500;shot hud-reiter;klick Größe -;klick Hintergrund;klick Optionen;klick Farbe 2;klick Zoom-Taste;wait 200;press 86 1;press 86 0;wait 300;klick Zoom-Stärke +;wait 500;shot einst;klick HUD;wait 100;klick Anordnen;wait 400;shot edit;mouse .03 .03;down;mouse .4 .4;wait 200;up;scroll 1;wait 300;shot gezogen;press 344 1;press 344 0;wait 100;press 344 1;press 344 0;wait 500;shot fertig;stat;quit"
 for v in "$@"; do

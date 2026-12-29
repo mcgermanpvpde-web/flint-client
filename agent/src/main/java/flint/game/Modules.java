@@ -1,5 +1,6 @@
 package flint.game;
 
+import flint.Hooks;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -32,11 +33,13 @@ final class Modules {
     private static final int W = 87, A = 65, S = 83, D = 68, SPACE = 32;
 
     final List<Module> all = new ArrayList<>();
-    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance;
+    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords;
     /** hudSize 0 = automatisch nach Fensterhöhe */
     int accent = 0, zoomKey = 67, watchKey = 74, hudSize = 0;
+    /** Fullbright: Helligkeit wie im Spiel gerechnet, dort ist 1 das Höchste. Lebenswarnung: ab so vielen Herzen */
+    int gamma = 15, hearts = 3;
     float zoomFactor = 4;
-    boolean background = true;
+    boolean background = true, biome = true;
     private final Overlay o;
     private final Game g;
     private final Path file;
@@ -45,11 +48,11 @@ final class Modules {
     private final ArrayDeque<long[]> ticks = new ArrayDeque<>();
     private final float[] frameMs = new float[1024];
     private int frames, fps, frameAt;
-    private long fpsAt = System.nanoTime(), textAt, speedAt, lowAt, last = System.nanoTime(), watchStart, watchTime;
+    private long fpsAt = System.nanoTime(), textAt, speedAt, lowAt, blindAt, last = System.nanoTime(), watchStart, watchTime;
     private double speed, zoomNow = 1, baseFov, baseSens, wheel = 1, walked;
     private double[] speedPos, lastPos, deathPos;
     private double savedGamma = Double.NaN;
-    private boolean brightSet, paused, dead;
+    private boolean brightSet, paused, dead, blind;
     private String low = "";
     private final Toggle sprinting, sneaking;
     private Gl owner;
@@ -66,7 +69,7 @@ final class Modules {
         BooleanSupplier ok = () -> true, pos = () -> g.position() != null;
         int WELT = 1, SICHT = 2, KAMPF = 3, LAUF = 4, ZEIT = 5, LEISTUNG = 6, SERVER = 7; // Reiter im Menü
         int LO = Module.LO, RO = Module.RO, LU = Module.LU, RU = Module.RU;
-        hud(WELT, "coords", "Koordinaten", "Position, Biom und Himmelsrichtung", true, LO, "X: 1909|\nY: 72|S\nZ: 963|+\nBiom: Plains", this::coords, pos);
+        coords = hud(WELT, "coords", "Koordinaten", "Position, Biom und Himmelsrichtung", true, LO, "X: 1909|\nY: 72|S\nZ: 963|+\nBiom: Plains", this::coords, pos);
         hud(LEISTUNG, "fps", "FPS", "Bilder pro Sekunde", true, LO, "FPS: 240", () -> "FPS: " + fps, ok);
         frametime = hud(LEISTUNG, "frametime", "Frametime", "Dauer eines Bilds und die langsamsten 1 %", false, LO, "Frametime: 4.2 ms\n1% Low: 180 FPS", () -> low, ok);
         hud(SERVER, "ping", "Ping", "Verzögerung zum Server", false, LO, "Ping: 23 ms", () -> line("Ping: ", g.ping(), " ms"), () -> g.ping() != null);
@@ -74,7 +77,7 @@ final class Modules {
         hud(KAMPF, "effects", "Effekte", "Aktive Tränke mit Restzeit", true, LO, "Tempo 2: 1:24\nStärke: 0:42", this::effects, () -> g.has("effects", true));
         hud(ZEIT, "clock", "Uhrzeit", "Echte Uhrzeit", false, RO, "Uhr: 20:15", () -> "Uhr: " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), ok);
         hud(ZEIT, "session", "Spielzeit", "Zeit seit dem Start", false, RO, "Spielzeit: 1:24", () -> { long m = (System.currentTimeMillis() - start) / 60000; return "Spielzeit: " + m / 60 + ":" + two(m % 60); }, ok);
-        watch = hud(ZEIT, "watch", "Stoppuhr", "Taste: Start, Stopp, Zurücksetzen", false, RO, "Stoppuhr: 0:00.0", this::watch, ok);
+        watch = hud(ZEIT, "watch", "Stoppuhr", "Startet, stoppt und löscht mit einer Taste", false, RO, "Stoppuhr: 0:00.0", this::watch, ok);
         hud(ZEIT, "day", "Tageszeit", "Tag und Uhrzeit in der Welt", false, RO, "Tag 12, 14:30", this::day, () -> g.time("dayTime") != null);
         hud(LEISTUNG, "ram", "Speicher", "Belegter Arbeitsspeicher", false, RO, "RAM: 1.4 / 4.0 GB", Modules::ram, ok);
         hud(SERVER, "server", "Server", "Adresse des Servers", false, RO, "Server: play.beispiel.de", () -> "Server: " + (g.server() == null ? "Einzelspieler" : g.server()), g::found);
@@ -100,7 +103,8 @@ final class Modules {
         sneak = mod(LAUF, "sneak", "Toggle-Sneak", "Schleich-Taste einmal tippen statt halten", false, () -> g.pressed("sneak") != null);
         cross = mod(SICHT, "crosshair", "Fadenkreuz", "Deutliches Fadenkreuz in deiner Farbe", false, ok);
         rain = mod(SICHT, "rain", "Kein Regen", "Blendet Regen und Schnee nur für dich aus", false, g::hasRain);
-        danger = mod(KAMPF, "danger", "Lebenswarnung", "Roter Rand ab drei Herzen", true, () -> g.health() != null);
+        fog = mod(SICHT, "nofog", "NoFog", "Kein Nebel, auch nicht in Wasser und Lava", false, () -> Hooks.fog && g.has("effects", true));
+        danger = mod(KAMPF, "danger", "Lebenswarnung", "Roter Rand, wenn du wenig Leben hast", true, () -> g.health() != null);
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();
     }
@@ -111,7 +115,9 @@ final class Modules {
 
     private Module mod(int tab, String id, String name, String desc, boolean on, BooleanSupplier ok) { return hud(tab, id, name, desc, on, 0, null, null, ok); }
 
-    int color() { return COLORS[accent]; }
+    int color(Module m) { return COLORS[m.rgb < 0 ? accent : m.rgb]; }
+
+    private boolean box(Module m) { return m.box < 0 ? background : m.box == 1; }
 
     /** Bildschirmpixel je Schriftpixel, immer ganzzahlig, damit die Schrift scharf bleibt. */
     int pixel() { return hudSize > 0 ? hudSize : Math.max(1, Math.round(Math.min(o.h() / 540f, o.w() / 960f))); }
@@ -151,10 +157,12 @@ final class Modules {
             if (cur <= 1) savedGamma = cur;
             brightSet = true; save();
         }
-        if (bright.on && g.option("gamma") != 15) g.option("gamma", 15);
+        if (bright.on && g.option("gamma") != gamma) g.option("gamma", gamma);
         if (!bright.on && brightSet) { g.option("gamma", Double.isNaN(savedGamma) ? .5 : savedGamma); brightSet = false; }
 
         g.rain(rain.on);
+        if (fog.on && now - blindAt > 200_000_000L) { blindAt = now; blind = g.effect("blindness") || g.effect("darkness"); } // diese Tränke sollen die Sicht nehmen
+        Hooks.noFog = fog.on && g.world && !blind && fog.available.getAsBoolean();
         moved(now);
         boolean play = g.world && g.screen == null && !o.open();
         if (play) { toggle(sprinting); toggle(sneaking); paused = false; } else paused = true; // Fenster öffnen lässt alle Tasten los
@@ -181,6 +189,9 @@ final class Modules {
     }
 
     void key(int k) {
+        boolean changed = false;
+        for (Module m : all) if (m.key == k && k > 0 && m.available.getAsBoolean()) { m.on = !m.on; changed = true; }
+        if (changed) save();
         if (k != watchKey || !watch.on) return;
         long now = System.currentTimeMillis();
         if (watchStart > 0) { watchTime = now - watchStart; watchStart = 0; } // läuft -> Stopp
@@ -199,7 +210,7 @@ final class Modules {
         double[] p = g.position();
         if (p == null) return null;
         int d = Math.floorMod((int) Math.round(p[3] / 45), 8);
-        String biome = g.biome(), x = d == 0 || d == 4 ? "" : d < 4 ? "-" : "+", z = d == 2 || d == 6 ? "" : d > 2 && d < 6 ? "-" : "+";
+        String biome = this.biome ? g.biome() : null, x = d == 0 || d == 4 ? "" : d < 4 ? "-" : "+", z = d == 2 || d == 6 ? "" : d > 2 && d < 6 ? "-" : "+";
         return "X: " + (int) Math.floor(p[0]) + "|" + x + "\nY: " + (int) Math.floor(p[1]) + "|" + DIRS[d] + "\nZ: " + (int) Math.floor(p[2]) + "|" + z + (biome == null ? "" : "\nBiom: " + biome);
     }
 
@@ -304,10 +315,10 @@ final class Modules {
             if (fresh || m.shown == null) {
                 String t = m.text.get();
                 if (t == null && edit) t = m.sample;
-                String key = t == null ? "" : t + "/" + accent + background;
+                String key = t == null ? "" : t + "/" + color(m) + box(m);
                 if (!key.equals(m.shown)) {
                     m.shown = key;
-                    if (t != null) { if (m.tex == null) m.tex = gl.new Tex(); m.tex.set(m.paint.apply(t)); }
+                    if (t != null) { if (m.tex == null) m.tex = gl.new Tex(); m.tex.set(m.paint.apply(m, t)); }
                 }
             }
             m.seen = !m.shown.isEmpty() && m.tex != null;
@@ -380,7 +391,7 @@ final class Modules {
 
     private void danger(Gl gl, long now) {
         Float hp = g.health();
-        if (hp == null || hp <= 0 || hp > 6) return;
+        if (hp == null || hp <= 0 || hp > 2 * hearts) return;
         if (vignette == null) {
             vignette = gl.new Tex(); vignette.smooth = true;
             Canvas c = new Canvas(64, 36);
@@ -390,31 +401,31 @@ final class Modules {
         gl.draw(vignette, 0, 0, o.w(), o.h(), (float) (.75 + .25 * Math.sin(now / 200d)));
     }
 
-    private Canvas paintText(String t) {
+    private Canvas paintText(Module m, String t) {
         String[] lines = t.split("\n");
         int a = 0, b = 0;
         for (String l : lines) { int i = l.indexOf('|'); a = Math.max(a, Canvas.width(i < 0 ? l : l.substring(0, i))); if (i >= 0) b = 11; }
         Canvas c = new Canvas(a + 8 + (b > 0 ? b + 12 : 0), lines.length * 10 + 5);
-        if (background) c.rect(0, 0, c.w, c.h, BOX);
+        if (box(m)) c.rect(0, 0, c.w, c.h, BOX);
         for (int i = 0; i < lines.length; i++) {
             int bar = lines[i].indexOf('|');
-            c.text(bar < 0 ? lines[i] : lines[i].substring(0, bar), 4, 3 + i * 10, color());
-            if (bar >= 0) c.center(lines[i].substring(bar + 1), c.w - 9, 3 + i * 10, color());
+            c.text(bar < 0 ? lines[i] : lines[i].substring(0, bar), 4, 3 + i * 10, color(m));
+            if (bar >= 0) c.center(lines[i].substring(bar + 1), c.w - 9, 3 + i * 10, color(m));
         }
         return c;
     }
 
     /** Text ist der Drehwinkel in Grad, 0 = Süden. */
-    private Canvas paintCompass(String t) {
+    private Canvas paintCompass(Module m, String t) {
         int yaw = Integer.parseInt(t.isEmpty() ? "0" : t);
         Canvas c = new Canvas(181, 17);
-        if (background) c.rect(0, 0, 181, 17, BOX);
+        if (box(m)) c.rect(0, 0, 181, 17, BOX);
         for (int d = 0; d < 360; d += 15) {
             int x = 90 + Math.floorMod(d - yaw + 180, 360) - 180;
             if (x < 6 || x > 174) continue;
-            if (d % 45 == 0) c.center(DIRS[d / 45], x + 1, 4, d % 90 == 0 ? color() : 0xAAAAAA); else c.rect(x, 6, 1, 4, 0xA0FFFFFF);
+            if (d % 45 == 0) c.center(DIRS[d / 45], x + 1, 4, d % 90 == 0 ? color(m) : 0xAAAAAA); else c.rect(x, 6, 1, 4, 0xA0FFFFFF);
         }
-        c.rect(90, 14, 1, 3, 0xFF000000 | color());
+        c.rect(90, 14, 1, 3, 0xFF000000 | color(m));
         return c;
     }
 
@@ -424,14 +435,14 @@ final class Modules {
         return b.append(o.clicked(0) ? 1 : 0).append(o.clicked(1) ? 1 : 0).toString();
     }
 
-    private Canvas paintKeys(String st) {
+    private Canvas paintKeys(Module m, String st) {
         Canvas c = new Canvas(62, 72);
         int[][] r = {{21, 0, 20, 20}, {0, 21, 20, 20}, {21, 21, 20, 20}, {42, 21, 20, 20}, {0, 60, 62, 12}, {0, 42, 30, 17}, {32, 42, 30, 17}};
         String[] n = {"W", "A", "S", "D", "", "LMB", "RMB"};
         for (int i = 0; i < 7; i++) {
             boolean on = st.charAt(i) == '1';
-            c.rect(r[i][0], r[i][1], r[i][2], r[i][3], on ? 0xB0FFFFFF : BOX);
-            int rgb = on ? 0x202020 : color();
+            c.rect(r[i][0], r[i][1], r[i][2], r[i][3], on ? 0xB0FFFFFF : box(m) ? BOX : 0);
+            int rgb = on ? 0x202020 : color(m);
             if (i == 4) c.rect(21, 65, 20, 1, 0xFF000000 | rgb); else c.center(n[i], r[i][0] + r[i][2] / 2, r[i][1] + (r[i][3] - 7) / 2, rgb);
         }
         return c;
@@ -446,10 +457,12 @@ final class Modules {
             accent = Math.floorMod(Integer.parseInt(p.getProperty("accent", "0")), COLORS.length);
             zoomKey = Integer.parseInt(p.getProperty("zoomKey", "67")); watchKey = Integer.parseInt(p.getProperty("watchKey", "74"));
             hudSize = (int) clamp(p.getProperty("hudSize", "0"), 0, 8); zoomFactor = clamp(p.getProperty("zoomFactor", "4"), 2, 10);
-            background = !"false".equals(p.getProperty("background"));
+            background = !"false".equals(p.getProperty("background")); biome = !"false".equals(p.getProperty("biome"));
+            gamma = (int) clamp(p.getProperty("fullbrightGamma", "15"), 2, 15); hearts = (int) clamp(p.getProperty("dangerHearts", "3"), 1, 9);
             savedGamma = Double.parseDouble(p.getProperty("gamma", "NaN"));
             for (Module m : all) {
                 m.on = Boolean.parseBoolean(p.getProperty(m.id, "" + m.on));
+                m.key = (int) clamp(p.getProperty(m.id + ".key", "0"), 0, 511); m.rgb = (int) clamp(p.getProperty(m.id + ".rgb", "-1"), -1, COLORS.length - 1); m.box = (int) clamp(p.getProperty(m.id + ".box", "-1"), -1, 1);
                 m.x = clamp(p.getProperty(m.id + ".x", "-1"), -1, 1); m.y = clamp(p.getProperty(m.id + ".y", "0"), 0, 1); m.size = (int) clamp(p.getProperty(m.id + ".size", "0"), -8, 8);
             }
             for (Module m : all) {
@@ -466,8 +479,8 @@ final class Modules {
     void save() {
         Properties p = new Properties();
         p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
-        p.setProperty("gamma", "" + savedGamma);
-        for (Module m : all) { p.setProperty(m.id, "" + m.on); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
+        p.setProperty("gamma", "" + savedGamma); p.setProperty("biome", "" + biome); p.setProperty("fullbrightGamma", "" + gamma); p.setProperty("dangerHearts", "" + hearts);
+        for (Module m : all) { p.setProperty(m.id, "" + m.on); p.setProperty(m.id + ".key", "" + m.key); p.setProperty(m.id + ".rgb", "" + m.rgb); p.setProperty(m.id + ".box", "" + m.box); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
         try {
             Path tmp = file.resolveSibling("flint.properties." + System.nanoTime() + ".tmp"); // mehrere Instanzen können gleichzeitig laufen
             try (OutputStream out = Files.newOutputStream(tmp)) { p.store(out, "Flint Client"); }

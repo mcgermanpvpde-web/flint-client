@@ -20,6 +20,9 @@ static class Program
         var wrong = cases.Where(c => Core.Fits(c.Version, [c.Range]) != c.Fits).ToList();
         if (Core.Fits("mc1.20-0.4", [">=0.5"], false)) wrong.Add(("mc1.20-0.4", "unknown", false));
         var mc = Directory.CreateTempSubdirectory("flint-test").FullName;
+        // Echte PCs melden etwas weniger, als draufsteht
+        foreach (var (gb, l, jahr, soll) in new[] { (4, Loader.Fabric, 2025, 1), (8, Loader.Fabric, 2025, 3), (16, Loader.Fabric, 2025, 6), (32, Loader.Fabric, 2019, 6), (32, Loader.LegacyFabric, 2012, 6), (32, Loader.Forge, 2015, 2), (32, Loader.NeoForge, 2025, 4), (8, Loader.Vanilla, 2025, 3) })
+            if (Core.Empfohlen(new("x", "release", "", new(jahr, 1, 1), []), l, gb * 1000L * 1000 * 1000) != soll) wrong.Add(($"{gb} GB {l}", "RAM", false));
         foreach (var (inhalt, name) in new[] { ("""{"accounts":{"a":{"minecraftProfile":{"id":"853c80ef3c3749fdaa49938b674adae6","name":"jeb_"}},"b":{}},"activeAccountLocalId":"a"}""", "jeb_"), ("""{"accounts":{"b":{}},"activeAccountLocalId":"b"}""", null), ("""{"accounts":{},"activeAccountLocalId":""}""", null), ("{\"accounts\":", null) })
         {
             File.WriteAllText(Path.Combine(mc, "launcher_accounts.json"), inhalt);

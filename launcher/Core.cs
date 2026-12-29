@@ -249,7 +249,8 @@ public sealed partial class Core(string mc, string data)
             var bytes = Resource(n); var file = Path.Combine(data, n);
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
-        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} " : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
+        if (Mods(p.Id).Any(m => m.Source == Source.NoRisk)) Directory.CreateDirectory(Path.Combine(InstanceDir(p.Id), "mods", ".index")); // daran erkennt NRC Mini, dass ein Launcher seine Datei verwaltet, und meldet keine Updates mehr
+        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} " : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
     }
 
     /// <summary>Trägt das Profil ein und macht es zum zuletzt benutzten, damit der Launcher es vorauswählt.</summary>
@@ -271,8 +272,11 @@ public sealed partial class Core(string mc, string data)
         }
     }
 
-    /// <summary>Arbeitsspeicher in GB, der für eine Version ohne viele Mods reicht. Ab 1.18 braucht Minecraft mehr.</summary>
-    public static int Empfohlen(McVersion v) => (int)Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1L << 31), 1, v.Date >= new DateTime(2021, 11, 1) ? 4 : 2);
+    /// <summary>So viel Arbeitsspeicher hat der PC, in Byte</summary>
+    public static long PcRam => GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+
+    /// <summary>Empfohlener Arbeitsspeicher in GB: höchstens die Hälfte des PCs. Mit Fabric sonst immer 6, ohne Fabric 2 und ab 1.18 4, weil Minecraft dort mehr braucht.</summary>
+    public static int Empfohlen(McVersion v, Loader l, long pc = 0) => (int)Math.Clamp((pc != 0 ? pc : PcRam) >> 31, 1, l is Loader.Fabric or Loader.LegacyFabric ? 6 : v.Date >= new DateTime(2021, 11, 1) ? 4 : 2);
 
     static string JavaArgs(int java, int ramGb, string flint)
     {

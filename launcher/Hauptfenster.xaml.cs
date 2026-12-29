@@ -389,19 +389,19 @@ public partial class Hauptfenster : Window
         catch (Exception f) when (f is HttpRequestException or TaskCanceledException or IOException) { menü.IsOpen = false; Meldung.Text = "Die Fassungen lassen sich nicht laden: " + f.Message; }
     }
 
-    int Standardram(McVersion v) => ram != 0 ? ram : Core.Empfohlen(v);
+    int Standardram(McVersion v) => ram != 0 ? ram : Core.Empfohlen(v, neuerLoader);
 
     void ZeigeDetails()
     {
         var v = neueVersion!; var name = $"{LoaderName(neuerLoader)} {v.Id}";
         if (ProfilName.Text == "" || ProfilName.Text == vorschlag) ProfilName.Text = vorschlag = name;
-        RamRegler.Maximum = Math.Max(2, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 30); RamRegler.Value = neuerRam != 0 ? neuerRam : Standardram(v); ZeigeRam();
+        RamRegler.Maximum = Math.Max(2, Core.PcRam >> 30); RamRegler.Value = neuerRam != 0 ? neuerRam : Standardram(v); ZeigeRam();
         FlintText.Text = (alt?.Paket == true ? "Das Flint-Menü" : neuerLoader == Loader.Vanilla ? "Das Flint-Menü" : "Performance-Mods und das Flint-Menü") + ", das du im Spiel mit der rechten Umschalttaste öffnest";
     }
 
     void RamGewählt(object s, RoutedPropertyChangedEventArgs<double> e) { if (neueVersion is { } v) { neuerRam = (int)e.NewValue == Standardram(v) ? 0 : (int)e.NewValue; ZeigeRam(); } }
 
-    void ZeigeRam() => RamText.Text = $"{(int)RamRegler.Value} GB" + ((int)RamRegler.Value == Core.Empfohlen(neueVersion!) ? ", empfohlen" : "");
+    void ZeigeRam() => RamText.Text = $"{(int)RamRegler.Value} GB" + ((int)RamRegler.Value == Core.Empfohlen(neueVersion!, neuerLoader) ? $", empfohlen für deinen PC mit {Math.Round(Core.PcRam / (double)(1 << 30))} GB" : "");
 
     async void ProfilSpeichern(bool sicher = false)
     {

@@ -175,6 +175,13 @@ final class Game {
 
     Float saturation() { return (Float) call(call(player, "food"), "saturation"); }
 
+    /** Wirkt gerade ein Trank, dessen Name das enthält? */
+    boolean effect(String name) {
+        Object list = call(player, "effects");
+        if (list instanceof java.util.Collection) for (Object e : ((java.util.Collection<?>) list).toArray()) if (String.valueOf(call(e, "effectName")).contains(name)) return true;
+        return false;
+    }
+
     Long time(String key) { return (Long) call(level, key); }
 
     Integer players() { Object l = call(call(mc, "connection"), "players"); return l instanceof java.util.Collection ? (Integer) ((java.util.Collection<?>) l).size() : null; }

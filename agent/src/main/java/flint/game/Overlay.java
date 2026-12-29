@@ -113,8 +113,8 @@ public final class Overlay implements Client {
 
     private void crosshair() {
         if (cross == null) cross = gl.new Tex();
-        if (crossColor != mods.color()) {
-            crossColor = mods.color();
+        if (crossColor != mods.color(mods.cross)) {
+            crossColor = mods.color(mods.cross);
             Canvas c = new Canvas(13, 13);
             c.rect(5, 0, 3, 13, 0xA0000000); c.rect(0, 5, 5, 3, 0xA0000000); c.rect(8, 5, 5, 3, 0xA0000000);
             c.rect(6, 1, 1, 11, 0xFF000000 | crossColor); c.rect(1, 6, 11, 1, 0xFF000000 | crossColor);

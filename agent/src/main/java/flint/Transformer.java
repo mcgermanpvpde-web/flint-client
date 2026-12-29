@@ -3,6 +3,8 @@ package flint;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
+import java.util.Arrays;
+import java.util.List;
 import java.util.jar.JarFile;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -14,6 +16,12 @@ import org.objectweb.asm.tree.*;
 public final class Transformer implements ClassFileTransformer, Opcodes {
     private static final boolean DEV = System.getProperty("flint.dev") != null;
     private static final String HOOKS = "flint/Hooks", GRAPHICS = "net/minecraft/client/PreferredGraphicsApi"; // ab 26.2, unverschleiert
+    /** Hier laufen die Nebelwerte durch. Ohne Mod-Loader sind manche dieser Namen verschlüsselt, dann gibt es NoFog nicht. */
+    private static final List<String> FOG = Arrays.asList("org/lwjgl/opengl/GL11", "com/gtnewhorizons/angelica/glsm/GLSMFog", // bis 1.7.10
+        "net/minecraft/client/renderer/GlStateManager", "net/minecraft/class_2403", "com/mojang/blaze3d/platform/GlStateManager", // 1.8 bis 1.14
+        "com/mojang/blaze3d/systems/RenderSystem", // 1.15 bis 1.21.1
+        "net/minecraft/client/renderer/FogParameters", "net/minecraft/class_9958", // 1.21.2 bis 1.21.5
+        "net/minecraft/client/renderer/fog/FogRenderer", "net/minecraft/class_758"); // ab 1.21.6
 
     public static void install(String config, JarFile core, Instrumentation inst) {
         Hooks.config = config;
@@ -22,6 +30,7 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
     }
 
     @Override public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain pd, byte[] bytes) {
+        if (name != null && FOG.contains(name)) return fog(name, bytes);
         if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
         String platform = name.equals("org/lwjgl/glfw/GLFW") ? "Glfw" : name.equals("org/lwjgl/sdl/SDLVideo") ? "Sdl" : name.equals("org/lwjgl/opengl/Display") ? "Lwjgl2" : null;
         if (platform == null && !name.equals(GRAPHICS) && !name.equals("org/lwjgl/sdl/SDLEvents") && !name.equals("org/lwjgl/sdl/SDLMouse") && !name.equals("org/lwjgl/input/Keyboard") && !name.equals("org/lwjgl/input/Mouse")) return null;
@@ -38,6 +47,47 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
             return null;
         }
     }
+
+    /** Schickt die Nebelwerte durch Hooks. Liest auch mit, was Sodium in FogRenderer ergänzt hat: Mixins sind hier schon eingebaut. */
+    private static byte[] fog(String name, byte[] bytes) {
+        try {
+            ClassNode c = new ClassNode();
+            new ClassReader(bytes).accept(c, 0);
+            boolean found = false;
+            for (MethodNode m : c.methods) {
+                if (m.instructions.size() == 0) continue; // LWJGL 3 ruft hier direkt den Treiber
+                InsnList in = new InsnList();
+                switch (m.name + m.desc) {
+                    case "glFogf(IF)V": in.add(new VarInsnNode(ILOAD, 0)); fog(in, 1, "fogf", "(IF)F"); break;
+                    case "fogStart(F)V": case "setShaderFogStart(F)V": case "func_179102_b(F)V": case "method_9815(F)V": fog(in, 0, "fogStart", "(F)F"); break;
+                    case "fogEnd(F)V": case "setShaderFogEnd(F)V": case "func_179153_c(F)V": case "method_9823(F)V": fog(in, 0, "fogEnd", "(F)F"); break;
+                    case "fogDensity(F)V": case "func_179095_a(F)V": case "method_9798(F)V": fog(in, 0, "fogDensity", "(F)F"); break;
+                    default:
+                        if (m.name.equals("<init>") && m.desc.startsWith("(FF")) { fog(in, 1, "fogStart", "(F)F"); fog(in, 2, "fogEnd", "(F)F"); } // FogParameters
+                        else for (AbstractInsnNode i : m.instructions.toArray()) if (i.getOpcode() == GETFIELD) {
+                            boolean near = false;
+                            switch (((FieldInsnNode) i).name) { // FogData, der Himmel behält seinen Verlauf
+                                case "environmentalStart": case "renderDistanceStart": case "field_60582": case "field_60583": near = true;
+                                case "environmentalEnd": case "renderDistanceEnd": case "cloudEnd": case "field_60584": case "field_60585": case "field_60100":
+                                    InsnList far = new InsnList();
+                                    far.add(new LdcInsnNode(near ? 1e6f : 2e6f)); hook(far, "fogFar", "(FF)F"); m.instructions.insert(i, far); found = true;
+                            }
+                        }
+                }
+                if (in.size() > 0) { m.instructions.insert(in); found = true; }
+            }
+            if (!found) return null;
+            Hooks.fog = true;
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            c.accept(w);
+            return w.toByteArray();
+        } catch (Throwable t) {
+            System.err.println("[Flint] " + name + " nicht angepasst: " + t);
+            return null;
+        }
+    }
+
+    private static void fog(InsnList in, int var, String name, String desc) { in.add(new VarInsnNode(FLOAD, var)); hook(in, name, desc); in.add(new VarInsnNode(FSTORE, var)); }
 
     private static void patch(ClassNode c, MethodNode m) {
         String cls = c.name.substring(c.name.lastIndexOf('/') + 1), id = cls + "." + m.name + m.desc;

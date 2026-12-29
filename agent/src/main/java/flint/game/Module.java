@@ -1,7 +1,7 @@
 package flint.game;
 
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
 final class Module {
@@ -14,7 +14,11 @@ final class Module {
     /** Reiter im Menü, siehe Menu.TABS */
     final int home, tab;
     boolean on;
-    Function<String, Canvas> paint;
+    BiFunction<Module, String, Canvas> paint;
+    /** Taste zum Umschalten, 0 = keine */
+    int key;
+    /** Eigene Farbe (Stelle in Modules.COLORS) und Hintergrund (0 = aus, 1 = an), -1 = wie allgemein eingestellt */
+    int rgb = -1, box = -1;
     /** Verschoben: Position als Anteil des freien Platzes, passt so bei jeder Auflösung. x &lt; 0 = Startplatz. */
     float x = -1, y;
     /** Eingerastet an diesem Element und folgt ihm, null = frei. ax, ay = Kante dort (0 oder 1), bx, by = Kante hier, ox, oy = Abstand in Schriftpixeln */

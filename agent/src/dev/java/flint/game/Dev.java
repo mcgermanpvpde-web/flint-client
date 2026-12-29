@@ -59,15 +59,15 @@ final class Dev implements Runnable {
             case "scroll": o.scroll(Double.parseDouble(c[1])); break;
             case "on": case "off": for (Module m : o.mods.all) if (m.id.equals(c[1])) m.on = c[0].equals("on"); break;
             case "key": o.key(Integer.parseInt(c[1]), Integer.parseInt(c[2]), 0); break; // Code, 1/0
-            case "klick": case "zeige": { // Fläche im Menü nach ihrem Namen
+            case "klick": case "rechts": case "zeige": { // Fläche im Menü nach ihrem Namen
                 double[] p = o.menu.find(String.join(" ", java.util.Arrays.copyOfRange(c, 1, c.length)));
                 if (p == null) { out("FEHLT " + String.join(" ", c)); break; }
-                Input.point(o, p[0] / o.w(), p[1] / o.h()); if (c[0].equals("klick")) { o.button(0, true); o.button(0, false); } wait = System.currentTimeMillis() + 150; break; // das Menü baut sich im nächsten Bild neu auf
+                Input.point(o, p[0] / o.w(), p[1] / o.h()); if (!c[0].equals("zeige")) { int b = c[0].equals("rechts") ? 1 : 0; o.button(b, true); o.button(b, false); } wait = System.currentTimeMillis() + 150; break; // das Menü baut sich im nächsten Bild neu auf
             }
             case "passt": out("zu breit: " + o.menu.tooWide()); break;
             case "press": Input.key(o, Integer.parseInt(c[1]), c[2].equals("1")); break; // geht den echten Weg durch die Haken
             case "mouse": Input.point(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break;
-            case "tap": o.button(0, true); o.button(0, false); break;
+            case "tap": { int b = c.length > 1 ? Integer.parseInt(c[1]) : 0; o.button(b, true); o.button(b, false); break; } // tap 1 = Rechtsklick
             case "click": Input.click(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break; // GUI-Klick ins Spiel, Anteil der Fenstergröße
             case "fps": t0 = System.nanoTime(); frames = 0; break;
             case "stat": out(String.format(java.util.Locale.ROOT, "stat fps=%.0f cost_us=%.1f err=%d ns=%b world=%b screen=%s ping=%s pos=%s fov=%s gamma=%s sprint=%s sneak=%s off=%s", frames * 1e9 / (System.nanoTime() - t0), o.cost / 1000, GL11.glGetError(), o.game.found(), o.game.world, o.game.screen == null ? null : o.game.screen.getClass().getName(), o.game.ping(), java.util.Arrays.toString(o.game.position()), o.game.option("fov"), o.game.option("gamma"), o.game.pressed("sprint"), o.game.pressed("sneak"), off())); break;

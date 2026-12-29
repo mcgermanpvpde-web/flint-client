@@ -9,6 +9,9 @@ import java.util.jar.JarFile;
 public final class Hooks {
     /** Gesetzt, während das Overlay selbst LWJGL aufruft. */
     public static boolean own;
+    /** fog: Nebel lässt sich in dieser Version abschalten. noFog: gerade abgeschaltet. */
+    public static boolean fog, noFog;
+    private static boolean cut;
     static String config;
     static JarFile core;
     static ClassLoader loader;
@@ -56,6 +59,17 @@ public final class Hooks {
         if (c != null) try { return c.event(sdlEvent, kind); } catch (Throwable t) { die(t); }
         return false;
     }
+
+    /** 0 als Anfang hat nur der Himmel, ohne dessen Verlauf gäbe es am Horizont eine harte Kante. */
+    public static float fogStart(float v) { cut = noFog && v != 0; return cut ? 1e6f : v; }
+
+    public static float fogEnd(float v) { return cut && noFog ? 2e6f : v; }
+
+    public static float fogDensity(float v) { return noFog ? 0 : v; }
+
+    public static float fogf(int what, float v) { return what == 0x0B63 ? fogStart(v) : what == 0x0B64 ? fogEnd(v) : what == 0x0B62 ? fogDensity(v) : v; } // GL_FOG_START, END, DENSITY
+
+    public static float fogFar(float v, float far) { return noFog ? far : v; }
 
     /** Lädt flint.game.* als Kind des Klassenladers, der LWJGL geladen hat. */
     private static final class OverlayLoader extends ClassLoader {

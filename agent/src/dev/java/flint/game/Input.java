@@ -81,6 +81,8 @@ final class Input {
             x = cx; y = cy;
             Field f = Class.forName("org.lwjgl.input.Mouse", true, Input.class.getClassLoader()).getDeclaredField("implementation"); f.setAccessible(true);
             Object real = f.get(null);
+            Field n = f.getDeclaringClass().getDeclaredField("buttonCount"), b = f.getDeclaringClass().getDeclaredField("buttons"); n.setAccessible(true); b.setAccessible(true);
+            if (n.getInt(null) == 0) { b.set(null, ByteBuffer.allocateDirect(3)); n.setInt(null, 3); } // am PC steckt keine Maus
             if (!java.lang.reflect.Proxy.isProxyClass(real.getClass())) f.set(null, java.lang.reflect.Proxy.newProxyInstance(f.getType().getClassLoader(), new Class<?>[] {f.getType()}, (p, m, a) -> {
                 m.setAccessible(true);
                 Object r = m.invoke(real, a);
