@@ -15,8 +15,8 @@ public sealed record Konto(string Id, string Name, string Refresh, string Token,
 /// <summary>Anmeldung mit Microsoft im Browser des Nutzers. Das Passwort sieht nur Microsoft.</summary>
 public sealed partial class Core
 {
-    /// <summary>Anwendungs-ID von Flint bei Microsoft, sie ist nicht geheim. Solange sie fehlt, übernimmt der offizielle Launcher das Anmelden und Starten.</summary>
-    public static string AppId = "";
+    /// <summary>Anwendungs-ID von Flint bei Microsoft, sie ist nicht geheim. Mojang hat sie im Dezember 2026 freigegeben. Sollte das je enden: leer lassen, dann übernimmt wieder der offizielle Launcher das Anmelden und Starten.</summary>
+    public static string AppId = "13019a8c-95fa-4fa5-adc6-c89b21d9b705";
     /// <summary>Nur für dev/konto.mjs. Eine veröffentlichte Fassung kann ihn nicht setzen, siehe Program.cs.</summary>
     public static string Testserver = "";
 

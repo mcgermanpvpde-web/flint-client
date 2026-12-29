@@ -15,9 +15,7 @@ Flint updates itself: on start it looks for a newer release in this repository, 
 
 ## Signing in
 
-For now, signing in and starting the game stay with the official Minecraft Launcher.
-
-Flint's own sign-in (`launcher/Konto.cs`) and game start (`launcher/Spiel.cs`) are finished but switched off until Mojang has approved the application ID:
+Flint signs in with Microsoft (`launcher/Konto.cs`) and starts the game itself (`launcher/Spiel.cs`). The official Minecraft Launcher is not needed.
 
 - Sign-in happens on Microsoft's page in the user's own browser (OAuth 2.0 authorization code flow with PKCE, no client secret). Flint never sees the password.
 - Before anything is saved or started, Flint checks that the account owns Minecraft: Java Edition and has a profile. There is no offline or guest mode without a verified account.
