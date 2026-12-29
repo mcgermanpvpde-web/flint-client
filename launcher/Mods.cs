@@ -92,7 +92,7 @@ public sealed partial class Core
     }
 
     /// <summary>Stürzen beim Start ab oder bleiben im Ladebild hängen, ohne dass die Mod-Datei es verrät. Gefunden, indem jede Version einmal gestartet wurde.</summary>
-    static readonly HashSet<(string, string)> Broken = [("1.16", "entityculling"), ("1.16.2", "dynamic-fps"), ("1.16.3", "dynamic-fps"), ("1.17", "iris"), ("1.19", "immediatelyfast"), ("1.20", "moreculling"), ("1.21.2", "moreculling"), ("1.21.3", "moreculling"), ("1.21-NeoForge", "moreculling"), ("1.21.9-NeoForge", "badoptimizations"), ("26.1-NeoForge", "iris"), ("26.1.1-NeoForge", "iris")];
+    static readonly HashSet<(string, string)> Broken = [("1.16", "entityculling"), ("1.16.2", "dynamic-fps"), ("1.16.3", "dynamic-fps"), ("1.17", "iris"), ("1.18-Forge", "dynamic-fps"), ("1.18.1-Forge", "dynamic-fps"), ("1.19", "immediatelyfast"), ("1.20", "moreculling"), ("1.21.2", "moreculling"), ("1.21.3", "moreculling"), ("1.21-NeoForge", "moreculling"), ("1.21.9-NeoForge", "badoptimizations"), ("26.1-NeoForge", "iris"), ("26.1.1-NeoForge", "iris")];
 
     async Task<List<Mod>> Presets(McVersion v, Loader loader)
     {
