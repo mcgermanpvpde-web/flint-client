@@ -682,6 +682,7 @@ public partial class Hauptfenster : Window
     }
 
     void SchlüsselSeite(object s, RoutedEventArgs e) => Öffne("https://console.curseforge.com/#/api-keys");
+    void OtterSeite(object s, RoutedEventArgs e) => Öffne("https://mcmodels.net/products/11051/sleepy-the-otter");
 
     const string OhneSchlüssel = "CurseForge verlangt einen eigenen Schlüssel. Den trägst du einmal in den Optionen ein, danach geht es hier genauso wie bei Modrinth.";
 

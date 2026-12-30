@@ -20,6 +20,7 @@
     <EmbeddedResource Include="..\agent\build\libs\flint.jar" LogicalName="flint.jar" />
     <EmbeddedResource Include="..\agent\build\libs\flint-core.jar" LogicalName="flint-core.jar" />
     <EmbeddedResource Include="icon.png" LogicalName="icon.png" />
+    <EmbeddedResource Include="otter.json" LogicalName="otter.json" />
     <!-- aus glas.hlsl, nach Änderungen: python -I dev\glas.py -->
     <EmbeddedResource Include="glas.ps" LogicalName="glas.ps" />
   </ItemGroup>

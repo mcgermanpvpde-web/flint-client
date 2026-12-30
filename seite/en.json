@@ -68,6 +68,8 @@
 "Wie werde ich Flint wieder los?</summary><p>Lösche zuerst deine Profile in Flint, dann verschwinden sie auch aus dem Minecraft Launcher. Danach löschst du FlintClient.exe und den Ordner FlintClient. Sichere vorher Welten, die du behalten willst.": "How do I remove Flint?</summary><p>First delete your profiles in Flint, which also removes them from the Minecraft Launcher. Then delete FlintClient.exe and the FlintClient folder. Back up any worlds you want to keep first.",
 "Gibt es Flint für Mac, Linux oder Bedrock?</summary><p>Nein, nur für Minecraft: Java Edition unter Windows. Bei den Mod-Loadern fehlt Quilt.": "Is Flint available for Mac, Linux or Bedrock?</summary><p>No, only for Minecraft: Java Edition on Windows. Of the mod loaders, Quilt is missing.",
 "Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt und nicht mit ihnen verbunden.": "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
+"Das Modell des Otters ist von": "The otter model is by",
+"Nocsy</a> und Joshua": "Nocsy</a> and Joshua",
 "</a>, dort unten findest du Impressum und Datenschutzerklärung.": "</a> has the legal notice and privacy policy at the bottom of the page (in German).",
 "'Bild anhalten' : 'Bild bewegen'": "'Pause background' : 'Play background'"
 }

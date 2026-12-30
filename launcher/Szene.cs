@@ -9,7 +9,7 @@ using System.Windows.Media.Media3D;
 
 namespace FlintClient;
 
-/// <summary>Die Startseite: Silvester auf einer Lichtung aus echten Minecraft-Blöcken, mit deiner Figur am Lagerfeuer, einem Otter und Feuerwerk. Texturen und Modelle liest Core.Textures aus der Minecraft-Datei auf diesem PC, Flint liefert keine mit.</summary>
+/// <summary>Die Startseite: Silvester auf einer Lichtung aus echten Minecraft-Blöcken, mit deiner Figur am Lagerfeuer, einem Otter und Feuerwerk. Texturen und Modelle von Minecraft liest Core.Textures aus der Datei auf diesem PC, Flint liefert keine mit.</summary>
 public sealed class Szene : Grid
 {
     enum Block { Luft, Schnee, Erde, Stein, Stamm, StammQuer, Nadeln, Obsidian }
@@ -52,8 +52,7 @@ public sealed class Szene : Grid
         var tor = new Flächen(); tor.Fläche(new(4, 5, -4.5), new(2, 0, 0), new(0, -3, 0), [new(0, 0), new(2, 0), new(2, 3), new(0, 3)]);
         portal.TileMode = TileMode.Tile;
         alles.Children.Add(new GeometryModel3D(tor.Fertig(), new MaterialGroup { Children = { new DiffuseMaterial(portal), new EmissiveMaterial(portal) } })); // spät, weil halb durchsichtig
-        var eigen = Path.Combine(ordner, "..", "otter.bbmodel");
-        try { if (File.Exists(eigen)) Blockbench(alles, eigen); else Otter(alles); } catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidOperationException or FormatException or NullReferenceException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { Otter(alles); } // kaputte Datei: dann der von Flint
+        Otter(alles);
         himmel.Mond = Größer(Bilder("full_moon")[0]);
         Children.Add(new Viewport3D { Camera = kamera, IsHitTestVisible = false, Children = { new ModelVisual3D { Content = alles } } });
         Children.Add(konfetti);
@@ -235,30 +234,10 @@ public sealed class Szene : Grid
         T(-4 - arm, 12, -2, arm, 12, 4, 40, 32, rechts, .25); T(4, 12, -2, arm, 12, 4, 48, 48, links, .25);
     }
 
-    /// <summary>Eigener Otter, auch das Fell ist gerechnet, dafür braucht es keine Bilddatei.</summary>
+    /// <summary>Der Otter, ein Blockbench-Modell. Nocsy erlaubt es mit Namensnennung, sie steht in den Optionen, auf der Webseite und im README.</summary>
     static void Otter(Model3DGroup g)
     {
-        static Material Fell(int r, int gr, int b, double flecken = .25) => new DiffuseMaterial(Pinsel(Größer(Male(64, 64, (x, y) => { var h = 1 - flecken * Zufall(x, y, r); return 255 << 24 | (int)(r * h) << 16 | (int)(gr * h) << 8 | (int)(b * h); }))));
-        Material braun = Fell(142, 90, 68), dunkel = Fell(94, 58, 48), hell = Fell(240, 222, 206, .14), schwarz = Fell(26, 20, 26), weiß = Fell(255, 255, 255, 0);
-        static Transform3D Kippe(double grad, double x, double y, double z, double ax = 1, double az = 0) => new RotateTransform3D(new AxisAngleRotation3D(new(ax, 0, az), grad), new Point3D(x / 16, y / 16, z / 16));
-        var otter = new Model3DGroup { Transform = new Transform3DGroup { Children = { new ScaleTransform3D(1.3, 1.3, 1.3), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), -56)), new TranslateTransform3D(3.1, 1, 3.7) } } };
-        void T(Material stoff, double x, double y, double z, double b, double h, double t, Transform3D? d = null) => Teil(otter, stoff, 64, 64, new(x, y, z), new(b, h, t), 0, 0, 0, d);
-        T(braun, -3, 2.5, -7, 6, 5.5, 12); T(hell, -2.3, 2.4, 4.4, 4.6, 5, 1); T(braun, -2.6, 5.5, 1, 5.2, 4, 6, Kippe(-30, 0, 6, 2)); // Körper, Brust, Hals
-        T(braun, -2.2, 4, -13, 4.4, 3.6, 7, Kippe(-24, 0, 6, -6.5)); T(dunkel, -1.5, 4.5, -18, 3, 2.6, 6, Kippe(-24, 0, 6, -6.5)); // Schwanz
-        foreach (var x in new[] { -3.6, 1 }) { T(dunkel, x, 0, 1.6, 2.6, 4, 2.8); T(dunkel, x, 0, 3, 2.6, 1, 2.4); T(dunkel, x, 0, -6.4, 2.6, 4, 2.8); T(dunkel, x, 0, -5, 2.6, 1, 2.4); } // Beine, Pfoten
-        T(braun, -3.6, 7, 3.6, 7.2, 6, 6.4); T(hell, -3.7, 6.9, 6.4, 7.4, 2.4, 3.7); T(hell, -2.4, 7, 9.8, 4.8, 3, 1.8); T(schwarz, -1.1, 9, 11.2, 2.2, 1.3, .7); // Kopf, Backen, Schnauze, Nase
-        foreach (var s in new[] { -1, 1 })
-        {
-            T(dunkel, s * 3.6 - .6, 11.3, 5, 1.2, 1.5, 1.3); T(schwarz, s * 2.75 - .75, 9.5, 9.7, 1.5, 1.6, .5); T(weiß, s * 2.75 - .1, 10.4, 10, .6, .6, .3); // Ohr, Auge, Glanz
-            for (var i = -1; i <= 1; i++) T(hell, s * 4 - 1.8, 8.4 + i * .8, 10, 3.6, .3, .2, Kippe(s * i * 14, s * 2.2, 8.4 + i * .8, 10, 0, 1)); // Schnurrhaare
-        }
-        g.Children.Add(otter);
-    }
-
-    /// <summary>Ein eigenes Blockbench-Modell statt des Otters: otter.bbmodel im Flint-Ordner. So bleiben fremde Modelle auf diesem PC, Flint gibt sie nicht weiter.</summary>
-    static void Blockbench(Model3DGroup g, string datei)
-    {
-        var j = JsonNode.Parse(File.ReadAllText(datei))!; double breit = (double)j["resolution"]!["width"]!, hoch = (double)j["resolution"]!["height"]!;
+        var j = JsonNode.Parse(typeof(Szene).Assembly.GetManifestResourceStream("otter.json")!)!; double breit = (double)j["resolution"]!["width"]!, hoch = (double)j["resolution"]!["height"]!;
         var stoffe = j["textures"]!.AsArray().Select(t => new DiffuseMaterial(Pinsel(Größer(BitmapFrame.Create(new MemoryStream(Convert.FromBase64String(((string)t!["source"]!).Split(',')[1]))))))).ToArray();
         var teile = j["elements"]!.AsArray().ToDictionary(e => (string)e!["uuid"]!, e => e!); var dünn = new List<Model3D>();
         var modell = new Model3DGroup { Transform = new Transform3DGroup { Children = { new ScaleTransform3D(1.5, 1.5, 1.5), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 140)), new TranslateTransform3D(3.1, 1, 3.7) } } };

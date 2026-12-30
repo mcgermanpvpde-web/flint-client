@@ -41,6 +41,8 @@ dotnet publish -c Release -o ../dist
 
 A local build has version 0.0.0 and never updates itself. Pushing a tag such as `v1.0.1` builds and publishes a release (`.github/workflows/release.yml`).
 
+The otter on the home page (`launcher/otter.json`) is a [model by Nocsy](https://mcmodels.net/products/11051/sleepy-the-otter) and Joshua, used with permission from Nocsy. It is not part of Flint, so please ask before reusing it.
+
 `agent` is the in-game menu (Java), `launcher` the Windows app (C#, WPF), `seite` the website and `dev` holds test scripts.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
