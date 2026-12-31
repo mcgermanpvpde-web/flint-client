@@ -25,7 +25,7 @@ if (arg('exe')) {
   console.log(`${id} ${grund}`); const l = path.join(game, 'logs/latest.log'); fs.writeFileSync(path.join(game, 'run.log'), fs.existsSync(l) ? fs.readFileSync(l) : '');
 }
 const jvm = arg('jvm') ?? prof?.javaArgs?.replace(/-javaagent:\S+ /, '');
-if (!arg('exe')) spawnSync(process.execPath, [path.join(here, 'run.mjs'), prof?.lastVersionId ?? id, `--mc=${mc}`, `--game=${game}`, `--agent=${path.join(here, '../agent/build/libs/flint-dev.jar')}=${dir}`, `--props=flint.dev=${dir}${arg('props') ? ',' + arg('props') : ''}`, `--secs=${arg('secs') ?? 60}`, ...(jvm ? [`--jvm=${jvm}`] : []), ...(arg('args') ? [`--args=${arg('args')}`] : [])], { stdio: 'inherit' });
+if (!arg('exe')) spawnSync(process.execPath, [path.join(here, 'run.mjs'), prof?.lastVersionId ?? id, `--mc=${mc}`, `--game=${game}`, `--agent=${path.join(here, '../agent/build/libs/flint-dev.jar')}=${dir}`, `--props=flint.dev=${dir}${arg('props') ? ',' + arg('props') : ''}`, `--secs=${arg('secs') ?? 60}`, ...(rest.includes('--voll') ? ['--voll'] : []), ...(jvm ? [`--jvm=${jvm}`] : []), ...(arg('args') ? [`--args=${arg('args')}`] : [])], { stdio: 'inherit' });
 const out = path.join(dir, 'out.txt'), log = fs.readFileSync(path.join(game, 'run.log'), 'utf8');
 console.log(`${id} | ${fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim().replaceAll('\n', '\n' + id + ' | ') : 'KEINE AUSGABE'}`);
 for (const l of log.split('\n').filter(l => /\[Flint\]|Exception|Error:|ERROR|Incompatible/i.test(l)).slice(0, 12)) console.log(`${id} LOG ${l.trim().slice(0, 260)}`);

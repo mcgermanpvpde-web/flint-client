@@ -1,6 +1,6 @@
 // Testgerüst: startet eine Version so, wie es der offizielle Launcher täte (nur Einzelspieler, Dummy-Token, wie Fabric Loom "runClient").
 // node dev/run.mjs <versionId> [--mc=DIR] [--game=DIR] [--agent=JAR] [--secs=60] [--prepare] [--jvm="..."] [--props=a=b,c=d]
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawn, execFileSync } from 'node:child_process';
 const id = process.argv[2], opt = Object.fromEntries(process.argv.slice(3).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/s); return [m[1], m[2] ?? true]; }));
 const MC = path.resolve(opt.mc ?? process.env.MC_DIR), GAME = path.resolve(opt.game ?? path.join(MC, 'test', id));
 const read = f => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -65,8 +65,14 @@ const vars = { natives_directory: natives, launcher_name: 'flint-dev', launcher_
 const sub = s => s.replace(/\$\{(\w+)\}/g, (m, k) => vars[k] ?? m), flat = a => a.flatMap(x => typeof x == 'string' ? [x] : allowed(x.rules) ? [].concat(x.value) : []).map(sub);
 const jvm = v.arguments ? flat(v.arguments.jvm) : [`-Djava.library.path=${natives}`, '-cp', cp.join(';')], game = v.minecraftArguments ? v.minecraftArguments.split(' ').map(sub) : flat(v.arguments.game);
 const extra = opt.jvm ? opt.jvm.split(' ') : ['-Xmx2G'], props = (opt.props ? opt.props.split(',') : []).map(p => '-D' + p);
+// Auf dem PC läuft ein Server mit Spielern: halbe Auflösung (nur 1.21.11, dafür sind die Mods) und niedrigste Priorität. --voll: volle Auflösung, zum Messen der FPS
+if (/1\.21\.11/.test(id) && !opt.voll) {
+  const mods = path.join(import.meta.dirname, 'test-mods'); props.push('-Dfabric.addMods=' + mods);
+  fs.mkdirSync(path.join(GAME, 'config'), { recursive: true }); fs.copyFileSync(path.join(mods, 'renderscale.json'), path.join(GAME, 'config/renderscale.json'));
+}
 const log = fs.openSync(path.join(GAME, 'run.log'), 'w');
 const p = spawn(path.join(jre, 'bin/java.exe'), [...extra, ...(opt.agent ? [`-javaagent:${path.resolve(opt.agent)}`] : []), ...props, ...jvm, v.mainClass, ...game, ...(opt.args ? opt.args.split(' ') : [])], { cwd: GAME, stdio: ['ignore', log, log] });
+os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW);
 const t = setTimeout(() => { console.log(`${id}: Zeit um, beende PID ${p.pid}`); p.kill(); }, (opt.secs ?? 60) * 1000);
 const done = path.join(GAME, 'flintdev/out.txt'); setInterval(() => { try { if (/^quit$/m.test(fs.readFileSync(done, 'utf8'))) p.kill(); } catch {} }, 500); // Forge verhindert Runtime.halt
 p.on('exit', c => { clearTimeout(t); console.log(`${id}: Ende code=${c}`); process.exit(0); });
