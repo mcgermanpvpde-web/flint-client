@@ -40,7 +40,7 @@ final class Leute {
     private final Map<String, Mensch> known = new HashMap<>();
     /** Wer gerade in der Nähe ist: UUID -> Figur */
     private Map<String, Object> near = new LinkedHashMap<>();
-    private final int[] who = {2, 2, 2};
+    private final int[] who = new int[Kosmetik.ARTEN.length];
     private final Set<String> friends = new HashSet<>();
     private boolean on = true;
     private long seen = -1, next, sentAt;

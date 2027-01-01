@@ -28,8 +28,10 @@ import org.lwjgl.opengl.GL13;
  * Die Auswahl steht in kosmetik.txt im Flint-Ordner. Launcher und Spiel schreiben sie beide, der andere übernimmt es sofort. Wer es außer einem selbst sieht, regelt Leute.
  */
 final class Kosmetik {
-    static final int UMHANG = 0, FLUEGEL = 1, HAUSTIER = 2;
-    static final String[] ARTEN = {"umhang", "fluegel", "haustier"};
+    static final int UMHANG = 0, FLUEGEL = 1, HAUSTIER = 2, KOPF = 3, RUECKEN = 4;
+    /** So heißen sie in kosmetik.txt, und so zeigt sie das Menü. Die ersten drei kennt auch ein alter Vermittler. */
+    static final String[] ARTEN = {"umhang", "fluegel", "haustier", "kopf", "ruecken"}, NAMEN = {"Umhang", "Flügel", "Haustier", "Kopf", "Rücken"};
+    private static final String[] NICHTS = {"Keiner", "Keine", "Keins", "Nichts", "Nichts"};
 
     /** Flächen zu je vier Ecken und einer Normalen, dazu Farben. */
     private static final class Mesh { float[] v = new float[1500]; int[] rgb = new int[100]; int n; }
@@ -50,8 +52,7 @@ final class Kosmetik {
 
     Kosmetik(Overlay o, String dir) throws IOException {
         this.o = o; g = o.game; file = Paths.get(dir, "kosmetik.txt");
-        for (int i = 0; i < 3; i++) { Thing none = new Thing(); none.id = ""; none.name = "Keiner"; all.add(new ArrayList<>(Arrays.asList(none))); }
-        all.get(FLUEGEL).get(0).name = "Keine"; all.get(HAUSTIER).get(0).name = "Keins";
+        for (String n : NICHTS) { Thing none = new Thing(); none.id = ""; none.name = n; all.add(new ArrayList<>(Arrays.asList(none))); }
         try (BufferedReader r = new BufferedReader(new InputStreamReader(Hooks.resource("flint/kosmetik.txt"), StandardCharsets.UTF_8))) {
             Thing t = null; Part p = null; List<String[]> rows = null;
             for (String l; (l = r.readLine()) != null; ) {
@@ -83,7 +84,7 @@ final class Kosmetik {
 
     private void save() {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < 3; i++) b.append(ARTEN[i]).append('=').append(all.get(i).get(chosen[i]).id).append('\n');
+        for (int i = 0; i < ARTEN.length; i++) b.append(ARTEN[i]).append('=').append(all.get(i).get(chosen[i]).id).append('\n');
         try {
             Path tmp = file.resolveSibling("kosmetik.txt.tmp");
             Files.write(tmp, b.toString().getBytes(StandardCharsets.UTF_8));
@@ -102,10 +103,10 @@ final class Kosmetik {
             lookSkin();
             long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
             if (t == seen) return;
-            int[] neu = new int[3];
+            int[] neu = new int[ARTEN.length];
             if (t > 0) for (String l : new String(Files.readAllBytes(file), StandardCharsets.UTF_8).split("\\r?\\n"))
-                for (int k = 0; k < 3; k++) if (l.startsWith(ARTEN[k] + "=")) for (int i = 0; i < all.get(k).size(); i++) if (all.get(k).get(i).id.equals(l.substring(ARTEN[k].length() + 1).trim())) neu[k] = i;
-            System.arraycopy(neu, 0, chosen, 0, 3);
+                for (int k = 0; k < ARTEN.length; k++) if (l.startsWith(ARTEN[k] + "=")) for (int i = 0; i < all.get(k).size(); i++) if (all.get(k).get(i).id.equals(l.substring(ARTEN[k].length() + 1).trim())) neu[k] = i;
+            System.arraycopy(neu, 0, chosen, 0, neu.length);
             seen = t;
         } catch (IOException e) { } // der Launcher schreibt gerade, beim nächsten Mal klappt es
     }
@@ -160,7 +161,7 @@ final class Kosmetik {
 
     /** Ein Spieler mit dem, was er trägt, und seinem Tier */
     final class Wearer {
-        private final int[] chosen = new int[3];
+        private final int[] chosen = new int[ARTEN.length];
         private boolean elytra;
         private double[] before;
         private float back, fall, phase, beat, wind, wag, flap; // Takte zählen mit: Zeit mal Tempo spränge bei jedem Tempowechsel
