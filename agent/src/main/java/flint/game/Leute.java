@@ -104,7 +104,8 @@ final class Leute {
         if (!see.toString().equals(sentSee) && n - sentAt > 1500) { net.send(sentSee = see.toString()); sentAt = n; }
     }
 
-    private void hear(String[] s) {
+    /** Eine Zeile vom Vermittler */
+    void hear(String[] s) {
         if (s[0].equals("getrennt")) { known.clear(); otters.clear(); more = false; }
         else if (s[0].equals("da")) { sentSee = sentWear = sentMore = ""; more = false; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
         else if (s[0].equals("kann")) more = Arrays.asList(s).contains("mehr");
@@ -211,7 +212,7 @@ final class Leute {
 
     /** Für die Tests */
     String state() {
-        StringBuilder b = new StringBuilder("netz=" + (net == null ? "ohne" : net.open()) + " nah=" + near.size() + " flint=" + known.size() + " tab=" + flint.Hooks.tab + " otter=" + otters.size());
+        StringBuilder b = new StringBuilder("netz=" + (net == null ? "ohne" : net.open()) + " nah=" + near.size() + " flint=" + known.size() + " tab=" + flint.Hooks.tab + " otter=" + otters.size() + " mehr=" + more);
         for (Mensch m : known.values()) b.append(" [da=").append(m.entity != null).append(' ').append(m.wearer.label()).append(' ').append(m.play.now == null ? "-" : m.play.now.name).append(']');
         return b.toString();
     }

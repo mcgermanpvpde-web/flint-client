@@ -274,9 +274,10 @@ public static class Schneider
     {
         if (s.Art is "kopf" or "ruecken" || s.Schwingen != null)
         {
-            var m = s.Schwingen is { } bau ? new Model3DGroup { Children = { new Schwinge(bau, 0, 0, .95).Modelle[0], new Schwinge(bau, 0, 0, .95).Modelle[1] } } : Ding(s);
+            var m = s.Schwingen != null ? new Model3DGroup() : Ding(s);
+            if (s.Schwingen is { } f) foreach (var (flügel, k) in new Schwinge(f, 0, 0, .95).Modelle.Zip([-1, 1])) m.Children.Add(new Model3DGroup { Children = { flügel }, Transform = new RotateTransform3D(new AxisAngleRotation3D(new(0, 0, 1), f.Glieder.Exists(g => g.G[0] == 2) ? 0 : k * 26), new Point3D(0, 4.6, 0)) }); // angehoben füllen sie die Kachel besser
             var g = new Model3DGroup { Children = { m }, Transform = new ScaleTransform3D(1, -1, -1) }; var r = g.Bounds;
-            return Foto(g, Math.Max(s.Schwingen != null ? r.SizeX * .97 : Math.Sqrt(r.SizeX * r.SizeX + r.SizeZ * r.SizeZ) * .95, r.SizeY + 1.5) + 1, r.Location + new Vector3D(r.SizeX, r.SizeY, r.SizeZ) / 2, s.Art == "kopf" ? 28 : s.Art == "ruecken" ? 205 : 180);
+            return Foto(g, s.Schwingen is { } w ? r.SizeX * (w.Glieder.Exists(g => g.G[0] == 2) ? .97 : .58) : Math.Max(Math.Sqrt(r.SizeX * r.SizeX + r.SizeZ * r.SizeZ) * .95, r.SizeY + 1.5) + 1, r.Location + new Vector3D(r.SizeX, r.SizeY, r.SizeZ) / 2, s.Art == "kopf" ? 28 : s.Art == "ruecken" ? 205 : 180);
         }
         if (s.Art == "haustier") return Foto(Tier(s), s.Fliegt && s.Teile.Any(t => t.Name == "fluegelR") ? 20 : 17, new(0, s.Teile.SelectMany(t => t.Quader.Select(q => q.Maß[1] + q.Maß[4]).Concat(t.Flächen.Select(f => f.E.Y))).Max() / 2, 0), 28);
         if (s.Art == "umhang") { var n = s.Zeilen[0].Length / 10; return Szene.Größer(Szene.Male(10 * n, 16 * n, (x, y) => 255 << 24 | s.Zeilen[y][x])); }

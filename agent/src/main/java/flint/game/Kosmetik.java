@@ -129,9 +129,11 @@ final class Kosmetik {
 
     private long capeSeen = -1;
 
+    Path ownCape() { return file.resolveSibling("umhang.png"); }
+
     /** Der Launcher legt das eigene Bild fertig zugeschnitten als umhang.png ab: 20 x 32 Punkte. Alles andere gilt nicht. */
     private void lookCape() throws IOException {
-        Path p = file.resolveSibling("umhang.png");
+        Path p = ownCape();
         long t = Files.exists(p) ? Files.getLastModifiedTime(p).toMillis() : 0;
         if (t == capeSeen) return;
         Stuecke.Thing own = all.get(UMHANG).get(all.get(UMHANG).size() - 1); java.awt.image.BufferedImage b = null;
