@@ -1,2 +1,2 @@
-1.9.0
-Otter vor Flint-Nutzern in der Tab-Liste, Umhang, Flügel und Haustier sehen alle mit Flint
+1.10.0
+Otter als Haustier, Umhänge wehen wie Stoff, sechs davon mit bewegtem Muster
