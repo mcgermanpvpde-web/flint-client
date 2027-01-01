@@ -52,7 +52,9 @@ final class Leute {
     private final List<int[]> rows = new ArrayList<>();
     private int tabWidth;
     private Gl.Tex otter;
-    private String sentSee = "", sentWear = "", emote = "-";
+    private String sentSee = "", sentWear = "", sentMore = "", emote = "-";
+    /** Der Vermittler gibt auch Kopf und Rücken weiter. Er sagt das selbst an, ein älterer würde bei der Zeile auflegen. */
+    private boolean more;
 
     Leute(Overlay o, String dir) { this.o = o; g = o.game; file = Paths.get(dir, "teilen.txt"); }
 
@@ -94,12 +96,19 @@ final class Leute {
         if (on) for (Map.Entry<String, Object> e : near.entrySet()) { see.append(' ').append(e.getKey()); if (friends.contains(name(e.getValue()))) see.append('*'); }
         for (int k = 0; k < 3; k++) { String id = o.kosmetik.worn(k); wear.append(' ').append(id.isEmpty() ? "-" : id).append(' ').append(who[k]); }
         if (!wear.toString().equals(sentWear)) net.send(sentWear = wear.toString());
+        if (more) {
+            StringBuilder b = new StringBuilder("mehr");
+            for (int k = Kosmetik.KOPF; k <= Kosmetik.RUECKEN; k++) { String id = o.kosmetik.worn(k); b.append(' ').append(id.isEmpty() ? "-" : id).append(' ').append(who[k]); }
+            if (!b.toString().equals(sentMore)) net.send(sentMore = b.toString());
+        }
         if (!see.toString().equals(sentSee) && n - sentAt > 1500) { net.send(sentSee = see.toString()); sentAt = n; }
     }
 
     private void hear(String[] s) {
-        if (s[0].equals("getrennt")) { known.clear(); otters.clear(); }
-        else if (s[0].equals("da")) { sentSee = sentWear = ""; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
+        if (s[0].equals("getrennt")) { known.clear(); otters.clear(); more = false; }
+        else if (s[0].equals("da")) { sentSee = sentWear = sentMore = ""; more = false; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
+        else if (s[0].equals("kann")) more = Arrays.asList(s).contains("mehr");
+        else if (s[0].equals("auch") && s.length == 4) { Mensch m = known.get(s[1]); if (m != null) for (int k = 0; k < 2; k++) m.wearer.wear(Kosmetik.KOPF + k, s[2 + k]); }
         else if (s[0].equals("weg") && s.length == 2) known.remove(s[1]);
         else if (s[0].equals("mit") || s[0].equals("ohne")) for (int i = 1; i < s.length; i++) { long k = Long.parseLong(s[i], 16); if (s[0].equals("mit")) otters.add(k); else otters.remove(k); }
         else if (s[0].equals("von") && s.length == 7) {

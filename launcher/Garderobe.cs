@@ -298,7 +298,7 @@ public static class Schneider
     static ImageSource Foto(Model3D modell, double breit, Point3D mitte, double drehen)
     {
         var richtung = new Vector3D(-Math.Sin(drehen * Math.PI / 180), -.35, -Math.Cos(drehen * Math.PI / 180));
-        var v = new System.Windows.Controls.Viewport3D { Width = 150, Height = 150, Camera = new OrthographicCamera(mitte - richtung * 40, richtung, new(0, 1, 0), breit), Children = { new ModelVisual3D { Content = new Model3DGroup { Children = { new AmbientLight(Color.FromRgb(150, 150, 150)), new DirectionalLight(Color.FromRgb(120, 120, 120), new(-.4, -1, -.7)), modell } } } } };
+        var v = new System.Windows.Controls.Viewport3D { Width = 150, Height = 150, Camera = new OrthographicCamera(mitte - richtung * 40, richtung, new(0, 1, 0), breit), Children = { new ModelVisual3D { Content = new Model3DGroup { Children = { new AmbientLight(Color.FromRgb(150, 150, 150)), new DirectionalLight(Color.FromRgb(120, 120, 120), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), drehen - 28)).Transform(new Vector3D(-.4, -1, -.7))), modell } } } } };
         v.Measure(new(150, 150)); v.Arrange(new(0, 0, 150, 150));
         var b = new RenderTargetBitmap(150, 150, 96, 96, PixelFormats.Pbgra32); b.Render(v); b.Freeze();
         return b;
