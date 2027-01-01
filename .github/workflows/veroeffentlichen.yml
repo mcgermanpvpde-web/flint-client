@@ -1,7 +1,10 @@
-# Knopf für eine neue Fassung. Legt den Tag an und startet darauf release.yml, so steht in dessen Liste die Nummer statt "main".
+# Neue Fassung: FASSUNG.txt auf main ändern (Zeile 1 die Nummer, Zeile 2 was neu ist) oder den Knopf nehmen. Legt den Tag an und startet darauf release.yml, so steht in dessen Liste die Nummer statt "main".
 name: Veröffentlichen
-run-name: "${{ inputs.version }}: ${{ inputs.neu }}"
+run-name: "${{ inputs.version && format('{0}: {1}', inputs.version, inputs.neu) || '' }}"
 on:
+  push:
+    branches: [main]
+    paths: [FASSUNG.txt]
   workflow_dispatch:
     inputs:
       version:
@@ -20,15 +23,20 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: v${{ inputs.version }}
+      VERSION: ${{ inputs.version }}
       NEU: ${{ inputs.neu }}
     steps:
+      - uses: actions/checkout@v7
       - name: Nummer prüfen
         run: |
+          if [ -z "$VERSION" ]; then { read -r VERSION; read -r NEU; } < <(tr -d '\r' < FASSUNG.txt; echo; echo); fi
+          TAG="v$VERSION"
+          [ -n "$NEU" ] || { echo "::error::Es fehlt, was neu ist"; exit 1; }
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Die Nummer muss wie 1.2.3 aussehen, ohne v"; exit 1; }
           if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::$TAG gibt es schon"; exit 1; fi
+          printf 'TAG=%s\nTEXT=%s\n' "$TAG" "$NEU" >> "$GITHUB_ENV"
       - name: Tag anlegen
         run: |
           gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$TAG" > /dev/null 2>&1 || true # Rest eines gescheiterten Versuchs
           gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
-      - run: gh workflow run release.yml --ref "$TAG" -f neu="$NEU"
+      - run: gh workflow run release.yml --ref "$TAG" -f neu="$TEXT"
