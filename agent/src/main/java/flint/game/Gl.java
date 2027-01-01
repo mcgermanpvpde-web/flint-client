@@ -138,11 +138,13 @@ final class Gl {
     int[] read(int id, int w, int h) {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
         if (GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1000) != w || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1001) != h) return null;
-        int pbo = GL11.glGetInteger(0x88ED); int[] r = new int[w * h];
+        int pbo = GL11.glGetInteger(0x88ED); int[] r = new int[w * h], pack = new int[4];
+        for (int i = 0; i < 4; i++) { pack[i] = GL11.glGetInteger(0x0D02 + i); GL11.glPixelStorei(0x0D02 + i, i == 3 ? 4 : 0); } // ROW_LENGTH SKIP_ROWS SKIP_PIXELS ALIGNMENT, nach einem Screenshot steht hier die Breite des Fensters
         GL15.glBindBuffer(0x88EB, 0); // PIXEL_PACK_BUFFER
         ByteBuffer b = ByteBuffer.allocateDirect(r.length * 4).order(ByteOrder.nativeOrder());
         GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, 0x80E1, 0x8367, b);
         GL15.glBindBuffer(0x88EB, pbo);
+        for (int i = 0; i < 4; i++) GL11.glPixelStorei(0x0D02 + i, pack[i]);
         b.asIntBuffer().get(r);
         return r;
     }

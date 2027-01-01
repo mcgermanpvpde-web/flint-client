@@ -53,7 +53,7 @@ final class Bild implements Sicht.Tafel {
         int id = g.hurtTexture();
         if (id != texture) { texture = id; original = null; now = 0; }
         if (id == 0 || want == now) return;
-        if (original == null && (original = gl.read(id, 16, 16)) == null) return;
+        if (original == null && (original = gl.read(id, 16, 16)) == null) { now = want; return; } // eine fremde Textur bleibt, wie sie ist
         int[] rows = Arrays.copyOf(original, 16 * 8);
         if (want != 0) Arrays.fill(rows, want);
         gl.write(id, rows, 16, 8);
