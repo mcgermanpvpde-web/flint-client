@@ -49,6 +49,8 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
         if (name != null && MODEL.contains(name)) return model(name, bytes);
         if (name != null && (CAPE.contains(name) || LEVEL.contains(name))) return wardrobe(name, bytes);
         if (name != null && TAB.contains(name)) return tab(name, bytes);
+        byte[] view = name == null ? null : Sicht.transform(name, bytes);
+        if (view != null) return view;
         if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
         String platform = name.equals("org/lwjgl/glfw/GLFW") ? "Glfw" : name.equals("org/lwjgl/sdl/SDLVideo") ? "Sdl" : name.equals("org/lwjgl/opengl/Display") ? "Lwjgl2" : null;
         if (platform == null && !name.equals(GRAPHICS) && !name.equals("org/lwjgl/sdl/SDLEvents") && !name.equals("org/lwjgl/sdl/SDLMouse") && !name.equals("org/lwjgl/input/Keyboard") && !name.equals("org/lwjgl/input/Mouse")) return null;

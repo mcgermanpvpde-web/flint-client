@@ -40,6 +40,7 @@ final class Modules {
     int gamma = 15, hearts = 3;
     float zoomFactor = 4;
     boolean background = true, biome = true;
+    final Bild bild;
     private final Overlay o;
     private final Game g;
     private final Path file;
@@ -107,6 +108,7 @@ final class Modules {
         danger = mod(KAMPF, "danger", "Lebenswarnung", "Roter Rand, wenn du wenig Leben hast", true, () -> g.health() != null);
         kosmetik = mod(SICHT, "kosmetik", "Garderobe", "Umhang, Flügel, Hut, Rücken und Haustier, auch von anderen", true, () -> o.kosmetik.available());
         emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
+        bild = new Bild(this, g);
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();
     }
@@ -115,7 +117,7 @@ final class Modules {
         Module m = new Module(tab, id, name, desc, on, home, sample, text, ok); m.paint = this::paintText; all.add(m); return m;
     }
 
-    private Module mod(int tab, String id, String name, String desc, boolean on, BooleanSupplier ok) { return hud(tab, id, name, desc, on, 0, null, null, ok); }
+    Module mod(int tab, String id, String name, String desc, boolean on, BooleanSupplier ok) { return hud(tab, id, name, desc, on, 0, null, null, ok); }
 
     int color(Module m) { return COLORS[m.rgb < 0 ? accent : m.rgb]; }
 
@@ -165,6 +167,7 @@ final class Modules {
         g.rain(rain.on);
         if (fog.on && now - blindAt > 200_000_000L) { blindAt = now; blind = g.effect("blindness") || g.effect("darkness"); } // diese Tränke sollen die Sicht nehmen
         Hooks.noFog = fog.on && g.world && !blind && fog.available.getAsBoolean();
+        bild.tick();
         moved(now);
         boolean play = g.world && g.screen == null && !o.open();
         if (play) { toggle(sprinting); toggle(sneaking); paused = false; } else paused = true; // Fenster öffnen lässt alle Tasten los
@@ -461,10 +464,11 @@ final class Modules {
             hudSize = (int) clamp(p.getProperty("hudSize", "0"), 0, 8); zoomFactor = clamp(p.getProperty("zoomFactor", "4"), 2, 10);
             background = !"false".equals(p.getProperty("background")); biome = !"false".equals(p.getProperty("biome"));
             gamma = (int) clamp(p.getProperty("fullbrightGamma", "15"), 2, 15); hearts = (int) clamp(p.getProperty("dangerHearts", "3"), 1, 9);
+            bild.load(p);
             savedGamma = Double.parseDouble(p.getProperty("gamma", "NaN"));
             for (Module m : all) {
                 m.on = Boolean.parseBoolean(p.getProperty(m.id, "" + m.on));
-                m.key = (int) clamp(p.getProperty(m.id + ".key", "0"), 0, 511); m.rgb = (int) clamp(p.getProperty(m.id + ".rgb", "-1"), -1, COLORS.length - 1); m.box = (int) clamp(p.getProperty(m.id + ".box", "-1"), -1, 1);
+                m.key = (int) clamp(p.getProperty(m.id + ".key", "0"), 0, 511); m.rgb = (int) clamp(p.getProperty(m.id + ".rgb", "" + m.rgb), -1, COLORS.length - 1); m.box = (int) clamp(p.getProperty(m.id + ".box", "-1"), -1, 1);
                 m.x = clamp(p.getProperty(m.id + ".x", "-1"), -1, 1); m.y = clamp(p.getProperty(m.id + ".y", "0"), 0, 1); m.size = (int) clamp(p.getProperty(m.id + ".size", "0"), -8, 8);
             }
             for (Module m : all) {
@@ -482,6 +486,7 @@ final class Modules {
         Properties p = new Properties();
         p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("emoteKey", "" + emoteKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
         p.setProperty("gamma", "" + savedGamma); p.setProperty("biome", "" + biome); p.setProperty("fullbrightGamma", "" + gamma); p.setProperty("dangerHearts", "" + hearts);
+        bild.save(p);
         for (Module m : all) { p.setProperty(m.id, "" + m.on); p.setProperty(m.id + ".key", "" + m.key); p.setProperty(m.id + ".rgb", "" + m.rgb); p.setProperty(m.id + ".box", "" + m.box); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
         try {
             Path tmp = file.resolveSibling("flint.properties." + System.nanoTime() + ".tmp"); // mehrere Instanzen können gleichzeitig laufen

@@ -81,6 +81,13 @@ final class Dev implements Runnable {
             case "passt": out("zu breit: " + o.menu.tooWide()); break;
             case "press": Input.key(o, Integer.parseInt(c[1]), c[2].equals("1")); break; // geht den echten Weg durch die Haken
             case "mouse": Input.point(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break;
+            case "cmd": Lage.command(o, String.join(" ", java.util.Arrays.copyOfRange(c, 1, c.length)).replace("%1", "\u00a7")); break; // Befehl auf dem Server der Testwelt
+            case "nutzen": Lage.use(o, c[1].equals("1")); break; // rechte Maustaste halten
+            case "brett": Lage.measure(); wait = System.currentTimeMillis() + 2000; todo.addFirst("brettzeit"); break;
+            case "brettzeit": out("scoreboard " + Lage.measured()); break;
+            case "bild": { Bild b = o.mods.bild; int n = Integer.parseInt(c[2]); switch (c[1]) { case "feuer": b.fireHeight = n; break; case "schild": b.shieldHeight = n; break; case "farbe": b.hit.rgb = n; break; case "staerke": b.hitPower = n; break; case "groesse": b.boardSize = n; break; case "grund": b.boardBox = n == 1; break; default: b.boardNumbers = n == 1; } break; }
+            case "gemerkt": { Modules x = new Modules(o, o.game, dir.toString()); Bild b = x.bild; out("gemerkt an=" + b.fire.on + b.shield.on + b.hit.on + b.board.on + " feuer=" + b.fireHeight + " schild=" + b.shieldHeight + " farbe=" + b.hit.rgb + " staerke=" + b.hitPower + " groesse=" + b.boardSize + " grund=" + b.boardBox + " zahlen=" + b.boardNumbers + " hud=" + x.background); break; }
+            case "sichtstand": out("sicht feuer=" + flint.Sicht.fire + " schild=" + flint.Sicht.shield + " treffer=" + flint.Sicht.hit + "/" + o.game.hurtTexture() + " scoreboard=" + flint.Sicht.board); break;
             case "tap": { int b = c.length > 1 ? Integer.parseInt(c[1]) : 0; o.button(b, true); o.button(b, false); break; } // tap 1 = Rechtsklick
             case "click": Input.click(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break; // GUI-Klick ins Spiel, Anteil der Fenstergröße
             case "fps": t0 = System.nanoTime(); frames = 0; break;

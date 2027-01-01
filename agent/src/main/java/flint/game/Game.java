@@ -66,7 +66,7 @@ final class Game {
         "renderTypes|net.minecraft.client.renderer.rendertype.RenderTypes,net.minecraft.client.renderer.RenderType|net.minecraft.class_12249,net.minecraft.class_1921||net.minecraft.client.renderer.RenderType", "cutout|entityCutoutNoCull,entityCutout|method_75994,method_23578||func_228640_c_,m_110458_",
         "noCollision|noCollision|method_18026||func_217351_c,func_226664_a_,m_45772_", "collisions|||method_3608,method_3665|func_184144_a,func_147461_a", "liquid|containsAnyLiquid|method_22345,method_8599|method_3685|func_72953_d,m_46855_",
         "skinLocation||method_3117|method_5725|func_110306_p,m_108560_", "getSkin|getSkin|method_52814||m_294544_", "skinBody|body,texture|comp_1626||f_290339_", "texturePath|texturePath|comp_3627||",
-        "textures|getTextureManager|method_1531|method_5570|func_110434_K,m_91097_", "getTexture|getTexture|method_4619|method_5852|func_110581_b,func_229267_b_,m_118506_", "textureId||method_4624|method_5855|func_110552_b,m_117963_", "gpuTexture|texture,getTexture|method_68004||", "glId|glId|method_68427||",
+        "textures|getTextureManager|method_1531|method_5570|func_110434_K,m_91097_", "getTexture|getTexture|method_4619|method_5852|func_110581_b,func_229267_b_,m_118506_", "textureId|getId|method_4624|method_5855|func_110552_b,m_117963_", "gpuTexture|texture,getTexture|method_68004||", "glId|glId|method_68427||",
         "brightness||method_5718|method_2533|func_70013_c", "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
         "people|players|field_18226|field_4544|field_73010_i,field_217431_w,f_104566_", "profile|getGameProfile|method_7334|method_8429|func_146103_bH,m_36316_", "profileName|getName,name|getName,name|getName|getName,name",
         "infoProfile|getProfile|method_2966|method_9671|func_178845_a,m_105312_", "profileId|id,getId|id,getId|id,getId|id,getId",
@@ -77,6 +77,8 @@ final class Game {
         "rightLeg|rightLeg|field_3392|field_10558,field_1478|field_178721_j,field_78123_h,f_102813_", "leftLeg|leftLeg|field_3397|field_10559,field_1479|field_178722_k,field_78124_i,f_102814_",
         "px|x|field_3657|field_1597|field_78800_c,f_104200_", "py|y|field_3656|field_1598|field_78797_d,f_104201_", "pz|z|field_3655|field_1599|field_78798_e,f_104202_",
         "xRot|xRot|field_3654|field_1600|field_78795_f,f_104203_", "yRot|yRot|field_3675|field_1601|field_78796_g,f_104204_", "zRot|zRot|field_3674|field_1602|field_78808_h,f_104205_",
+        "overlay|overlayTexture|field_20949||field_228375_t_,f_109075_", "hurtPixels|texture,textureView|field_21013||field_229197_b_,f_118084_", // ab hier für Bild, die Matrix ab 1.21.6 kommt aus JOML und heißt überall gleich
+        "pose|pose|method_51448||m_280168_", "push|pushPose,pushMatrix|method_22903,pushMatrix||func_227860_a_,m_85836_", "pop|popPose,popMatrix|method_22909,popMatrix||func_227865_b_,m_85849_", "move|translate|method_22904,translate||func_227861_a_,m_85837_", "grow|scale|method_22905,scale||func_227862_a_,m_85841_",
     };
     private static final Object NONE = new Object();
     private static final java.util.regex.Pattern BIOME = java.util.regex.Pattern.compile("biome(?: / |\\.)[a-z0-9_-]+[:.]([a-z0-9_/.-]+)");
@@ -175,7 +177,14 @@ final class Game {
         Object at = call(player, "skinLocation");
         if (at == null) { Object s = call(player, "getSkin"); at = field(s, "skinBody"); Object p = call(at, "texturePath"); if (p != null) at = p; }
         if (at == null || !at.toString().contains("skins/") && System.getProperty("flint.dev") == null) return 0;
-        Object t = call(call(mc, "textures"), "getTexture", at), id = call(t, "textureId");
+        return texture(call(call(mc, "textures"), "getTexture", at));
+    }
+
+    /** Die Textur, aus der getroffene Wesen ihr Rot bekommen, 0 = gibt es nicht (bis 1.14) */
+    int hurtTexture() { return texture(field(field(field(mc, "gameRenderer"), "overlay"), "hurtPixels")); }
+
+    private int texture(Object t) {
+        Object id = call(t, "textureId");
         if (id == null) id = call(call(t, "gpuTexture"), "glId");
         return id instanceof Integer ? (Integer) id : 0;
     }
@@ -248,6 +257,7 @@ final class Game {
         if (key.equals("getTexture")) return p.length == 1 && !p[0].isPrimitive();
         if (key.equals("literal")) return p.length == 1 && p[0] == String.class && Modifier.isStatic(m.getModifiers());
         if (key.equals("append")) return p.length == 1 && p[0].isInterface() && !m.isBridge();
+        if (key.equals("move") || key.equals("grow")) { for (Class<?> c : p) if (c != p[0] || c != float.class && c != double.class) return false; return p.length == 3 || p.length == 2; }
         if (key.equals("playerInfo")) return p.length == 1 && p[0] == UUID.class;
         return p.length == 0 && !m.isBridge() && (key.equals("getInstance") == Modifier.isStatic(m.getModifiers()));
     }
@@ -323,6 +333,12 @@ final class Game {
         return r == null ? null : t;
     }
 
+    /** Ein Text als Component, ab 1.19. null = geht hier nicht */
+    Object text(String s) {
+        for (String n : names.get("component")) if (!n.isEmpty()) try { return ((Method) member(Class.forName(n, false, mc.getClass().getClassLoader()), "literal", true)).invoke(null, s); } catch (ReflectiveOperationException | RuntimeException e) { /* andere Version */ }
+        return null;
+    }
+
     Integer players() { Object l = call(call(mc, "connection"), "players"); return l instanceof java.util.Collection ? (Integer) ((java.util.Collection<?>) l).size() : null; }
 
     /** Wie oft das Item in der Hand im ganzen Inventar steckt, 0 bei leerer Hand, null = nicht verfügbar. */
@@ -360,6 +376,8 @@ final class Game {
         Field f = (Field) member(o.getClass(), key, false);
         try { return f == null ? null : f.get(o); } catch (IllegalAccessException e) { return null; }
     }
+
+    Method method(Object o, String key) { return o == null || mc == null ? null : (Method) member(o.getClass(), key, true); }
 
     Object call(Object o, String key, Object... args) {
         if (o == null) return null;
