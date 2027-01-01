@@ -65,7 +65,7 @@ static class Program
 
         if (Core.Fassung == new Version(0, 0, 0) && Arg("--anmeldung") is { } test) // in einer veröffentlichten Fassung meldet nur Microsoft an
         {
-            (Core.Testserver, Core.AppId) = (test, "test");
+            (Core.Testserver, Core.AppId, Core.Vermittler) = (test, "test", Arg("--vermittler") ?? "");
             if (args.Contains("--konto") || Arg("--start") != null) return Task.Run(() => Spielen(core, Arg("--start"))).Result;
         }
         if (Arg("--update") is { } quelle)
@@ -90,7 +90,7 @@ static class Program
         try
         {
             if (core.Angemeldet() == null) await core.Anmelden(u => o.WriteLine("BROWSER\t" + u), default);
-            var k = await core.Frisch(); o.WriteLine($"KONTO\t{k.Id}\t{k.Name}\t{k.Token}");
+            var k = await core.Frisch(); o.WriteLine($"KONTO\t{k.Id}\t{k.Name}\t{k.Token}"); if (Core.Vermittler != "") o.WriteLine("AUSWEIS\t" + await core.Ausweis(k));
             if (id != null) { var p = core.Profile(await core.Versions()).First(p => p.Id == id); o.WriteLine("PID\t" + (await core.Starte(p, 0, k, new Progress<string>())).Id); }
             return 0;
         }

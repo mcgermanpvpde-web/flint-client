@@ -1,0 +1,7 @@
+{
+  "name": "flint-vermittler",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/vermittler.test.mjs" },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

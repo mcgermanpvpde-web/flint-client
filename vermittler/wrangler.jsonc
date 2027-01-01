@@ -1,0 +1,11 @@
+// Vermittler zwischen Flint Clients, läuft bei Cloudflare. Einrichten: siehe README.md daneben.
+{
+  "name": "flint",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "TREFF", "class_name": "Treff" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Treff"] }],
+  "observability": { "enabled": false }
+}
