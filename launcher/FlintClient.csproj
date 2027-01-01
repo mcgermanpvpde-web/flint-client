@@ -22,6 +22,7 @@
     <EmbeddedResource Include="icon.png" LogicalName="icon.png" />
     <EmbeddedResource Include="..\agent\src\main\resources\flint\kosmetik.txt" LogicalName="kosmetik.txt" />
     <EmbeddedResource Include="otter.json" LogicalName="otter.json" />
+    <EmbeddedResource Include="..\agent\src\main\resources\flint\LICENSE_sumi" LogicalName="LICENSE_sumi" />
     <!-- aus glas.hlsl, nach Änderungen: python -I dev\glas.py -->
     <EmbeddedResource Include="glas.ps" LogicalName="glas.ps" />
   </ItemGroup>

@@ -44,6 +44,8 @@ A local build has version 0.0.0 and never updates itself. Pushing a tag such as 
 
 The otter on the home page and the otter pet in the wardrobe (`launcher/otter.json`) are a [model by Nocsy](https://mcmodels.net/products/11051/sleepy-the-otter) and Joshua, used with permission from Nocsy. It is not part of Flint, so please ask before reusing it.
 
+The hats, the back items and the twelve feathered wings in the wardrobe are converted from the Sumi Client (MIT, license text in `agent/src/main/resources/flint/LICENSE_sumi`). `dev/sumi.txt` holds the converted shapes.
+
 `agent` is the in-game menu (Java), `launcher` the Windows app (C#, WPF), `seite` the website and `dev` holds test scripts.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

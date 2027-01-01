@@ -14,11 +14,11 @@ public partial class Hauptfenster
     /// <summary>Farben der Umhänge des Kontos, je Adresse</summary>
     readonly Dictionary<string, List<int[]>> umhänge = [];
     readonly Dictionary<string, ImageSource> stückBilder = [];
-    Dictionary<string, string> wahl = Stück.Arten.ToDictionary(a => a, _ => "");
+    Dictionary<string, string> wahl = Stück.Arten.Append("name").ToDictionary(a => a, _ => "");
     bool zieht;
     int spiele;
 
-    Dictionary<string, Panel> Regale => new() { ["umhang"] = FlintUmhänge, ["fluegel"] = FlintFlügel, ["haustier"] = FlintTiere };
+    Dictionary<string, Panel> Regale => new() { ["umhang"] = FlintUmhänge, ["fluegel"] = FlintFlügel, ["haustier"] = FlintTiere, ["kopf"] = FlintKopf, ["ruecken"] = FlintRücken };
 
     /// <summary>Liest die Auswahl neu, sie kann auch im Spiel geändert worden sein.</summary>
     void LiesWahl(bool immer = true) { var neu = Stück.Auswahl(data); if (!immer && neu.All(w => wahl[w.Key] == w.Value)) return; wahl = neu; if (bereit) ZeigeKleider(); if (PGarderobe.IsVisible) ZeigeRegale(); }
@@ -27,7 +27,8 @@ public partial class Hauptfenster
     {
         Stück? Hat(string art) => Stück.Alle.Find(s => s.Art == art && s.Id == wahl[art]);
         var vomKonto = kleidung?.Umhänge.Find(u => u.An) is { } u && umhänge.TryGetValue(u.Bild, out var f) ? f : null;
-        var meiner = Hat("umhang"); Bühne.ZeigeKleider(meiner?.Zeilen ?? vomKonto, meiner?.Tempo ?? 0, Hat("fluegel"), Hat("haustier"));
+        var meiner = wahl["umhang"] == Eigenbild.Id && Eigenbild.Zeilen(data) is { } bild ? new() { Zeilen = bild } : Hat("umhang");
+        Bühne.ZeigeKleider(meiner?.Zeilen ?? vomKonto, meiner?.Tempo ?? 0, Hat("fluegel"), Hat("haustier"), Hat("kopf"), Hat("ruecken"));
         if (!läuft) Bühne.Bewege(0);
     }
 
@@ -41,7 +42,7 @@ public partial class Hauptfenster
 
     Teilen teilen = new();
 
-    Dictionary<string, Panel> WerRegale => new() { ["umhang"] = WerUmhang, ["fluegel"] = WerFlügel, ["haustier"] = WerHaustier };
+    Dictionary<string, Panel> WerRegale => new() { ["umhang"] = WerUmhang, ["fluegel"] = WerFlügel, ["haustier"] = WerHaustier, ["kopf"] = WerKopf, ["ruecken"] = WerRücken };
 
     void MerkeTeilen() { try { teilen.Merke(data); FreundMeldung.Text = ""; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { FreundMeldung.Text = "Das ließ sich nicht speichern: " + e.Message; } }
 
@@ -95,11 +96,47 @@ public partial class Hauptfenster
         foreach (var (art, regal) in Regale)
         {
             regal.Children.Clear();
-            void Nimm(string id) { wahl[art] = id; try { Stück.Merke(data, wahl); KleiderMeldung.Text = ""; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { KleiderMeldung.Text = "Das ließ sich nicht speichern: " + e.Message; } Drehe(art != "haustier"); ZeigeKleider(); }
-            regal.Children.Add(Teil(art, art switch { "umhang" => "Keiner", "fluegel" => "Keine", _ => "Keins" }, null, wahl[art] == "", () => Nimm("")));
+            void Nimm(string id) { wahl[art] = id; MerkeStück(art, id); Drehe(art is not ("haustier" or "kopf")); ZeigeKleider(); }
+            regal.Children.Add(Teil(art, art switch { "umhang" or "kopf" => "Keiner", "fluegel" => "Keine", _ => "Keins" }, null, wahl[art] == "", () => Nimm("")));
             foreach (var s in Stück.Alle.Where(s => s.Art == art)) regal.Children.Add(Teil(art, s.Name, stückBilder.TryGetValue(art + s.Id, out var b) ? b : stückBilder[art + s.Id] = Schneider.Bildchen(s), wahl[art] == s.Id, () => Nimm(s.Id)));
+            if (art == "umhang" && Eigenbild.Zeilen(data) is { } meiner) regal.Children.Add(Teil(art, "Eigener", Schneider.Bildchen(new() { Art = art, Zeilen = meiner }), wahl[art] == Eigenbild.Id, () => Nimm(Eigenbild.Id)));
         }
+        EigenWeg.Visibility = Eigenbild.Da(data) ? Visibility.Visible : Visibility.Collapsed; EigenWählen.Content = Eigenbild.Da(data) ? "Eigenes Bild austauschen" : "Eigenes Bild auswählen";
+        if (Stück.Tiername(TierName.Text) != wahl["name"]) TierName.Text = wahl["name"];
         ZeigeSkins(); ZeigeKontoumhänge();
+    }
+
+    void MerkeStück(string art, string wert)
+    {
+        try { Stück.Merke(data, art, wert); KleiderMeldung.Text = ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { KleiderMeldung.Text = "Das ließ sich nicht speichern: " + e.Message; }
+    }
+
+    /// <summary>Der Umhang aus einem eigenen Bild. Er gilt sofort, ein laufendes Spiel schaut alle paar Zehntelsekunden nach.</summary>
+    void EigenGewählt(object s, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Title = "Bild für deinen Umhang auswählen", Filter = "Bilder (*.png, *.jpg, *.bmp)|*.png;*.jpg;*.jpeg;*.bmp" };
+        if (d.ShowDialog(this) != true) return;
+        try { Eigenbild.Übernimm(data, d.FileName); EigenMeldung.Text = ""; wahl["umhang"] = Eigenbild.Id; MerkeStück("umhang", Eigenbild.Id); Drehe(true); ZeigeKleider(); ZeigeRegale(); }
+        catch (Exception x) when (x is InvalidDataException or IOException or UnauthorizedAccessException) { EigenMeldung.Text = x.Message; }
+    }
+
+    void EigenEntfernt(object s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (wahl["umhang"] == Eigenbild.Id) { wahl["umhang"] = ""; MerkeStück("umhang", ""); }
+            Eigenbild.Entferne(data); EigenMeldung.Text = "";
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { EigenMeldung.Text = "Das Bild ließ sich nicht entfernen: " + x.Message; }
+        ZeigeKleider(); ZeigeRegale();
+    }
+
+    void TierGetippt(object s, TextChangedEventArgs e)
+    {
+        TierHinweis.Visibility = TierName.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+        var name = Stück.Tiername(TierName.Text); if (name == wahl["name"]) return;
+        wahl["name"] = name; MerkeStück("name", name);
     }
 
     void Drehe(bool hinten) { Bühne.Hinten = hinten; Umdrehen.Content = hinten ? "Von vorn zeigen" : "Von hinten zeigen"; if (!läuft) Bühne.Bewege(0); }
