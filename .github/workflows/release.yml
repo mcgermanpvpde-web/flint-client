@@ -1,16 +1,13 @@
 # Neue Fassung für alle: git tag v1.2.3 && git push origin main v1.2.3
-# Oder auf GitHub: Actions > Neue Fassung > Run workflow, dort die Nummer und die Änderung eingeben.
+# Oder auf GitHub: Actions > Veröffentlichen > Run workflow. Das legt den Tag an und startet diesen Ablauf darauf.
 # Jeder Flint Client lädt sie danach beim nächsten Start von selbst.
 name: Neue Fassung
-run-name: "${{ inputs.version && format('{0}: {1}', inputs.version, inputs.neu) || '' }}" # leer: GitHub nimmt beim Tag selbst den Text des Commits
+run-name: ${{ inputs.neu }} # leer: GitHub nimmt selbst den Text des Commits
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
-      version:
-        description: Nummer der neuen Fassung, z. B. 1.2.3
-        required: true
       neu:
         description: Was ist neu? Steht dann in der Liste und bei der Fassung
         required: true
@@ -20,13 +17,13 @@ jobs:
   bauen:
     runs-on: windows-latest
     env:
-      TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+      TAG: ${{ github.ref_name }}
     defaults:
       run:
         shell: bash
     steps:
       - name: Nummer prüfen
-        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/* ]]'
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [[ "$GITHUB_REF" == refs/tags/* ]]'
       - uses: actions/checkout@v7
       - run: cd agent && JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew assemble
       - run: dotnet publish launcher -c Release -o dist -p:Version="${TAG#v}"

@@ -1,0 +1,34 @@
+# Knopf für eine neue Fassung. Legt den Tag an und startet darauf release.yml, so steht in dessen Liste die Nummer statt "main".
+name: Veröffentlichen
+run-name: "${{ inputs.version }}: ${{ inputs.neu }}"
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Nummer der neuen Fassung, z. B. 1.2.3
+        required: true
+      neu:
+        description: Was ist neu? Steht dann in der Liste und bei der Fassung
+        required: true
+permissions:
+  contents: write
+  actions: write
+jobs:
+  starten:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ inputs.version }}
+      NEU: ${{ inputs.neu }}
+    steps:
+      - name: Nummer prüfen
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Die Nummer muss wie 1.2.3 aussehen, ohne v"; exit 1; }
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::$TAG gibt es schon"; exit 1; fi
+      - name: Tag anlegen
+        run: |
+          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$TAG" > /dev/null 2>&1 || true # Rest eines gescheiterten Versuchs
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+      - run: gh workflow run release.yml --ref "$TAG" -f neu="$NEU"
