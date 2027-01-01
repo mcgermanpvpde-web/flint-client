@@ -46,6 +46,17 @@ static class Program
             foreach (var (n, t) in new[] { ("modrinth.index.json", """{"name":"Böse","files":[],"dependencies":{"minecraft":"1.21.1"}}"""), ("overrides/../../../raus.txt", "x") }) { using var w = new StreamWriter(zip.CreateEntry(n).Open()); w.Write(t); }
         try { Task.Run(() => core.InstallFile(böse, null, [v], 0, new Progress<string>())).Wait(); wrong.Add(("Modpack", "Pfad", false)); } catch (AggregateException e) when (e.InnerException is InvalidDataException) { }
         if (File.Exists(Path.Combine(mc, "raus.txt")) || Directory.Exists(core.InstanceDir("bose"))) wrong.Add(("Modpack", "Reste", false));
+        // Serverliste: einmal eintragen, gelöscht bleibt gelöscht, eine beschädigte Datei bleibt, wie sie ist
+        string ServerNach(byte[]? vorher, bool nochmal = false)
+        {
+            var p = new Profil("server-" + Guid.NewGuid().ToString("N"), "S", v with { Date = new(2024, 1, 1) }, Loader.Fabric, "", "stone"); var f = Path.Combine(core.InstanceDir(p.Id), "servers.dat"); Directory.CreateDirectory(core.InstanceDir(p.Id));
+            if (vorher != null) File.WriteAllBytes(f, vorher);
+            core.TrageServerEin(p); if (nochmal) { File.Delete(f); core.TrageServerEin(p); }
+            return File.Exists(f) ? File.ReadAllBytes(f) is var b && vorher != null && b.AsSpan().SequenceEqual(vorher) ? "gleich" : "" + b.Length : "keine";
+        }
+        foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
+        wrong.AddRange(Serverliste.Prüfe().Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
+        wrong.AddRange(core.PrüfeUpdates(v).Select(f => (f, "", false)));
         Directory.Delete(mc, true);
         using var o = new StreamWriter(System.Console.OpenStandardOutput());
         o.WriteLine(wrong.Count == 0 ? "ALLES OK" : "FALSCH: " + string.Join("; ", wrong));
@@ -75,12 +86,15 @@ static class Program
         }
         if ((Arg("--paket") ?? Arg("--launcher")) is { } von) return Task.Run(() => Holen(core, von, Arg("--launcher") != null)).Result;
 
-        using var single = new Mutex(true, data == Data ? "FlintClient" : "FlintClient-Test", out var first);
-        if (!first) { MessageBox.Show("Flint Client läuft schon.", "Flint Client"); return 0; }
+        void Nochmal() { var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!); foreach (var a in args) start.ArgumentList.Add(a); System.Diagnostics.Process.Start(start); }
+        using var einzeln = new Einzeln(data == Data ? "FlintClient" : "FlintClient-Test-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(data).ToLowerInvariant())))[..12]);
+        if (!einzeln.Erster) { if (!einzeln.Rufe()) { einzeln.Dispose(); Nochmal(); } return 0; }
         var app = new Application();
         app.DispatcherUnhandledException += (_, e) => { MessageBox.Show(e.Exception.Message, "Flint Client", MessageBoxButton.OK, MessageBoxImage.Error); e.Handled = true; };
-        var ende = app.Run(new Hauptfenster(core, data));
+        var fenster = new Hauptfenster(core, data); einzeln.Horche(fenster);
+        var ende = app.Run(fenster); var ruf = einzeln.Taub();
         core.Tausche();
+        if (ruf) { einzeln.Dispose(); Nochmal(); }
         return ende;
     }
 
