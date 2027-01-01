@@ -97,6 +97,7 @@ public partial class Hauptfenster : Window
         InitializeComponent();
         ansicht = PListe;
         ram = int.TryParse(Lies("ram.txt"), out var r) ? r : 0;
+        SchließtAn.IsChecked = Schließt;
         foreach (var an in new[] { true, false }) Animation.Children.Add(Wahl("bewegt", an ? "Bewegt" : "Standbild", an == Bewegt, () => { Schreibe("bewegt.txt", an ? "an" : "aus"); Bewegung(); }));
         SpielerName.Text = Lies("spieler.txt"); Datenordner.Text = data;
         ZeigeKonto();
@@ -742,17 +743,17 @@ public partial class Hauptfenster : Window
     /// <summary>Laden und starten ohne den offiziellen Launcher</summary>
     async Task Spiele(Profil p)
     {
-        var log = Fortschritt; Process? spiel = null;
-        if (!await Arbeite(async () =>
+        var log = Fortschritt; Process? spiel = null; Konto konto = null!; var seit = DateTime.Now;
+        var gut = await Arbeite(async () =>
         {
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
-            var konto = await core.Frisch(); spiel = await Task.Run(() => core.Starte(p, ram, konto, log));
+            konto = await core.Frisch(); seit = DateTime.Now; spiel = await Task.Run(() => core.Starte(p, ram, konto, log)); spiele++;
             Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
             await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
-        })) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
-        Meldung.Text = "";
-        spiele++; await spiel!.WaitForExitAsync(); spiele--;
-        if (spiel.ExitCode != 0) Meldung.Text = $"{p.Name} ist abgestürzt. Der Grund steht im Ordner des Profils unter „logs“ in latest.log.";
+        });
+        if (spiel == null) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
+        if (gut) Meldung.Text = "";
+        await Begleite(p, spiel, konto, seit);
     }
 
     CancellationTokenSource? anmeldung;

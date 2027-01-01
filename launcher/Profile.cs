@@ -74,7 +74,7 @@ public sealed partial class Core
 
     static Task Kopiere(string von, string nach, IProgress<string> log) => Task.Run(() =>
     {
-        var alle = Directory.GetFiles(von, "*", System.IO.SearchOption.AllDirectories).Select(f => Path.GetRelativePath(von, f)).Where(f => !Regex.IsMatch(f, @"^(logs|crash-reports)\\") && f != Spielzeit).ToList();
+        var alle = Directory.GetFiles(von, "*", System.IO.SearchOption.AllDirectories).Select(f => Path.GetRelativePath(von, f)).Where(f => !Regex.IsMatch(f, @"^(logs|crash-reports)\\") && f is not (Spielzeit or LäuftDatei)).ToList();
         for (var i = 0; i < alle.Count; i++)
         {
             if (i % 50 == 0) log.Report($"Kopiere Datei {i + 1} von {alle.Count} …");

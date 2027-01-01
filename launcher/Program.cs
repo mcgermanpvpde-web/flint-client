@@ -75,12 +75,15 @@ static class Program
         }
         if ((Arg("--paket") ?? Arg("--launcher")) is { } von) return Task.Run(() => Holen(core, von, Arg("--launcher") != null)).Result;
 
-        using var single = new Mutex(true, data == Data ? "FlintClient" : "FlintClient-Test", out var first);
-        if (!first) { MessageBox.Show("Flint Client läuft schon.", "Flint Client"); return 0; }
+        void Nochmal() { var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!); foreach (var a in args) start.ArgumentList.Add(a); System.Diagnostics.Process.Start(start); }
+        using var einzeln = new Einzeln(data == Data ? "FlintClient" : "FlintClient-Test-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(data).ToLowerInvariant())))[..12]);
+        if (!einzeln.Erster) { if (!einzeln.Rufe()) { einzeln.Dispose(); Nochmal(); } return 0; }
         var app = new Application();
         app.DispatcherUnhandledException += (_, e) => { MessageBox.Show(e.Exception.Message, "Flint Client", MessageBoxButton.OK, MessageBoxImage.Error); e.Handled = true; };
-        var ende = app.Run(new Hauptfenster(core, data));
+        var fenster = new Hauptfenster(core, data); einzeln.Horche(fenster);
+        var ende = app.Run(fenster); var ruf = einzeln.Taub();
         core.Tausche();
+        if (ruf) { einzeln.Dispose(); Nochmal(); }
         return ende;
     }
 

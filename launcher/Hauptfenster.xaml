@@ -395,6 +395,8 @@
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Hintergrund" Margin="0,7,0,0"/><WrapPanel x:Name="Animation"/></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,14,0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Beim Spielen" Margin="0,1,0,0"/><CheckBox x:Name="SchließtAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="SchließtGewählt" Unchecked="SchließtGewählt" AutomationProperties.Name="Launcher beim Spielstart schließen"/><StackPanel><TextBlock Text="Launcher beim Spielstart schließen"/><TextBlock Style="{StaticResource Klein}" Text="Nach einem Absturz kommt er mit einer Erklärung zurück."/></StackPanel></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Speicherort" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Öffnen" Click="FlintOrdner" Margin="16,0,0,0"/><TextBlock x:Name="Datenordner" Style="{StaticResource Klein}" VerticalAlignment="Center"/></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Otter-Modell" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Seite öffnen" Click="OtterSeite" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="von Nocsy und Joshua" VerticalAlignment="Center"/></DockPanel>
