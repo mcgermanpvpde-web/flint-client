@@ -477,6 +477,14 @@
 
           <TextBlock x:Name="WFrage" FontSize="15" LineHeight="23" TextWrapping="Wrap" Margin="0,0,4,6" AutomationProperties.LiveSetting="Assertive" Visibility="Collapsed"/>
 
+          <ScrollViewer x:Name="WAbsturz" Tag="Absturz" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="0,0,6,0">
+            <TextBlock x:Name="AbsturzText" FontSize="15" LineHeight="23" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+            <WrapPanel x:Name="AbsturzTun" Margin="0,16,0,0"/>
+            <TextBlock x:Name="AbsturzMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="2,2,0,10"/>
+            <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,8,0,14"/>
+            <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BerichtAuf" Content="Bericht öffnen" Click="BerichtÖffnen" Margin="16,0,0,0"/><Button x:Name="BerichtKopie" Content="Bericht kopieren" Click="BerichtKopieren" Margin="8,0,0,0"/></StackPanel><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Text="Flint verschickt nichts. Zum Fragen kannst du den Bericht kopieren, ohne deinen Namen und dein Konto."/></DockPanel>
+          </StackPanel></ScrollViewer>
+
           <DockPanel x:Name="WLauncher" Tag="Aus einem anderen Launcher" Visibility="Collapsed">
             <TextBlock x:Name="FremdHinweis" DockPanel.Dock="Top" Style="{StaticResource Klein}" Margin="2,0,4,14"/>
             <Button DockPanel.Dock="Bottom" Content="Ordner wählen" Click="FremdOrdner" HorizontalAlignment="Left" Margin="0,10,0,0"/>

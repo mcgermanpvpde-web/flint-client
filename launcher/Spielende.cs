@@ -90,9 +90,13 @@ public partial class Hauptfenster
     {
         try
         {
-            if (Core.HatFenster(spiel) && Schließt) Verschwinde();
+            var da = Core.HatFenster(spiel); if (da && Schließt) Verschwinde();
             await spiel.WaitForExitAsync();
-            if (spiel.ExitCode != 0) { HoleHervor(); Meldung.Text = $"{p.Name} ist abgestürzt. Der Grund steht im Ordner des Profils unter „logs“ in latest.log."; }
+            if (spiel.ExitCode == 0) return;
+            await core.WarteAufFenster(spiel, p, konto); // Java schreibt bei einem Absturz den ganzen Startbefehl auf, samt Schlüssel
+            if (await Task.Run(() => core.Untersuche(p, spiel.Id, seit, !da || DateTime.Now - seit < TimeSpan.FromSeconds(30))) is not { } absturz) return;
+            HoleHervor(); while (beschäftigt) await Task.Delay(300);
+            ZeigeAbsturz(p, absturz, konto);
         }
         finally { spiele--; if (!IsVisible && spiele == 0) Close(); else if (PProfil.IsVisible) ZeigeKopf(); }
     }

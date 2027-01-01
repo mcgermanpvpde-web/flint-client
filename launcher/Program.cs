@@ -55,7 +55,7 @@ static class Program
             return File.Exists(f) ? File.ReadAllBytes(f) is var b && vorher != null && b.AsSpan().SequenceEqual(vorher) ? "gleich" : "" + b.Length : "keine";
         }
         foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
-        wrong.AddRange(Serverliste.Prüfe().Select(f => (f, "", false)));
+        wrong.AddRange(Serverliste.Prüfe().Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
         Directory.Delete(mc, true);
         using var o = new StreamWriter(System.Console.OpenStandardOutput());
         o.WriteLine(wrong.Count == 0 ? "ALLES OK" : "FALSCH: " + string.Join("; ", wrong));

@@ -292,9 +292,9 @@ public partial class Hauptfenster : Window
     void EigenesProfil(object s, RoutedEventArgs e) => Formular(null, WVersion);
     /// <summary>Die Knöpfe beim Namen springen gleich zum passenden Schritt, der steht in ihrer Uid.</summary>
     void ProfilBearbeiten(object s, RoutedEventArgs e) => Formular(((Button)s).Tag is Karte k ? k.P : P, ((Button)s).Uid switch { "WVersion" => WVersion, "WLoader" => WLoader, _ => WDetails });
-    void Abbrechen(object s, RoutedEventArgs e) { if (schritt == WFrage) VorDieFrage(); else Zeig(alt != null && alt.Id == P?.Id ? PProfil : PListe); }
-    void ZurückGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage) VorDieFrage(); else Schritt(schritt == WDetails ? WLoader : schritt == WLoader ? WVersion : WNeu); }
-    void WeiterGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage) { VorDieFrage(); beiJa(); } else if (alt != null || schritt == WDetails) ProfilSpeichern(); else if (neueVersion != null) Schritt(schritt == WVersion ? WLoader : WDetails); }
+    void Abbrechen(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) VorDieFrage(); else Zeig(alt != null && alt.Id == P?.Id ? PProfil : PListe); }
+    void ZurückGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) VorDieFrage(); else Schritt(schritt == WDetails ? WLoader : schritt == WLoader ? WVersion : WNeu); }
+    void WeiterGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) { var tun = beiJa; VorDieFrage(); tun(); } else if (alt != null || schritt == WDetails) ProfilSpeichern(); else if (neueVersion != null) Schritt(schritt == WVersion ? WLoader : WDetails); }
 
     void Formular(Profil? p, FrameworkElement start)
     {
@@ -318,13 +318,13 @@ public partial class Hauptfenster : Window
     {
         schritt = neu;
         foreach (FrameworkElement x in Schritte.Children) x.Visibility = x == neu ? Visibility.Visible : Visibility.Collapsed;
-        DialogTitel.Text = (string)neu.Tag; Zurück.Content = neu == WFrage ? "Abbrechen" : "Zurück"; Fertig.IsDefault = neu != WFrage; Fertig.Content = neu == WFrage ? frageKnopf : alt != null ? "Speichern" : neu == WDetails ? "Profil erstellen" : "Weiter";
+        DialogTitel.Text = (string)neu.Tag; var frage = neu == WFrage || neu == WAbsturz; Zurück.Content = neu == WFrage ? "Abbrechen" : neu == WAbsturz ? "Schließen" : "Zurück"; Fertig.IsDefault = !frage; Fertig.Content = frage ? frageKnopf : alt != null ? "Speichern" : neu == WDetails ? "Profil erstellen" : "Weiter";
         Fuß.Visibility = neu == WNeu ? Visibility.Collapsed : Visibility.Visible; Zurück.Visibility = alt != null && neu == WVersion ? Visibility.Collapsed : Visibility.Visible; Fertig.Visibility = neu == WPakete || neu == WLauncher ? Visibility.Collapsed : Visibility.Visible;
         if (neu == WVersion) Zeige(); else if (neu == WLoader) ZeigeLoader(); else if (neu == WDetails) ZeigeDetails();
         if (ansicht != Dialog || SProfile.IsChecked != true) Zeig(Dialog);
         if (neu == WVersion) { Suche.Focus(); if (Liste.SelectedItem is { } da) Liste.ScrollIntoView(da); }
         if (neu == WDetails) { ProfilName.Focus(); ProfilName.SelectAll(); }
-        if (neu == WFrage) Zurück.Focus();
+        if (frage) Zurück.Focus();
         if (neu == WPakete) { PaketSuche.Focus(); ZeigePakete(); }
     }
 
@@ -334,10 +334,15 @@ public partial class Hauptfenster : Window
 
     void Frage(string titel, string text, string ja, Action tun)
     {
-        var (seite, sicht, stand) = (new[] { SStart, SProfile, SOptionen }.First(x => x.IsChecked == true), ansicht, schritt);
-        vorDieFrage = () => { if (sicht == Dialog) { Schritt(stand); return; } schritt = stand; ansicht = sicht; if (seite.IsChecked != true) seite.IsChecked = true; else Ordne(); };
-        beiJa = tun; frageKnopf = ja; WFrage.Tag = titel; WFrage.Text = text;
+        Unterbrich(); beiJa = tun; frageKnopf = ja; WFrage.Tag = titel; WFrage.Text = text;
         Schritt(WFrage);
+    }
+
+    /// <summary>Merkt sich, was gerade zu sehen ist, auch eine noch offene Rückfrage. vorDieFrage stellt es wieder her.</summary>
+    void Unterbrich()
+    {
+        var (seite, sicht, stand, ja, davor, knopf) = (new[] { SStart, SProfile, SOptionen, SGarderobe }.First(x => x.IsChecked == true), ansicht, schritt, beiJa, vorDieFrage, frageKnopf);
+        vorDieFrage = () => { (beiJa, vorDieFrage, frageKnopf) = (ja, davor, knopf); if (sicht == Dialog && seite == SProfile) { Schritt(stand); return; } schritt = stand; ansicht = sicht; if (seite.IsChecked != true) seite.IsChecked = true; else Ordne(); };
     }
 
     void VorDieFrage() => vorDieFrage();
