@@ -97,6 +97,7 @@ final class Dev implements Runnable {
             case "trage": o.kosmetik.choose(Integer.parseInt(c[1]), c.length > 2 ? c[2] : ""); break;
             case "sicht": o.emotes.view(Integer.parseInt(c[1])); break;
             case "befehl": { Wegpunkte.Punkt t = o.punkte.tod(); Befehl.run(o, String.join(" ", java.util.Arrays.copyOfRange(c, 1, c.length)).replace("%tod", t == null ? "~ ~ ~" : t.x + " " + t.y + " " + t.z)); break; }
+            case "skin": out("skin " + o.menu.kleider()); break;
             case "garderobe": out("garderobe umhang=" + flint.Hooks.cape + " welt=" + flint.Hooks.world + " " + o.kosmetik.state() + " uuid=" + o.game.uuid()); break;
             case "leute": out("leute " + o.leute.state()); break;
             case "emote": o.emotes.play(Integer.parseInt(c[1])); break;
