@@ -27,6 +27,7 @@ final class Sdl extends Platform {
     }
 
     @Override void ints(int pname, IntBuffer out) { GL11.glGetIntegerv(pname, out); }
+    @Override void floats(int pname, java.nio.FloatBuffer out) { GL11.glGetFloatv(pname, out); }
 
     @Override boolean event(Object event, int kind) {
         SDL_Event e = (SDL_Event) event;

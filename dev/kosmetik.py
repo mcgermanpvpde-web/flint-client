@@ -210,6 +210,7 @@ def main():
         z += ['', f'haustier {id_} {name} {gang}']
         for teil, punkt, formen in teile: z += [f'teil {teil} ' + ' '.join(map(n, punkt))] + [
             'quader ' + ' '.join(map(n, q[:6])) + ' ' + q[6] if len(q) == 7 else 'flaeche ' + ' '.join(n(v) for w in q[:3] for v in w) + f' {len(q[3][0])} ' + ' '.join(hex_(c) for r in q[3] for c in r) for q in formen]
+    with open(os.path.join(HIER, 'sumi.txt'), encoding='utf-8') as d: z += d.read().rstrip('\n').split('\n') # Hüte, Rückenstücke und bewegliche Flügel aus dem Sumi Client, siehe LICENSE_sumi
     ziel = os.path.join(HIER, '..', 'agent', 'src', 'main', 'resources', 'flint', 'kosmetik.txt')
     with open(ziel, 'w', encoding='utf-8', newline='\n') as d: d.write('\n'.join(z) + '\n')
     if len(sys.argv) > 1:

@@ -65,8 +65,16 @@ final class Dev implements Runnable {
                 Input.point(o, p[0] / o.w(), p[1] / o.h()); if (!c[0].equals("zeige")) { int b = c[0].equals("rechts") ? 1 : 0; o.button(b, true); o.button(b, false); } wait = System.currentTimeMillis() + 150; break; // das Menü baut sich im nächsten Bild neu auf
             }
             case "trage": o.kosmetik.choose(Integer.parseInt(c[1]), c.length > 2 ? c[2] : ""); break;
+            case "tiername": o.kosmetik.name(String.join(" ", java.util.Arrays.copyOfRange(c, 1, c.length))); break;
+            case "drehe": o.game.set(o.game.player, "yaw", ((Number) o.game.field(o.game.player, "yaw")).floatValue() + Float.parseFloat(c[1])); break; // Blick um so viel Grad nach rechts
             case "sicht": o.emotes.view(Integer.parseInt(c[1])); break;
             case "garderobe": out("garderobe umhang=" + flint.Hooks.cape + " welt=" + flint.Hooks.world + " " + o.kosmetik.state() + " uuid=" + o.game.uuid()); break;
+            case "hoer": o.leute.hear(java.util.Arrays.copyOfRange(c, 1, c.length)); break; // eine Zeile, als käme sie vom Vermittler
+            case "eigenbild": { // legt einen Umhang hin, wie ihn der Launcher schreibt, und trägt ihn
+                BufferedImage b = new BufferedImage(20, 32, BufferedImage.TYPE_INT_RGB);
+                for (int y = 0; y < 32; y++) for (int x = 0; x < 20; x++) { double d = Math.hypot(x - 9.5, y - 13.5); b.setRGB(x, y, d < 7 ? d < 4 ? 0xF04040 : 0xFFFFFF : x < 2 || x > 17 || y > 29 ? 0xFFD24A : 0x2050A0 + y * 3); }
+                ImageIO.write(b, "png", o.kosmetik.ownCape().toFile()); break;
+            }
             case "leute": out("leute " + o.leute.state()); break;
             case "emote": o.emotes.play(Integer.parseInt(c[1])); break;
             case "emotes": out("emotes geht=" + o.emotes.available() + " rad=" + o.emotes.open + " läuft=" + o.emotes.playing() + " " + o.emotes.state()); break;
