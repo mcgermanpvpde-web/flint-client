@@ -25,7 +25,7 @@ import org.lwjgl.opengl.GL13;
 
 /**
  * Umhang, Flügel und Haustier. Alles besteht aus einfarbigen Flächen, deshalb braucht es keine eigenen Texturen.
- * Die Auswahl steht in kosmetik.txt im Flint-Ordner. Launcher und Spiel schreiben sie beide, der andere übernimmt es sofort. Andere Spieler sehen nichts davon.
+ * Die Auswahl steht in kosmetik.txt im Flint-Ordner. Launcher und Spiel schreiben sie beide, der andere übernimmt es sofort. Wer es außer einem selbst sieht, regelt Leute.
  */
 final class Kosmetik {
     static final int UMHANG = 0, FLUEGEL = 1, HAUSTIER = 2;
@@ -40,7 +40,8 @@ final class Kosmetik {
 
     /** Je Art: Platz 0 ist "nichts" */
     private final List<List<Thing>> all = new ArrayList<>();
-    private final int[] chosen = new int[3];
+    private final Wearer me = new Wearer();
+    private final int[] chosen = me.chosen;
     private final Overlay o;
     private final Game g;
     private final Path file;
@@ -74,9 +75,10 @@ final class Kosmetik {
     /** Für die Tests */
     void choose(int kind, String id) { for (int i = 0; i < all.get(kind).size(); i++) if (all.get(kind).get(i).id.equals(id)) chosen[kind] = i; }
 
-    String state() { return label(0) + "/" + label(1) + "/" + label(2) + " gezeichnet=" + Arrays.toString(drawn) + (pet == null ? "" : String.format(" tier=%.1f", dist(pet, before))); }
+    String state() { return label(0) + "/" + label(1) + "/" + label(2) + " gezeichnet=" + Arrays.toString(drawn) + (me.pet == null ? "" : String.format(" tier=%.1f", dist(me.pet, me.before))); }
 
-    private Thing thing(int kind) { return chosen[kind] == 0 || !o.mods.kosmetik.on ? null : all.get(kind).get(chosen[kind]); }
+    /** Kennung des eigenen Stücks oder leer, auch wenn das Modul aus ist */
+    String worn(int kind) { Thing t = me.thing(kind); return t == null ? "" : t.id; }
 
     private void save() {
         StringBuilder b = new StringBuilder();
@@ -93,6 +95,8 @@ final class Kosmetik {
         long n = System.currentTimeMillis();
         if (n < nextLook) return;
         nextLook = n + 400;
+        me.elytra = elytra(g.player);
+        for (Leute.Mensch m : o.leute.all()) m.wearer.elytra = elytra(m.entity);
         try {
             lookSkin();
             long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
@@ -103,7 +107,6 @@ final class Kosmetik {
             System.arraycopy(neu, 0, chosen, 0, 3);
             seen = t;
         } catch (IOException e) { } // der Launcher schreibt gerade, beim nächsten Mal klappt es
-        elytra = String.valueOf(g.item("CHEST")).toLowerCase(java.util.Locale.ROOT).contains("elytra");
     }
 
     private long skinSeen = -1;
@@ -134,87 +137,108 @@ final class Kosmetik {
         skinSeen = t;
     }
 
+    private boolean elytra(Object who) { return String.valueOf(g.item(who, "CHEST")).toLowerCase(java.util.Locale.ROOT).contains("elytra"); }
+
     boolean available() { return Hooks.world || Hooks.cape; }
 
     // ---- Bewegung, einmal pro Frame ----
 
-    private boolean elytra;
-    private double[] before;
+    private float clock;
     private Object level;
-    private float back, fall, phase, clock;
-    private double[] spot;
-    private long nextSpot;
-    private final ArrayDeque<double[]> trail = new ArrayDeque<>();
-    private double[] pet;
-    private float petYaw, petStep, petMoves, lookYaw, lookPitch;
 
     void tick() {
         long n = System.nanoTime();
         float dt = Math.min(.1f, (n - last) / 1e9f);
         last = n; clock += dt;
         look();
-        double[] p = g.world ? g.position() : null;
-        if (p == null) { before = pet = null; return; }
-        if (level != g.level) { level = g.level; before = pet = null; }
-        if (before == null) before = p.clone();
-        double dx = p[0] - before[0], dy = p[1] - before[1], dz = p[2] - before[2], far = Math.sqrt(dx * dx + dz * dz);
-        before = p.clone();
-        if (far > 8) pet = null;
-        else if (dt > 0) { // die Position springt 20-mal in der Sekunde, geglättet wird daraus Tempo
-            float k = 1 - (float) Math.exp(-dt * 5);
-            back += ((float) (far / dt) - back) * k; fall += ((float) (-dy / dt) - fall) * k; phase += far * 3;
-        }
-        Thing t = thing(HAUSTIER);
-        if (t != null) follow(t, p, dt);
-        else pet = null;
+        boolean moved = level != g.level; level = g.level;
+        if (moved) me.before = me.pet = null;
+        me.tick(g.world ? g.player : null, dt);
+        for (Leute.Mensch m : o.leute.all()) { if (moved) m.wearer.before = m.wearer.pet = null; m.wearer.tick(m.entity, dt); }
     }
 
-    /** Ein Platz mit Boden neben dem Spieler, möglichst rechts vorn, damit man das Tier auch selbst sieht. Muss von hier aus frei erreichbar sein. */
-    private double[] beside(double[] p, double rx, double rz, double fx, double fz) {
-        for (double[] w : new double[][] {{1.35, .9}, {-1.35, .9}, {1.3, -.3}, {-1.3, -.3}}) {
-            double x = p[0] + rx * w[0] + fx * w[1], z = p[2] + rz * w[0] + fz * w[1];
-            for (double up : new double[] {0, .5, 1, -.5, -1}) {
-                double y = p[1] + up + .02;
-                if (!Boolean.TRUE.equals(g.free(x, y, z, .25, .7)) || !Boolean.FALSE.equals(g.free(x, y - .4, z, .1, .3))) continue;
-                if (Boolean.TRUE.equals(g.free((x + p[0]) / 2, Math.max(y, p[1] + .02), (z + p[2]) / 2, .2, .7))) return new double[] {x, y - .02, z};
+    /** Ein Spieler mit dem, was er trägt, und seinem Tier */
+    final class Wearer {
+        private final int[] chosen = new int[3];
+        private boolean elytra;
+        private double[] before;
+        private float back, fall, phase;
+        private double[] spot;
+        private long nextSpot;
+        private final ArrayDeque<double[]> trail = new ArrayDeque<>();
+        private double[] pet;
+        private float petYaw, petStep, petMoves, lookYaw, lookPitch;
+
+        private Thing thing(int kind) { return chosen[kind] == 0 || !o.mods.kosmetik.on ? null : all.get(kind).get(chosen[kind]); }
+
+        /** Kennt diese Fassung das Stück nicht, bleibt der Platz leer. */
+        void wear(int kind, String id) { int n = 0; for (int i = 1; i < all.get(kind).size(); i++) if (all.get(kind).get(i).id.equals(id)) n = i; if (kind == HAUSTIER && n != chosen[kind]) pet = null; chosen[kind] = n; }
+
+        String label() { return all.get(0).get(chosen[0]).name + "/" + all.get(1).get(chosen[1]).name + "/" + all.get(2).get(chosen[2]).name; }
+
+        void tick(Object who, float dt) {
+            double[] p = who == null ? null : g.position(who);
+            if (p == null) { before = pet = null; return; }
+            if (before == null) before = p.clone();
+            double dx = p[0] - before[0], dy = p[1] - before[1], dz = p[2] - before[2], far = Math.sqrt(dx * dx + dz * dz);
+            before = p.clone();
+            if (far > 8) pet = null;
+            else if (dt > 0) { // die Position springt 20-mal in der Sekunde, geglättet wird daraus Tempo
+                float k = 1 - (float) Math.exp(-dt * 5);
+                back += ((float) (far / dt) - back) * k; fall += ((float) (-dy / dt) - fall) * k; phase += far * 3;
             }
+            Thing t = thing(HAUSTIER);
+            if (t != null) follow(t, p, dt);
+            else pet = null;
         }
-        return null;
+
+        /** Ein Platz mit Boden neben dem Spieler, möglichst rechts vorn, damit man das Tier auch selbst sieht. Muss von hier aus frei erreichbar sein. */
+        private double[] beside(double[] p, double rx, double rz, double fx, double fz) {
+            for (double[] w : new double[][] {{1.35, .9}, {-1.35, .9}, {1.3, -.3}, {-1.3, -.3}}) {
+                double x = p[0] + rx * w[0] + fx * w[1], z = p[2] + rz * w[0] + fz * w[1];
+                for (double up : new double[] {0, .5, 1, -.5, -1}) {
+                    double y = p[1] + up + .02;
+                    if (!Boolean.TRUE.equals(g.free(x, y, z, .25, .7)) || !Boolean.FALSE.equals(g.free(x, y - .4, z, .1, .3))) continue;
+                    if (Boolean.TRUE.equals(g.free((x + p[0]) / 2, Math.max(y, p[1] + .02), (z + p[2]) / 2, .2, .7))) return new double[] {x, y - .02, z};
+                }
+            }
+            return null;
+        }
+
+        /** Wer läuft, geht neben dem Spieler, und wo es eng ist, auf dessen Weg hinterher. So bleibt das Tier auf dem Boden und nicht in Wänden. Wer fliegt, schwebt neben der Schulter. */
+        private void follow(Thing t, double[] p, float dt) {
+            double yaw = Math.toRadians(p[3]), rx = -Math.cos(yaw), rz = -Math.sin(yaw), fx = -Math.sin(yaw), fz = Math.cos(yaw); // rechts und vorn
+            if (pet == null || dist(pet, p) > 14) { pet = new double[] {p[0] + rx * 1.3 + fx * .6, p[1] + (t.flies ? 1.3 : 0), p[2] + rz * 1.3 + fz * .6}; trail.clear(); petYaw = (float) p[3]; }
+            double ox = pet[0], oz = pet[2];
+            if (t.flies) {
+                double k = 1 - Math.exp(-dt * 3.2);
+                pet[0] += (p[0] + rx * 1.25 + fx * .55 - pet[0]) * k; pet[2] += (p[2] + rz * 1.25 + fz * .55 - pet[2]) * k; pet[1] += (p[1] + 1.25 + .12 * Math.sin(clock * 2.1) - pet[1]) * k;
+                trail.clear();
+            } else {
+                double[] end = trail.isEmpty() ? pet : trail.peekLast();
+                if (dist(end, p) > .2) trail.addLast(new double[] {p[0], p[1], p[2]});
+                double way = 0; double[] a = p;
+                for (java.util.Iterator<double[]> i = trail.descendingIterator(); i.hasNext(); ) { double[] b = i.next(); if (way > 1.7) i.remove(); else { way += dist(a, b); a = b; } }
+                long now = System.currentTimeMillis();
+                if (now >= nextSpot) { nextSpot = now + 100; double[] s = beside(p, rx, rz, fx, fz); if (s == null || spot == null || dist(s, spot) > .7 || dist(spot, p) > 2.2) spot = s; } // bleibt sitzen, wenn sich der Spieler nur umsieht
+                double[] to = spot != null ? spot : way > 1.7 ? trail.peekFirst() : pet;
+                double far = Math.hypot(to[0] - pet[0], to[2] - pet[2]), go = far < .05 ? 0 : Math.min(far, Math.max(1.2, far * 4.5) * dt);
+                if (go > 0) { pet[0] += (to[0] - pet[0]) * go / far; pet[2] += (to[2] - pet[2]) * go / far; }
+                pet[1] += (to[1] - pet[1]) * (1 - Math.exp(-dt * 12));
+            }
+            double mx = pet[0] - ox, mz = pet[2] - oz, moved = Math.sqrt(mx * mx + mz * mz), tx = p[0] - pet[0], tz = p[2] - pet[2], near = Math.sqrt(tx * tx + tz * tz);
+            petStep += moved * 7; petMoves += (Math.min(1, (float) (moved / Math.max(.001, dt)) / 2.5f) - petMoves) * (1 - (float) Math.exp(-dt * 10));
+            float to = t.flies ? (float) p[3] : petMoves > .15 ? (float) Math.toDegrees(Math.atan2(-mx, mz)) : petYaw;
+            if (!t.flies && petMoves <= .15 && Math.abs(wrap((float) Math.toDegrees(Math.atan2(-tx, tz)) - petYaw)) > 70) to = (float) Math.toDegrees(Math.atan2(-tx, tz)); // dreht sich zum Spieler
+            petYaw += wrap(to - petYaw) * (1 - (float) Math.exp(-dt * 7));
+            boolean watch = !t.flies && near > .5;
+            float k = 1 - (float) Math.exp(-dt * 6);
+            lookYaw += ((watch ? Math.max(-60, Math.min(60, wrap((float) Math.toDegrees(Math.atan2(-tx, tz)) - petYaw))) : 12 * sin(clock * .13f)) - lookYaw) * k;
+            lookPitch += ((watch ? (float) Math.toDegrees(Math.atan2(p[1] + 1.5 - pet[1] - .4, near)) * .8f : 0) - lookPitch) * k;
+        }
     }
 
-    /** Wer läuft, geht neben dem Spieler, und wo es eng ist, auf dessen Weg hinterher. So bleibt das Tier auf dem Boden und nicht in Wänden. Wer fliegt, schwebt neben der Schulter. */
-    private void follow(Thing t, double[] p, float dt) {
-        double yaw = Math.toRadians(p[3]), rx = -Math.cos(yaw), rz = -Math.sin(yaw), fx = -Math.sin(yaw), fz = Math.cos(yaw); // rechts und vorn
-        if (pet == null || dist(pet, p) > 14) { pet = new double[] {p[0] + rx * 1.3 + fx * .6, p[1] + (t.flies ? 1.3 : 0), p[2] + rz * 1.3 + fz * .6}; trail.clear(); petYaw = (float) p[3]; }
-        double ox = pet[0], oz = pet[2];
-        if (t.flies) {
-            double k = 1 - Math.exp(-dt * 3.2);
-            pet[0] += (p[0] + rx * 1.25 + fx * .55 - pet[0]) * k; pet[2] += (p[2] + rz * 1.25 + fz * .55 - pet[2]) * k; pet[1] += (p[1] + 1.25 + .12 * Math.sin(clock * 2.1) - pet[1]) * k;
-            trail.clear();
-        } else {
-            double[] end = trail.isEmpty() ? pet : trail.peekLast();
-            if (dist(end, p) > .2) trail.addLast(new double[] {p[0], p[1], p[2]});
-            double way = 0; double[] a = p;
-            for (java.util.Iterator<double[]> i = trail.descendingIterator(); i.hasNext(); ) { double[] b = i.next(); if (way > 1.7) i.remove(); else { way += dist(a, b); a = b; } }
-            long now = System.currentTimeMillis();
-            if (now >= nextSpot) { nextSpot = now + 100; double[] s = beside(p, rx, rz, fx, fz); if (s == null || spot == null || dist(s, spot) > .7 || dist(spot, p) > 2.2) spot = s; } // bleibt sitzen, wenn sich der Spieler nur umsieht
-            double[] to = spot != null ? spot : way > 1.7 ? trail.peekFirst() : pet;
-            double far = Math.hypot(to[0] - pet[0], to[2] - pet[2]), go = far < .05 ? 0 : Math.min(far, Math.max(1.2, far * 4.5) * dt);
-            if (go > 0) { pet[0] += (to[0] - pet[0]) * go / far; pet[2] += (to[2] - pet[2]) * go / far; }
-            pet[1] += (to[1] - pet[1]) * (1 - Math.exp(-dt * 12));
-        }
-        double mx = pet[0] - ox, mz = pet[2] - oz, moved = Math.sqrt(mx * mx + mz * mz), tx = p[0] - pet[0], tz = p[2] - pet[2], near = Math.sqrt(tx * tx + tz * tz);
-        petStep += moved * 7; petMoves += (Math.min(1, (float) (moved / Math.max(.001, dt)) / 2.5f) - petMoves) * (1 - (float) Math.exp(-dt * 10));
-        float to = t.flies ? (float) p[3] : petMoves > .15 ? (float) Math.toDegrees(Math.atan2(-mx, mz)) : petYaw;
-        if (!t.flies && petMoves <= .15 && Math.abs(wrap((float) Math.toDegrees(Math.atan2(-tx, tz)) - petYaw)) > 70) to = (float) Math.toDegrees(Math.atan2(-tx, tz)); // dreht sich zum Spieler
-        petYaw += wrap(to - petYaw) * (1 - (float) Math.exp(-dt * 7));
-        boolean watch = !t.flies && near > .5;
-        float k = 1 - (float) Math.exp(-dt * 6);
-        lookYaw += ((watch ? Math.max(-60, Math.min(60, wrap((float) Math.toDegrees(Math.atan2(-tx, tz)) - petYaw))) : 12 * sin(clock * .13f)) - lookYaw) * k;
-        lookPitch += ((watch ? (float) Math.toDegrees(Math.atan2(p[1] + 1.5 - pet[1] - .4, near)) * .8f : 0) - lookPitch) * k;
-    }
-
-    private static double dist(double[] a, double[] b) { double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
+    static double dist(double[] a, double[] b) { double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
 
     private static float wrap(float a) { return ((a + 180) % 360 + 360) % 360 - 180; }
 
@@ -224,11 +248,15 @@ final class Kosmetik {
 
     /** Statt oder nach dem Umhang des Spiels. Das Koordinatensystem ist das des Spielermodells: 1 = ein Block, y nach unten, vorn ist -z. true = Minecrafts Umhang weglassen. */
     boolean cape(Object pose, Object out, int light, Object who) {
-        Thing cape = thing(UMHANG), wings = thing(FLUEGEL);
-        if (cape == null && wings == null || !o.emotes.own(who) || Boolean.TRUE.equals(g.call(g.player, "invisible"))) return false;
-        if (elytra) return false;
-        Draw d = new Draw(pose, out, light);
-        float[] m = scale(d.start, 1 / 16f), body = o.emotes.body();
+        boolean own = o.emotes.own(who);
+        Leute.Mensch m0 = own ? null : o.leute.find(who);
+        if (!own && m0 == null) return false;
+        Wearer w0 = own ? me : m0.wearer; Object entity = own ? g.player : m0.entity;
+        Thing cape = w0.thing(UMHANG), wings = w0.thing(FLUEGEL);
+        if (cape == null && wings == null || w0.elytra || Boolean.TRUE.equals(g.call(entity, "invisible"))) return false;
+        float back = w0.back, fall = w0.fall, phase = w0.phase;
+        Draw d = new Draw(pose, out, light, entity);
+        float[] m = scale(d.start, 1 / 16f), body = own ? o.emotes.body() : m0.play.body;
         if (body != null) m = mul(mul(mul(move(m, body[3], body[4], body[5]), turn(2, body[2])), turn(1, body[1])), turn(0, body[0]));
         float speed = Math.min(1, back / 6), wave = sin(clock * .32f) * 2 + speed * 5 * sin(phase * .09f);
         if (cape != null) d.add(cape.mesh, mul(move(m, 0, 0, 2.1f), turn(0, rad(6 + speed * 48 + Math.max(-4, Math.min(70, fall * 6)) + wave))));
@@ -243,11 +271,17 @@ final class Kosmetik {
 
     /** Beim Zeichnen der Welt, Nullpunkt ist die Kamera. cam ist nur bis 1.13 bekannt, danach kommt sie aus dem Spiel. */
     void world(Object pose, Object out, double[] cam) {
-        Thing t = thing(HAUSTIER);
-        if (t == null || pet == null) return;
         if (cam == null) cam = g.cameraPosition();
         if (cam == null) return;
-        Draw d = new Draw(pose, out, pose == null ? 0 : g.packedLight());
+        pet(me, g.player, pose, out, cam);
+        for (Leute.Mensch m : o.leute.all()) if (!Boolean.TRUE.equals(g.call(m.entity, "invisible"))) pet(m.wearer, m.entity, pose, out, cam);
+    }
+
+    private void pet(Wearer w, Object who, Object pose, Object out, double[] cam) {
+        Thing t = w.thing(HAUSTIER); double[] pet = w.pet;
+        if (t == null || pet == null || who == null || dist(pet, cam) > 64) return;
+        float petYaw = w.petYaw, petStep = w.petStep, petMoves = w.petMoves, lookYaw = w.lookYaw, lookPitch = w.lookPitch;
+        Draw d = new Draw(pose, out, pose == null ? 0 : g.packedLight(who), who);
         boolean penguin = t.parts.size() > 4 && !t.flies && t.parts.get(2).name.startsWith("fluegel");
         float[] m = mul(move(d.start, (float) (pet[0] - cam[0]), (float) (pet[1] - cam[1]), (float) (pet[2] - cam[2])), turn(1, rad(180 - petYaw)));
         m = scale(m, (t.flies ? .6f : .68f) / 16);
@@ -274,10 +308,10 @@ final class Kosmetik {
 
     /** Die Zeichenwege: bis 1.14 direkt OpenGL, bis 1.21.8 ein VertexConsumer, danach sammelt das Spiel Aufträge und ruft später zurück. Gefunden wird alles an den Typen, die Namen wechseln zu oft. */
     private final class Draw {
-        final Object pose, out; final int light; final float[] start;
+        final Object pose, out, who; final int light; final float[] start;
         final List<Mesh> meshes = new ArrayList<>(8); final List<float[]> at = new ArrayList<>(8);
 
-        Draw(Object pose, Object out, int light) { this.pose = pose; this.out = out; this.light = light; start = pose == null ? new float[] {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1} : matrix(g.call(pose, "last")); }
+        Draw(Object pose, Object out, int light, Object who) { this.who = who; this.pose = pose; this.out = out; this.light = light; start = pose == null ? new float[] {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1} : matrix(g.call(pose, "last")); }
 
         void add(Mesh mesh, float[] m) { meshes.add(mesh); at.add(m); }
 
@@ -313,7 +347,7 @@ final class Kosmetik {
         }
 
         void direct() {
-            float bright = .25f + .75f * g.brightness();
+            float bright = .25f + .75f * g.brightness(who);
             float[] q = new float[12];
             GL11.glPushAttrib(0x00002000 | 0x00000001 | 0x00040000 | 0x00000008); // ENABLE, CURRENT, TEXTURE, POLYGON
             GL13.glActiveTexture(0x84C1); GL11.glDisable(0x0DE1); GL13.glActiveTexture(0x84C0); GL11.glDisable(0x0DE1); // Lichtkarte und Textur aus

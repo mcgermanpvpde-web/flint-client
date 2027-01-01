@@ -39,8 +39,59 @@ public partial class Hauptfenster
         return b;
     }
 
+    Teilen teilen = new();
+
+    Dictionary<string, Panel> WerRegale => new() { ["umhang"] = WerUmhang, ["fluegel"] = WerFlügel, ["haustier"] = WerHaustier };
+
+    void MerkeTeilen() { try { teilen.Merke(data); FreundMeldung.Text = ""; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { FreundMeldung.Text = "Das ließ sich nicht speichern: " + e.Message; } }
+
+    /// <summary>Wer was sieht. Ohne Vermittler gibt es nichts auszuwählen.</summary>
+    void ZeigeTeilen()
+    {
+        if (Core.Vermittler == "") return;
+        teilen = Teilen.Lies(data); TeilenTeil.Visibility = Visibility.Visible;
+        FlintHinweis.Text = "Läuft Minecraft gerade, wechseln die Sachen dort sofort mit. Daneben stellst du ein, wer sie sieht. Deine Emotes sehen alle, die Flint haben.";
+        foreach (var (art, regal) in WerRegale)
+        {
+            regal.Children.Clear(); regal.IsEnabled = teilen.An;
+            foreach (var (id, name) in Teilen.Stufen) { var b = Wahl("wer" + art, name, teilen.Wer[art] == id, () => { teilen.Wer[art] = id; MerkeTeilen(); }); System.Windows.Automation.AutomationProperties.SetName(b, $"{art}: {name}"); regal.Children.Add(b); }
+        }
+        NetzAn.IsChecked = teilen.An; ZeigeFreunde();
+    }
+
+    void ZeigeFreunde()
+    {
+        Freunde.Children.Clear();
+        foreach (var f in teilen.Freunde)
+        {
+            var b = new Button { Content = f + "  ×", ToolTip = f + " entfernen", Margin = new(0, 0, 6, 6) };
+            b.Click += (_, _) => { teilen.Freunde.Remove(f); MerkeTeilen(); ZeigeFreunde(); };
+            Freunde.Children.Add(b);
+        }
+    }
+
+    void FreundGetippt(object s, TextChangedEventArgs e) => FreundHinweis.Visibility = FreundName.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+
+    void FreundTaste(object s, System.Windows.Input.KeyEventArgs e) { if (e.Key == System.Windows.Input.Key.Enter) FreundGeklickt(s, e); }
+
+    void FreundGeklickt(object s, RoutedEventArgs e)
+    {
+        var name = FreundName.Text.Trim();
+        if (name.Length is < 3 or > 16 || name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '_'))) { FreundMeldung.Text = "Ein Minecraft-Name hat 3 bis 16 Buchstaben, Ziffern oder Unterstriche."; return; }
+        if (!teilen.Freunde.Contains(name, StringComparer.OrdinalIgnoreCase)) teilen.Freunde.Add(name);
+        FreundName.Text = ""; MerkeTeilen(); ZeigeFreunde();
+    }
+
+    void NetzGeklickt(object s, RoutedEventArgs e)
+    {
+        var an = NetzAn.IsChecked == true; if (an == teilen.An) return;
+        teilen.An = an; MerkeTeilen(); foreach (var r in WerRegale.Values) r.IsEnabled = an;
+        if (an && spiele > 0 && FreundMeldung.Text == "") FreundMeldung.Text = "Gilt spätestens, wenn du Minecraft neu startest.";
+    }
+
     void ZeigeRegale()
     {
+        ZeigeTeilen();
         foreach (var (art, regal) in Regale)
         {
             regal.Children.Clear();

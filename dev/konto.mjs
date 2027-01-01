@@ -1,6 +1,6 @@
 // Prüft die Anmeldung mit einem nachgebauten Microsoft, Xbox und Mojang. Braucht einen eigenen Bau (Fassung 0.0.0), nur der kennt --anmeldung.
 // node dev/konto.mjs <FlintClient.exe> <Wegwerf-Ordner>
-import http from 'node:http'; import assert from 'node:assert'; import crypto from 'node:crypto'; import { spawn } from 'node:child_process'; import { rmSync, readFileSync, existsSync } from 'node:fs';
+import http from 'node:http'; import assert from 'node:assert'; import crypto from 'node:crypto'; import { spawn } from 'node:child_process'; import { rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'; import { zertifikat } from '../vermittler/test/hilfe.mjs';
 export const ID = '0123456789abcdef0123456789abcdef', NAME = 'FlintTest';
 /** Der falsche Dienst. s steuert ihn: xerr, stand403, besitz, profil, gilt, aus, abgelaufen, abbruch. kleider: { skins, capes } wie bei Mojang, bilder: Name -> PNG. */
 export async function dienst(s) {
@@ -30,6 +30,7 @@ export async function dienst(s) {
     assert.equal(host, 'api.minecraftservices.com');
     if (weg == 'authentication/login_with_xbox') { assert.deepEqual(j, { identityToken: 'XBL3.0 x=wer;xsts' }); return s.stand403 ? json({ errorMessage: 'Invalid app registration' }, 403) : json({ access_token: 'spiel' + merk.nr, expires_in: s.gilt ?? 86400 }); }
     assert.equal(q.headers.authorization, 'Bearer spiel' + merk.nr);
+    if (weg == 'player/certificates') { assert.equal(q.method, 'POST'); assert.equal(q.headers['content-length'], '0'); return s.ausweis ? json(s.ausweis) : json({}, 404); }
     if (weg == 'entitlements/mcstore') return json({ items: (s.besitz ?? ['product_minecraft', 'game_minecraft']).map(name => ({ name })) });
     if (weg == 'minecraft/profile') return s.profil === false ? json({ error: 'NOT_FOUND' }, 404) : json({ id: ID, name: NAME, ...s.kleider });
     if (weg == 'minecraft/profile/skins') { // ein Formular mit Armbreite und Bild, so will es Mojang
@@ -71,5 +72,10 @@ if (process.argv[1].endsWith('konto.mjs')) {
     const z = await lauf(); assert.equal(z[0], 'FEHLER'); assert.match(z[1], wort); assert(!existsSync(key));
   }
   neu(); setze({ besitz: ['product_game_pass_pc'] }); merk.anfragen.push = Array.prototype.push; assert.equal((await lauf())[0], 'KONTO', 'Game Pass');
+  console.log('Ausweis für den Vermittler, so wie Mojang ihn liefert'); neu(); setze({}); const id = '0123456789abcdef0123456789abcdef', z = zertifikat(id, { bis: 1893456000123 }), pem = (art, b) => `-----BEGIN RSA ${art} KEY-----\n${b.match(/.{1,76}/g).join('\n')}\n-----END RSA ${art} KEY-----\n`;
+  s.ausweis = { keyPair: { privateKey: pem('PRIVATE', z.privat), publicKey: pem('PUBLIC', z.key) }, publicKeySignature: 'alt', publicKeySignatureV2: z.sig, expiresAt: '2030-01-01T00:00:00.123987654Z', refreshedAfter: '2029-12-31T00:00:00Z' };
+  const mit = async () => (await flint(exe, ['--anmeldung', url, '--konto', '--data', ordner, '--vermittler', 'wss://test']))[1];
+  assert.deepEqual(await mit(), ['AUSWEIS', ['wss://test', id, z.bis, z.key, z.privat, z.sig].join('|')]);
+  writeFileSync(ordner + '/teilen.txt', 'netz=aus\n'); assert.equal((await mit())[1] ?? '', '', 'abgeschaltet'); rmSync(ordner + '/teilen.txt'); delete s.ausweis; assert.equal((await mit())[1] ?? '', '', 'Mojang liefert nichts');
   neu(); console.log('ALLES OK'); srv.close();
 }

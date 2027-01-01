@@ -4,7 +4,7 @@ import flint.Hooks;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-/** Emotes: das Auswahlrad und die Bewegungen. Sie drehen nur das Modell des eigenen Spielers, andere Spieler sehen sie nicht. */
+/** Emotes: das Auswahlrad und die Bewegungen. Sie drehen nur das Modell. Andere sehen sie, wenn sie auch Flint haben, siehe Leute. */
 final class Emotes {
     /** Körperteile, danach zwei Gruppen: WAIST dreht alles über der Hüfte, ROOT die ganze Figur. */
     private static final int HEAD = 0, BODY = 1, RA = 2, LA = 3, RL = 4, LL = 5, WAIST = 6, ROOT = 7;
@@ -14,9 +14,28 @@ final class Emotes {
     private static final float HIP = 12, IN = .18f, OUT = .25f;
 
     /** Setzt je Teil Drehung x, y, z in Grad und Verschiebung x, y, z. t läuft in Sekunden. */
-    private interface Move { void at(float t, float[][] p); }
+    interface Move { void at(float t, float[][] p); }
 
-    private static final class Emote {
+    /** Was ein Spieler gerade macht */
+    static final class Play {
+        Emote now; float time, weight; boolean stopping; private long start; float[][] pose = new float[8][6];
+        /** Wie der Oberkörper zuletzt stand, damit Umhang und Flügel jede Bewegung mitmachen: Drehung, Drehpunkt */
+        float[] body;
+
+        void begin(Emote e, float at) { now = e; time = at; stopping = false; }
+
+        /** false = vorbei */
+        boolean move(float dt) {
+            time += dt;
+            if (now.secs > 0 && time >= now.secs) { time = now.secs; stopping = true; }
+            weight = Math.max(0, Math.min(1, weight + (stopping ? -dt / OUT : dt / IN)));
+            if (stopping && weight == 0) { now = null; return false; }
+            pose = Emotes.pose(now, time);
+            return true;
+        }
+    }
+
+    static final class Emote {
         /** secs = 0: läuft, bis man sich bewegt. look: Der Kopf folgt weiter dem Blick. */
         final String name; final float secs; final boolean look; final Move move;
         Emote(String name, float secs, boolean look, Move move) { this.name = name; this.secs = secs; this.look = look; this.move = move; }
@@ -91,12 +110,11 @@ final class Emotes {
     private long openedAt, previewAt, last = System.nanoTime();
     private double openX, openY;
     private final float[] hot = new float[ALL.length];
-    private Emote now, preview;
-    private float time, weight, previewTime;
-    private boolean stopping;
-    private float[][] pose = new float[8][6];
+    private final Play me = new Play();
+    private Emote preview;
+    private float previewTime;
     private double[] start;
-    private Object camera, ownModel;
+    private Object camera;
     private int self, posed;
     /** Modelle teilen sich alle Spieler. Was gerade verstellt ist, kommt vor der nächsten Figur zurück: [Teil][Achse], Stelle 6 ist die Hutschicht. */
     private final Map<Object, float[][]> changed = new IdentityHashMap<>();
@@ -111,14 +129,22 @@ final class Emotes {
 
     // ---- Ablauf ----
 
-    void play(int i) { now = ALL[i]; time = 0; stopping = false; start = g.position(); if (view() == 0) { camera = g.field(g.options, "camera"); view(2); } }
+    void play(int i) { me.begin(ALL[i], 0); o.leute.emote(ALL[i].name); start = g.position(); if (view() == 0) { camera = g.field(g.options, "camera"); view(2); } }
 
-    void stop() { stopping = now != null; }
+    void stop() { if (me.now == null || me.stopping) return; me.stopping = true; o.leute.emote("-"); }
+
+    /** Ein anderer Spieler macht seit secs Sekunden dieses Emote. Dieselbe Nachricht kommt auch, wenn er sich nur umzieht. */
+    void other(Play p, String name, float secs) {
+        long at = System.currentTimeMillis() - (long) (secs * 1000);
+        if (name.equals("-")) { p.stopping = true; p.start = 0; return; }
+        if (Math.abs(at - p.start) < 1500 && (p.now == null || p.now.name.equals(name))) return;
+        for (Emote e : ALL) if (e.name.equals(name) && (e.secs == 0 || secs < e.secs)) { p.begin(e, Math.max(0, secs)); p.start = at; }
+    }
 
     /** Für die Tests: wie oft das eigene Modell verstellt wurde und aus welcher Sicht man schaut */
     String state() { return "modelle=" + posed + " sicht=" + view(); }
 
-    String playing() { return now == null ? null : now.name; }
+    String playing() { return me.now == null ? null : me.now.name; }
 
     /** 0 = aus den Augen, 1 = von hinten, 2 = von vorn */
     private int view() { Object c = g.field(g.options, "camera"); return c instanceof Enum ? ((Enum<?>) c).ordinal() : c instanceof Integer ? (Integer) c : 0; }
@@ -133,18 +159,15 @@ final class Emotes {
         if (open && (!g.world || g.screen != null)) o.toggleWheel(false);
         Object id = g.world ? g.call(g.player, "getId") : null;
         self = id instanceof Integer ? (Integer) id : -1;
-        if (!g.world) ownModel = null;
-        if (now == null) return;
-        if (!g.world) { if (camera != null) view(0); now = null; camera = null; weight = 0; return; }
+        for (Leute.Mensch m : o.leute.all()) if (m.play.now != null) m.play.move(dt);
+        if (me.now == null) return;
+        if (!g.world) { if (camera != null) view(0); stop(); me.now = null; camera = null; me.weight = 0; return; }
         double[] p = g.position();
         boolean first = view() == 0; // mit F5 zurück in die eigenen Augen
-        if (first || p == null || start == null || Math.abs(p[0] - start[0]) + Math.abs(p[1] - start[1]) + Math.abs(p[2] - start[2]) > .3 || moving() || Boolean.TRUE.equals(g.pressed("sneak")) || !o.mods.emotes.on) stopping = true;
+        if (first || p == null || start == null || Math.abs(p[0] - start[0]) + Math.abs(p[1] - start[1]) + Math.abs(p[2] - start[2]) > .3 || moving() || Boolean.TRUE.equals(g.pressed("sneak")) || !o.mods.emotes.on) stop();
         if (first) camera = null;
-        time += dt;
-        if (now.secs > 0 && time >= now.secs) { time = now.secs; stopping = true; }
-        weight = Math.max(0, Math.min(1, weight + (stopping ? -dt / OUT : dt / IN)));
-        if (first || stopping && weight == 0) { if (camera != null) view(0); camera = null; now = null; weight = 0; return; }
-        pose = pose(now, time);
+        if (first) { me.now = null; me.weight = 0; }
+        else if (!me.move(dt)) { if (camera != null) view(0); camera = null; o.leute.emote("-"); }
     }
 
     /** Auch wer gegen eine Wand läuft, will weg. Andere Tasten als die üblichen erkennt die Position. */
@@ -157,10 +180,12 @@ final class Emotes {
             if (old != null) for (int i = 0; i < 7; i++) { Object part = g.field(model, i < 6 ? PARTS[i] : "hat"); if (part != null && old[i] != null) write(part, old[i]); }
             return;
         }
-        if (!own(who)) return;
-        ownModel = model;
-        if (now == null) return;
-        boolean entity = who == g.player;
+        boolean own = own(who);
+        Leute.Mensch m = own ? null : o.leute.find(who);
+        if (!own && m == null) return;
+        Play p = own ? me : m.play;
+        if (p.now == null || !own && !o.mods.emotes.on) { Object b = g.field(model, "body"); p.body = b == null ? null : read(b); return; }
+        boolean entity = own ? who == g.player : who == m.entity;
         Object[] part = new Object[7];
         for (int i = 0; i < 6; i++) if ((part[i] = g.field(model, PARTS[i])) == null) return;
         if (entity) part[6] = g.field(model, "hat"); // ab 1.21.2 hängt sie am Kopf
@@ -168,7 +193,7 @@ final class Emotes {
         for (int i = 0; i < 7; i++) if (part[i] != null) old[i] = read(part[i]);
         changed.put(model, old); posed++;
         float[] v = new float[6];
-        for (int i = 0; i < 6; i++) { place(i, old[i], pose, weight, now.look, v); write(part[i], v); if (i == 0 && part[6] != null) write(part[6], v); }
+        for (int i = 0; i < 6; i++) { place(i, old[i], p.pose, p.weight, p.now.look, v); write(part[i], v); if (i == BODY) p.body = v.clone(); if (i == 0 && part[6] != null) write(part[6], v); }
     }
 
     /** Ist das der eigene Spieler oder sein Zustand? */
@@ -178,8 +203,7 @@ final class Emotes {
         return id instanceof Integer && (Integer) id == self;
     }
 
-    /** Wie der Oberkörper gerade steht, damit Umhang und Flügel jede Bewegung mitmachen: Drehung, Drehpunkt */
-    float[] body() { Object b = g.field(ownModel, "body"); return b == null ? null : read(b); }
+    float[] body() { return me.body; }
 
     private float[] read(Object part) { float[] v = new float[6]; for (int a = 0; a < 6; a++) v[a] = (Float) g.field(part, AXES[a]); return v; }
 
@@ -282,7 +306,7 @@ final class Emotes {
         if (e != null && e.secs > 0 && previewTime > e.secs + .4f) previewTime = 0;
         figure.set(figure(e == null ? new float[8][6] : pose(e, e.secs > 0 ? Math.min(e.secs, previewTime) : previewTime), e == null ? 1 : Math.min(1, previewTime / IN)));
         gl.draw(figure, cx - FW * s / 2f, cy - FH * s / 2f - 3 * s, FW * s, FH * s, fade);
-        String text = e != null ? "Klicken zum Starten" : now != null ? "Mitte: Aufhören" : "Wähle ein Emote";
+        String text = e != null ? "Klicken zum Starten" : me.now != null ? "Mitte: Aufhören" : "Wähle ein Emote";
         if (!text.equals(titleShown)) { titleShown = text; Canvas c = new Canvas(120, 9); c.center(text, 60, 0, 0xFFFFFF); title.set(c); }
         gl.draw(title, cx - 60 * s, cy - (RY + TH / 2 + 15) * s, 120 * s, 9 * s, fade);
     }

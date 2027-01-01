@@ -105,7 +105,7 @@ final class Modules {
         rain = mod(SICHT, "rain", "Kein Regen", "Blendet Regen und Schnee nur für dich aus", false, g::hasRain);
         fog = mod(SICHT, "nofog", "NoFog", "Kein Nebel, auch nicht in Wasser und Lava", false, () -> Hooks.fog && g.has("effects", true));
         danger = mod(KAMPF, "danger", "Lebenswarnung", "Roter Rand, wenn du wenig Leben hast", true, () -> g.health() != null);
-        kosmetik = mod(SICHT, "kosmetik", "Garderobe", "Umhang, Flügel und Haustier, nur für dich zu sehen", true, () -> o.kosmetik.available());
+        kosmetik = mod(SICHT, "kosmetik", "Garderobe", "Umhang, Flügel und Haustier, auch von anderen mit Flint", true, () -> o.kosmetik.available());
         emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();

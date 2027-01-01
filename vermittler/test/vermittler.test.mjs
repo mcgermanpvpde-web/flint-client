@@ -1,0 +1,57 @@
+// Startet den Vermittler wie bei Cloudflare, nur mit einem nachgebauten Mojang-Schlüssel.
+import { test, before, after } from 'node:test'; import assert from 'node:assert'; import crypto from 'node:crypto';
+import { starte, ausweis, mojang } from './hilfe.mjs';
+const A = 'a'.repeat(32), B = 'b'.repeat(32), C = 'c'.repeat(32);
+let m, url;
+before(async () => { m = await starte(); url = m.url; });
+after(() => m.ende());
+
+/** Eine Verbindung, die Antworten sammelt. nichts(): in kurzer Zeit kam keine. */
+async function offen() {
+  const ws = new WebSocket(url.replace('http', 'ws') + '/v1'), da = [], warten = [];
+  ws.onmessage = e => warten.length ? warten.shift()(e.data) : da.push(e.data);
+  const v = { ws, zu: new Promise(r => { ws.onclose = e => r(e.code); }), sende: t => ws.send(t), lies: () => da.length ? Promise.resolve(da.shift()) : new Promise((r, x) => { const t = setTimeout(() => x(new Error('keine Antwort')), 5000); warten.push(d => { clearTimeout(t); r(d); }); }), nichts: async () => { await new Promise(r => setTimeout(r, 250)); assert.deepEqual(da, []); } };
+  v.frage = (await v.lies()).split(' ')[1];
+  return v;
+}
+async function rein(id) { const v = await offen(); v.sende(ausweis(id, v.frage, new URL(url).host)); assert.equal(await v.lies(), 'ok'); return v; }
+
+test('zeigt jedem nur, was er sehen darf', async () => {
+  const a = await rein(A), b = await rein(B);
+  a.sende('an galaxie 2 engel 1 fuchs 0'); a.sende(`sehe ${B}`); await b.nichts(); // b sieht a noch nicht
+  b.sende(`sehe ${A}*`);
+  assert.equal(await b.lies(), `von ${A} galaxie - - - 0`); assert.equal(await a.lies(), `von ${B} - - - - 0`);
+  a.sende(`sehe ${B}*`); assert.equal(await b.lies(), `von ${A} galaxie engel - - 0`); await a.nichts();
+  a.sende('an - 2 engel 0 fuchs 2'); assert.equal(await b.lies(), `von ${A} - - fuchs - 0`);
+  a.sende('emote Winken'); assert.match(await b.lies(), new RegExp(`^von ${A} - - fuchs Winken 0\\.\\d$`));
+  const c = await rein(C); c.sende(`sehe ${A} ${B}`); await c.nichts(); await a.nichts(); // c wird von keinem gesehen und erfährt nichts
+  a.sende('sehe'); assert.equal(await b.lies(), `weg ${A}`); assert.equal(await a.lies(), `weg ${B}`);
+  a.sende(`sehe ${B}`); await a.lies(); await b.lies(); a.ws.close(); assert.equal(await b.lies(), `weg ${A}`);
+  b.ws.close(); c.ws.close();
+});
+
+test('später dazu: das laufende Emote mit seiner Zeit', async () => {
+  const a = await rein(A), b = await rein(B);
+  a.sende('emote Tanzen'); a.sende(`sehe ${B}`); await new Promise(r => setTimeout(r, 1100)); b.sende(`sehe ${A}`);
+  const t = (await b.lies()).split(' '); assert.equal(t[5], 'Tanzen'); assert(+t[6] >= 1 && +t[6] < 3, t[6]);
+  a.ws.close(); b.ws.close();
+});
+
+test('falsche Ausweise kommen nicht rein', async () => {
+  const fremd = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  for (const [was, o] of Object.entries({ 'nicht von Mojang': { mojang: fremd.privateKey }, 'andere UUID': { als: B }, 'abgelaufen': { bis: Date.now() - 1000 }, 'fremder Schlüssel': { mit: fremd.privateKey }, 'alte Zufallszahl': { frage: 'AAAA' }, 'für einen anderen Vermittler': { host: 'boese.example' } })) {
+    const v = await offen(); v.sende(ausweis(A, o.frage ?? v.frage, o.host ?? new URL(url).host, o)); assert.equal(await v.zu, 4003, was);
+  }
+  for (const t of ['ich', 'ich a b c d e', `sehe ${A}`, 'ich ' + 'x'.repeat(5000)]) { const v = await offen(); v.sende(t); assert([4003, 4008].includes(await v.zu), t.slice(0, 20)); }
+});
+
+test('dasselbe Konto zweimal: das neue gilt', async () => { const a = await rein(A), b = await rein(A); assert.equal(await a.zu, 4001); await b.nichts(); b.ws.close(); });
+
+test('Unsinn und Fluten trennen', async () => {
+  for (const t of ['an a b', 'an galaxie 3 - 0 - 0', 'emote <b>', 'sehe xyz', 'sehe ' + Array(41).fill(A).join(' '), 'hallo']) { const a = await rein(A); a.sende(t); assert.equal(await a.zu, 4000, t.slice(0, 30)); }
+  const a = await rein(A); for (let i = 0; i < 60; i++) a.sende('emote -'); assert.equal(await a.zu, 4008);
+});
+
+test('40 Spieler passen in den Anhang', async () => { const a = await rein(A); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); a.sende('an kirschbluete 2 schmetterling 2 pinguin 2'); a.sende('emote Hampelmann'); await a.nichts(); assert.equal(a.ws.readyState, 1); a.ws.close(); });
+
+test('Startseite', async () => { const t = await (await fetch(url)).text(); assert.match(t, /läuft/); assert.equal((await fetch(url + '/x')).status, 404); });

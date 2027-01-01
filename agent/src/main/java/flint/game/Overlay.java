@@ -12,6 +12,7 @@ public final class Overlay implements Client {
     final Menu menu;
     final Emotes emotes;
     final Kosmetik kosmetik;
+    final Leute leute;
     private final boolean[] down = new boolean[512], mouse = new boolean[8];
     private Gl gl;
     private Thread glThread;
@@ -34,6 +35,7 @@ public final class Overlay implements Client {
         p = (Platform) Class.forName("flint.game." + platform, true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
         emotes = new Emotes(this);
         kosmetik = new Kosmetik(this, config);
+        leute = new Leute(this, config);
         mods = new Modules(this, game, config);
         menu = new Menu(this);
         if (System.getProperty("flint.dev") != null) dev = (Runnable) Class.forName("flint.game.Dev", true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
@@ -91,6 +93,7 @@ public final class Overlay implements Client {
         if (p.w <= 0 || p.h <= 0) return;
         game.update();
         mods.tick();
+        leute.tick();
         emotes.tick();
         kosmetik.tick();
         boolean chat = game.found() ? game.chat : typing, screen = !menu.open && !chat && (game.found() ? game.screen != null : VANILLA && !grabbed);

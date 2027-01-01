@@ -68,6 +68,7 @@ final class Game {
         "skinLocation||method_3117|method_5725|func_110306_p,m_108560_", "getSkin|getSkin|method_52814||m_294544_", "skinBody|body,texture|comp_1626||f_290339_", "texturePath|texturePath|comp_3627||",
         "textures|getTextureManager|method_1531|method_5570|func_110434_K,m_91097_", "getTexture|getTexture|method_4619|method_5852|func_110581_b,func_229267_b_,m_118506_", "textureId||method_4624|method_5855|func_110552_b,m_117963_", "gpuTexture|texture,getTexture|method_68004||", "glId|glId|method_68427||",
         "brightness||method_5718|method_2533|func_70013_c", "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
+        "people|players|field_18226|field_4544|field_73010_i,field_217431_w,f_104566_", "profile|getGameProfile|method_7334|method_8429|func_146103_bH,m_36316_", "profileName|getName,name|getName,name|getName|getName,name",
         "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
         "head|head|field_3398|field_1473|field_78116_c,f_102808_", "hat|hat|field_3394|field_1474|field_178720_f,field_78114_d,f_102809_", "body|body|field_3391|field_1475|field_78115_e,f_102810_",
         "rightArm|rightArm|field_3401|field_10556,field_1476|field_178723_h,field_78112_f,f_102811_", "leftArm|leftArm|field_27433,field_3390|field_10557,field_1477|field_178724_i,field_78113_g,f_102812_",
@@ -155,9 +156,9 @@ final class Game {
     }
 
     /** Helligkeit am Spieler von 0 bis 1 mit Tageszeit, bis 1.14 */
-    float brightness() {
-        Method m = player == null ? null : (Method) member(player.getClass(), "brightness", true);
-        Object b = m == null ? null : m.getParameterTypes().length == 0 ? call(player, "brightness") : call(player, "brightness", 1f);
+    float brightness(Object who) {
+        Method m = who == null ? null : (Method) member(who.getClass(), "brightness", true);
+        Object b = m == null ? null : m.getParameterTypes().length == 0 ? call(who, "brightness") : call(who, "brightness", 1f);
         return b instanceof Float ? (Float) b : 1;
     }
 
@@ -171,10 +172,12 @@ final class Game {
         return id instanceof Integer ? (Integer) id : 0;
     }
 
-    String uuid() { return String.valueOf(call(player, "uuid")).replace("-", ""); }
+    String uuid() { return uuid(player); }
+
+    String uuid(Object who) { return String.valueOf(call(who, "uuid")).replace("-", ""); }
 
     /** Licht am Spieler, so gepackt, wie Minecraft es zum Zeichnen braucht */
-    int packedLight() { Object l = call(field(mc, "dispatcher"), "packedLight", player, 1f); return l instanceof Integer ? (Integer) l : 0xF000F0; }
+    int packedLight(Object who) { Object l = call(field(mc, "dispatcher"), "packedLight", who, 1f); return l instanceof Integer ? (Integer) l : 0xF000F0; }
 
     /** Statische Methode, die aus einer Textur die Zeichenart für Figuren macht */
     Method renderType(ClassLoader cl) throws NoSuchMethodException {
@@ -186,7 +189,7 @@ final class Game {
     }
 
     /** Das Item in einem Slot oder null */
-    Object item(String slot) { return call(stack(slot), "item"); }
+    Object item(Object who, String slot) { return call(stack(who, slot), "item"); }
 
     private Object member(Class<?> c, String key, boolean method) {
         Map<String, Object> m = members.get(c);
@@ -337,9 +340,11 @@ final class Game {
     void press(String key, boolean on) { Object k = field(options, key); if (k != null) set(k, "pressed", on); }
 
     /** x, y, z, Blickrichtung oder null. */
-    double[] position() {
-        Object x = call(player, "getX"), y = call(player, "getY"), z = call(player, "getZ"), yaw = field(player, "yaw");
-        if (x == null) { x = field(player, "x"); y = field(player, "y"); z = field(player, "z"); }
+    double[] position() { return position(player); }
+
+    double[] position(Object who) {
+        Object x = call(who, "getX"), y = call(who, "getY"), z = call(who, "getZ"), yaw = field(who, "yaw");
+        if (x == null) { x = field(who, "x"); y = field(who, "y"); z = field(who, "z"); }
         return x == null || y == null || z == null || yaw == null ? null : new double[] {(Double) x, (Double) y, (Double) z, (Float) yaw};
     }
 
@@ -351,14 +356,16 @@ final class Game {
     String server() { return (String) field(call(mc, "server"), "ip"); }
 
     /** Slots: HEAD, CHEST, LEGS, FEET, MAINHAND */
-    private Object stack(String slot) {
-        Method m = player == null ? null : (Method) member(player.getClass(), "slot", true);
+    private Object stack(String slot) { return stack(player, slot); }
+
+    private Object stack(Object who, String slot) {
+        Method m = who == null ? null : (Method) member(who.getClass(), "slot", true);
         if (m == null) return null;
         Object arg = null;
         Class<?> t = m.getParameterTypes()[0];
         if (t == int.class) arg = "MAINHAND FEET LEGS CHEST HEAD".substring(0, "MAINHAND FEET LEGS CHEST HEAD".indexOf(slot)).split(" ", -1).length - 1;
         else for (Object e : t.getEnumConstants()) if (((Enum<?>) e).name().equals(slot)) arg = e;
-        return call(player, "slot", arg);
+        return call(who, "slot", arg);
     }
 
     /** Verbleibende Haltbarkeit in Prozent oder -1 */
