@@ -398,8 +398,18 @@ final class Kosmetik {
         Draw d = new Draw(pose, out, pose == null ? 0 : g.packedLight(who), who);
         float[] m = move(d.start, (float) (at[0] - cam[0]), (float) (at[1] - cam[1]), (float) (at[2] - cam[2]));
         animal(d, t, scale(mul(m, turn(1, rad(180 - a.yaw()))), (t.flies ? .6f : .68f) / 16), a, clock, w.wag, w.flap);
-        if (w == me && !petName.isEmpty() && !g.hidden && far < 24) sign(d, m, cam, at, t);
+        if (w == me && !petName.isEmpty() && !g.hidden && far < 24) sign(d, m, pose == null ? eye(cam) : cam, at, t);
         d.finish(); drawn[1]++;
+    }
+
+    private final java.nio.FloatBuffer view = java.nio.ByteBuffer.allocateDirect(64).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+
+    /** Bis 1.13 ist der Nullpunkt der Welt der Spieler, der Abstand zur Kamera steckt nur in OpenGLs Matrix. */
+    private double[] eye(double[] cam) {
+        view.clear(); o.p.floats(0x0BA6, view); // MODELVIEW_MATRIX
+        double[] r = cam.clone();
+        for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) r[i] -= view.get(i * 4 + k) * view.get(12 + k);
+        return r;
     }
 
     private final Stuecke.Mesh sign = new Stuecke.Mesh();
