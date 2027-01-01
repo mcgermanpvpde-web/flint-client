@@ -105,6 +105,9 @@ static class Deuter
         static bool Gerüst(ModDatei t) => t.Ids.Any(i => i is "fabric-api" or "fabric" or "legacy-fabric-api" or "forge" or "neoforge" or "mixinbooter" or "unimixins"); // durch sie läuft jeder Aufruf
     }
 
+    /// <summary>Neues Java schreibt UTF-8, altes die Zeichen von Windows. Falsch gelesen bliebe ein Benutzername mit Umlaut stehen.</summary>
+    public static string Text(byte[] b) { try { return new UTF8Encoding(false, true).GetString(b); } catch (DecoderFallbackException) { return Encoding.Latin1.GetString(b); } }
+
     /// <summary>Die letzte Fehlermeldung in einem Text, ohne Zeitstempel und höchstens 160 Zeichen</summary>
     static string Fehlerzeile(string text)
     {
@@ -134,7 +137,7 @@ public sealed partial class Core
     {
         var dir = InstanceDir(p.Id); seit = seit.AddSeconds(-2);
         string? Neu(string ordner, string muster) => Directory.Exists(Path.Combine(dir, ordner)) ? Directory.GetFiles(Path.Combine(dir, ordner), muster).Where(f => File.GetLastWriteTime(f) >= seit).OrderByDescending(File.GetLastWriteTime).FirstOrDefault() : null;
-        static string Lies(string? f) { if (f == null) return ""; try { using var s = new StreamReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)); return s.ReadToEnd().Replace("\r\n", "\n"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; } }
+        static string Lies(string? f) { if (f == null) return ""; try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); var b = new byte[s.Length]; s.ReadExactly(b); return Deuter.Text(b).Replace("\r\n", "\n"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; } }
         string? bericht = Neu("crash-reports", "*.txt"), jvm = Neu("", $"hs_err_pid{pid}.log"), log = Neu("logs", "latest.log") ?? Neu("", "fabricloader.log") ?? Neu("", "ForgeModLoader-client-0.log");
         var ende = string.Join('\n', Lies(log).Split('\n').TakeLast(400)); var inhalt = bericht != null ? Lies(bericht) : jvm != null ? Lies(jvm) : ende;
 
