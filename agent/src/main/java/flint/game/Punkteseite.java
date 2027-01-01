@@ -67,11 +67,13 @@ final class Punkteseite extends Menu.Seite {
 
     private void feld(Canvas c, int f, int x, int y, int b, String name, String wert, String leer) {
         boolean an = feld == f;
-        menu.add(Menu.FIELD, x, y, b, 16, "Feld " + name, f == NAME ? "Klicken und tippen" : "Klicken und die Zahl tippen", an, () -> { feld = f; text = wert; alles = !wert.isEmpty(); });
+        menu.add(Menu.FIELD, x, y, b, 16, "Feld " + name, f == NAME ? "Klicken und tippen" : "Klicken und die Zahl tippen", an, () -> rein(f));
         String s = an ? alles ? text : text + "_" : wert.isEmpty() ? leer : wert;
         if (an && alles) c.rect(x + 4, y + 3, Canvas.width(s) + 2, 10, 0x80F2762E);
         c.text(s, x + 5, y + 4, an || !wert.isEmpty() ? 0xFFFFFF : Menu.DIM); menu.fits(s, b - 6);
     }
+
+    private void rein(int f) { Wegpunkte.Punkt q = w.finde(p); if (q != null) p = q; feld = f; text = f == NAME ? p.name : "" + wert(f - 2); alles = !text.isEmpty(); } // der Klick hat das alte Feld gerade erst übernommen
 
     /** Übernimmt, was im Feld steht. Unsinn lässt den alten Wert stehen. */
     private void fertig() {
@@ -89,7 +91,7 @@ final class Punkteseite extends Menu.Seite {
         if (feld == KEINS) return false;
         if (k == 256) feld = KEINS;
         else if (k == 257 || k == 335) fertig();
-        else if (k == 258) { int f = feld % 4 + 1; fertig(); Wegpunkte.Punkt q = w.finde(p); if (q != null) p = q; feld = f; text = f == NAME ? p.name : "" + wert(f - 2); alles = !text.isEmpty(); return true; }
+        else if (k == 258) { int f = feld % 4 + 1; fertig(); rein(f); return true; }
         else if (k == 259) text = alles || text.isEmpty() ? "" : text.substring(0, text.length() - 1);
         else if (ch >= 32 && ch < 256 && ch != 127) {
             char z = o.down(340) || o.down(344) ? ch == 'ß' ? '?' : Character.toUpperCase((char) ch) : (char) ch;

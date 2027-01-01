@@ -93,6 +93,7 @@ final class Dev implements Runnable {
                 double[] at = o.game.position(); double x = ecken[0] + .5 - at[0], y = ecken[1] + 1 - at[1] - 1.62, z = ecken[2] + .5 - at[2];
                 o.game.set(o.game.player, "yaw", (float) Math.toDegrees(Math.atan2(-x, z)) + Float.parseFloat(c[1])); o.game.set(o.game.player, "pitch", (float) Math.toDegrees(-Math.atan2(y, Math.hypot(x, z))) + Float.parseFloat(c[2])); break;
             }
+            case "neuladen": java.nio.file.Files.setLastModifiedTime(dir.resolve("wegpunkte.txt"), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000)); break; // als hätte ein anderes Spiel geschrieben
             case "punkte": out("punkte " + o.punkte.state() + " datei=" + (Wegpunkte.pruefe().isEmpty() ? "ok" : Wegpunkte.pruefe())); break;
             case "trage": o.kosmetik.choose(Integer.parseInt(c[1]), c.length > 2 ? c[2] : ""); break;
             case "sicht": o.emotes.view(Integer.parseInt(c[1])); break;

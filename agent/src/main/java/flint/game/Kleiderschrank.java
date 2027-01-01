@@ -12,7 +12,7 @@ final class Kleiderschrank extends Menu.Seite {
     private final Menu menu;
     private int art;
     private boolean laeuft, zieht;
-    private float drehung = 25, ziel = 25, platz, tempo, schritt, zeit, gross = 3;
+    private float drehung = 25, ziel = 25, platz, tempo, schritt, zeit, gross = 3, breite = 10;
     private double griff;
     private long letzte, gemalt;
     private Gl owner;
@@ -54,7 +54,7 @@ final class Kleiderschrank extends Menu.Seite {
         for (int i = 0; i < k.count(art); i++) {
             if (!k.there(art, i)) continue;
             int a = art, c = i, kx = nr % REIHE * (KB + LUECKE), ky = nr++ / REIHE * (KH + LUECKE); String name = k.label(art, i); boolean an = k.chosen(art) == i;
-            menu.add(Menu.TILE, kx, ky, KB, KH, name, "", an, () -> { k.pick(a, c); if (c > 0 && !o.mods.kosmetik.on) { o.mods.kosmetik.on = true; o.mods.save(); } ziel = hinten(a) ? 205 : 25; });
+            menu.add(Menu.TILE, kx, ky, KB, KH, name, "", an, () -> { k.pick(a, c); breite = 10; if (c > 0 && !o.mods.kosmetik.on) { o.mods.kosmetik.on = true; o.mods.save(); } ziel = hinten(a) ? 205 : 25; });
             if (i == 0) l.icon(KREUZ, kx + KB / 2 - 4, ky + 14, Menu.DIM);
             menu.fits(name, KB - 1);
             l.center(Punkteseite.kurz(name, KB - 1), kx + KB / 2, ky + KH - 11, an ? Menu.ACCENT : Menu.TEXT);
@@ -88,6 +88,16 @@ final class Kleiderschrank extends Menu.Seite {
         }
     }
 
+    /** So weit ragt etwas zur Seite, wie man die Figur auch dreht. Mit großen Flügeln wird sie dann kleiner gezeigt. */
+    static float breite(List<Kosmetik.Lage> l) {
+        float r = 100;
+        for (Kosmetik.Lage s : l) for (int q = 0; q < s.n * 15; q += 15) for (int e = q; e < q + 12; e += 3) {
+            float a = s.v[e], b = s.v[e + 1], c = s.v[e + 2], x = s.m[0] * a + s.m[4] * b + s.m[8] * c + s.m[12], z = s.m[2] * a + s.m[6] * b + s.m[10] * c + s.m[14];
+            r = Math.max(r, x * x + z * z);
+        }
+        return (float) Math.sqrt(r);
+    }
+
     private static void male(Figur f, List<Kosmetik.Lage> l, float[] rumpf, float[] kopf) { for (Kosmetik.Lage s : l) f.flaechen(s.v, s.rgb, s.n, Figur.mal(s.kopf ? kopf : rumpf, s.m)); }
 
     @Override void maus(boolean an, int x, int y) { zieht = an && x >= Menu.X && x < Menu.X + BREIT && y >= Menu.Y && y < Menu.Y + Menu.LH - 22; griff = o.p.mx; }
@@ -106,15 +116,17 @@ final class Kleiderschrank extends Menu.Seite {
         float px = x + Menu.X * u, py = y + Menu.Y * u;
         gl.round(px, py, BREIT * u, Menu.LH * u, 5 * u, 0, 0x22FFFFFF, 0x0AFFFFFF, f);
         float mitte = BREIT / 2f + 6 * platz;
-        gross += ((o.mods.kosmetik.on && k.chosen(Kosmetik.FLUEGEL) > 0 ? 2.15f : 3 - .25f * platz) - gross) * weich; // mit Flügeln braucht es mehr Platz
-        gl.round(px + (mitte - 20) * u, py + (BODEN - 5) * u, 40 * u, 9 * u, 4.5f * u, 0, 0x50000000, 0x50000000, f); // Schatten am Boden
+        gross += (Math.max(1.4f, Math.min(3 - .25f * platz, (BREIT / 2f - 1) / breite)) - gross) * weich;
+        float boden = BODEN - 8 * (3 - gross);
+        gl.round(px + (mitte - 20) * u, py + (boden - 5) * u, 40 * u, 9 * u, 4.5f * u, 0, 0x50000000, 0x50000000, f); // Schatten am Boden
         if (t - gemalt >= 20_000_000L) {
             gemalt = t;
-            figur.neu(drehung, 9, gross * fein, mitte * fein, BODEN * fein, 24);
+            figur.neu(drehung, 9, gross * fein, mitte * fein, boden * fein, 24);
             float[][] p = haltung(); float[] rumpf = Figur.lage(1, p, 1), kopf = Figur.lage(0, p, 1);
             figur.koerper(o.skins.skin(gl), p, 1);
             List<Kosmetik.Lage> alles = k.getragen(tier), ohne = tier ? k.getragen(false) : alles;
             male(figur, ohne, rumpf, kopf);
+            breite = Math.max(breite, breite(ohne)); // das Größte zählt, sonst pumpt die Figur mit dem Flügelschlag
             if (tier) { // bleibt links vorn stehen und dreht sich dort mit. Kosmetik stellt es hinten in der Liste auf die andere Seite
                 float[] m = Figur.mal(Figur.dreh(1, -Figur.rad(drehung)), Figur.mal(Figur.schieb(Figur.EINS, -13, 0, -11), Figur.schieb(Figur.dreh(1, Figur.rad(drehung)), -15, 0, 3)));
                 male(figur, alles.subList(ohne.size(), alles.size()), m, m);
