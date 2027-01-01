@@ -35,7 +35,7 @@ export class Treff extends DurableObject {
     for (const ws of ctx.getWebSockets()) { const s = ws.deserializeAttachment(); if (!s) continue; this.stände.set(ws, s); if (s.id) this.wer.set(s.id, ws); }
   }
 
-  async stand() { const k = await this.schlüssel(); return `Verbunden: ${this.wer.size}. Mojangs Schlüssel: ${this.frisch ? `aktuell (${k.length})` : 'mitgelieferter'}.`; }
+  async stand() { const k = await this.schlüssel(); return `Verbunden: ${this.wer.size}. Mojangs Schlüssel: ${this.frisch ? `aktuell (${k.length})` : `mitgelieferter, ${this.grund}`}.`; }
 
   async fetch(q) {
     const ip = q.headers.get('cf-connecting-ip') ?? '-';
@@ -117,9 +117,10 @@ export class Treff extends DurableObject {
     if (this.keys && Date.now() < this.neu) return this.keys;
     const liste = [MOJANG, ...(this.env.WEITERE_SCHLUESSEL ?? '').split(',').filter(Boolean)]; this.frisch = false;
     try {
-      const a = await fetch(LISTE, { signal: AbortSignal.timeout(4000) });
+      const a = await fetch(LISTE, { headers: { 'user-agent': 'Flint-Vermittler', accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+      this.grund = `Mojang antwortet mit ${a.status}`;
       if (a.ok) { const k = (await a.json()).playerCertificateKeys.map(x => x.publicKey); this.frisch = k.length > 0; liste.push(...k); }
-    } catch { } // der mitgelieferte reicht dann
+    } catch (e) { this.grund = `Mojang nicht erreichbar, ${e.name}`; } // der mitgelieferte reicht dann
     this.neu = Date.now() + (this.frisch ? 6 * 3600e3 : 600e3);
     return this.keys = await Promise.all([...new Set(liste)].map(k => crypto.subtle.importKey('spki', bytes(k), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-1' }, false, ['verify'])));
   }
