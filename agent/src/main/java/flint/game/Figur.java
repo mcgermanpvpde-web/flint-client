@@ -97,7 +97,7 @@ final class Figur {
         float[] k = mal(kamera, m);
         punkt(k, x, y, z, 0); punkt(k, x + ax, y + ay, z + az, 3); punkt(k, x + bx, y + by, z + bz, 6); richtung(k, nx, ny, nz);
         if (!schicht && e[11] >= 0) return; // zeigt weg
-        male(px, u, v, b, t, 0, licht());
+        male(px, u, v, b, t, 0, licht(), 2);
     }
 
     // ---- Kleidung ----
@@ -106,8 +106,14 @@ final class Figur {
     void flaechen(float[] v, int[] rgb, int n, float[] m) {
         float[] k = mal(kamera, m);
         for (int i = 0, q = 0; i < n; i++, q += 15) {
-            punkt(k, v[q], v[q + 1], v[q + 2], 0); punkt(k, v[q + 3], v[q + 4], v[q + 5], 3); punkt(k, v[q + 9], v[q + 10], v[q + 11], 6); richtung(k, v[q + 12], v[q + 13], v[q + 14]);
-            if (e[11] < 0) male(null, 0, 0, 0, 0, rgb[i], licht());
+            richtung(k, v[q + 12], v[q + 13], v[q + 14]);
+            if (e[11] > 0) { e[9] = -e[9]; e[10] = -e[10]; } // Federn haben nur eine Fläche, man sieht sie von beiden Seiten
+            float hell = licht(), schief = 0;
+            for (int a = q; a < q + 3; a++) schief += Math.abs(v[a + 3] + v[a + 9] - v[a] - v[a + 6]);
+            punkt(k, v[q], v[q + 1], v[q + 2], 0); punkt(k, v[q + 3], v[q + 4], v[q + 5], 3); punkt(k, v[q + 9], v[q + 10], v[q + 11], 6);
+            if (schief < .02f) { male(null, 0, 0, 0, 0, rgb[i], hell, 2); continue; }
+            punkt(k, v[q + 6], v[q + 7], v[q + 8], 6); male(null, 0, 0, 0, 0, rgb[i], hell, 1); // kein Parallelogramm: zwei Dreiecke
+            punkt(k, v[q + 9], v[q + 10], v[q + 11], 3); male(null, 0, 0, 0, 0, rgb[i], hell, 1);
         }
     }
 
@@ -127,10 +133,11 @@ final class Figur {
     /** Licht von vorn oben links */
     private float licht() { float nz = -Math.abs(e[11]); return Math.max(.42f, Math.min(1.08f, .66f - .32f * e[10] - .28f * nz - .1f * e[9])); }
 
-    /** Die Ecken 0, 3 und 6 spannen die Fläche auf. px = null malt rgb, sonst den Ausschnitt aus dem Skin. */
-    private void male(int[] px, int u, int v, int b, int t, int rgb, float hell) {
+    /** Die Ecken 0, 3 und 6 spannen die Fläche auf, summe = 1 malt nur das Dreieck zwischen ihnen. px = null malt rgb, sonst den Ausschnitt aus dem Skin. */
+    private void male(int[] px, int u, int v, int b, int t, int rgb, float hell, int summe) {
         float x0 = e[0], y0 = e[1], z0 = e[2], ax = e[3] - x0, ay = e[4] - y0, az = e[5] - z0, bx = e[6] - x0, by = e[7] - y0, bz = e[8] - z0;
-        float minX = x0 + Math.min(0, ax) + Math.min(0, bx), maxX = x0 + Math.max(0, ax) + Math.max(0, bx), minY = y0 + Math.min(0, ay) + Math.min(0, by), maxY = y0 + Math.max(0, ay) + Math.max(0, by);
+        float cx = summe == 1 ? 0 : ax + bx, cy = summe == 1 ? 0 : ay + by;
+        float minX = x0 + Math.min(Math.min(0, cx), Math.min(ax, bx)), maxX = x0 + Math.max(Math.max(0, cx), Math.max(ax, bx)), minY = y0 + Math.min(Math.min(0, cy), Math.min(ay, by)), maxY = y0 + Math.max(Math.max(0, cy), Math.max(ay, by));
         if (messen) { links = Math.min(links, minX); rechts = Math.max(rechts, maxX); oben = Math.min(oben, minY); unten = Math.max(unten, maxY); return; }
         float det = ax * by - ay * bx;
         if (Math.abs(det) < 1e-5f) return; // genau von der Seite
@@ -140,7 +147,7 @@ final class Figur {
         for (int y = py0; y <= py1; y++) {
             float dx = px0 + .5f - x0, dy = y + .5f - y0, s = dx * ux + dy * uy, r = dx * vx + dy * vy;
             for (int x = px0, i = y * w + px0; x <= px1; x++, i++, s += ux, r += vx) {
-                if (s < -eps || r < -eps || s > 1 + eps || r > 1 + eps) continue;
+                if (s < -eps || r < -eps || s > 1 + eps || r > 1 + eps || s + r > summe + eps) continue;
                 float z = z0 + s * az + r * bz;
                 if (z >= tiefe[i]) continue;
                 if (px == null) { tiefe[i] = z; bild.px[i] = fest; continue; }
