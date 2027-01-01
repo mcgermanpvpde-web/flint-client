@@ -54,6 +54,7 @@ static class AbsturzProben
             if (ist != soll) yield return $"Absturz {name}: {ist}";
         }
         if (Deuter.Deute("", Jvm("glfw.dll+0x1"), "java.lang.IllegalStateException: alt", Mods, Wer).Text.Contains("alt")) yield return "Absturz: fremder Fehler aus dem Protokoll";
+        if (!Deuter.Deute(Bericht("java.lang.Exception: erster\n\tat java.io.Reader.x(R.java:1)\nCaused by: java.lang.NullPointerException"), "", "", Mods, Wer).Text.EndsWith(" java.lang.Exception: erster")) yield return "Absturz: Satz aus dem Bericht";
         if (Deuter.Text([0x4A, 0xFC, 0x72]) != "Jür" || Deuter.Text([0x4A, 0xC3, 0xBC, 0x72]) != "Jür") yield return "Absturz: Umlaute";
         const string geheim = "eyJhbGciOi.eyJzdWIi.SflKxw", id = "0123456789abcdef0123456789abcdef";
         foreach (var (roh, soll) in new[]

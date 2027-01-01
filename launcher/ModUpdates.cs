@@ -31,7 +31,7 @@ public sealed partial class Core
     {
         if (p.Paket || ordner == "mods" && p.Loader == Loader.Vanilla) return []; // die Fassungen eines Modpacks sind aufeinander abgestimmt
         try { return await Task.Run(() => Suche(p, ordner)); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or NullReferenceException) { return []; } // ohne Netz gibt es eben keinen Hinweis
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or InvalidDataException or NullReferenceException) { return []; } // ohne Netz gibt es eben keinen Hinweis
     }
 
     async Task<Dictionary<string, Mod>> Suche(Profil p, string ordner)
@@ -96,7 +96,9 @@ public sealed partial class Core
             var dazu = new List<Mod>();
             foreach (var g in neu.GroupBy(n => n.Preset).OrderBy(g => g.Key)) dazu.AddRange((await Resolve(p.V, p.Loader, g, [.. rest.Concat(dazu).Select(m => m.Key)])).Where(d => !neu.Any(n => n.Key == d.Key)).Select(d => d with { Preset = g.Key }));
             foreach (var w in eigene) foreach (var f in new[] { w.Key, w.Key + Aus }) File.Delete(Path.Combine(InstanceDir(p.Id), "mods", f)); // liegt in der Sicherung
-            return await Apply(p, [.. neu, .. rest, .. dazu], log);
+            var h = await Apply(p, [.. neu, .. rest, .. dazu], log);
+            var jetzt = Mods(p.Id); var raus = liste.Where(a => neu.Find(n => n.Key == a.Key) is { } n && !jetzt.Any(j => j.Id == n.Id)).ToList(); // passte nicht dazu: dann lieber genau die Fassung von vorher
+            return raus.Count == 0 ? h : await Apply(p, [.. raus, .. jetzt.Where(j => !raus.Any(r => r.Key == j.Key))], log);
         });
         var da = Mods(p.Id).Select(m => m.Id).ToHashSet(); var nicht = was.Values.Where(w => !da.Contains(w.Id)).ToList();
         if (nicht.Count > 0)

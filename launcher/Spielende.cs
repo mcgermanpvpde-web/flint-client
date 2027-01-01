@@ -94,11 +94,14 @@ public partial class Hauptfenster
             await spiel.WaitForExitAsync();
             if (spiel.ExitCode == 0) return;
             await core.WarteAufFenster(spiel, p, konto); // Java schreibt bei einem Absturz den ganzen Startbefehl auf, samt Schlüssel
-            if (await Task.Run(() => core.Untersuche(p, spiel.Id, seit, !da || DateTime.Now - seit < TimeSpan.FromSeconds(30))) is not { } absturz) return;
+            Absturz? absturz;
+            try { absturz = await Task.Run(() => core.Untersuche(p, spiel.Id, seit, !da || DateTime.Now - seit < TimeSpan.FromSeconds(30))); }
+            catch (Exception e) { absturz = new(new(Ursache.Unklar, "Flint konnte den Bericht nicht auswerten: " + e.Message, []), null, ""); } // lieber eine dürftige Hilfe als gar keine
+            if (absturz == null) return;
             HoleHervor(); while (beschäftigt) await Task.Delay(300);
             ZeigeAbsturz(p, absturz, konto);
         }
-        finally { spiele--; if (!IsVisible && spiele == 0) Close(); else if (PProfil.IsVisible) ZeigeKopf(); }
+        finally { spiele--; while (beschäftigt && !IsVisible && spiele == 0) await Task.Delay(300); if (!IsVisible && spiele == 0) Close(); else if (PProfil.IsVisible) ZeigeKopf(); }
     }
 
     [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(nint prozess, nint min, nint max);

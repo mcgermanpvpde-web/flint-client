@@ -97,7 +97,7 @@ static class Deuter
                 if (t != null && !Gerüst(t)) return Mod(t);
             }
         }
-        var satz = Fehlerzeile(kopf != "" ? kopf : log);
+        var satz = kopf != "" ? Fehlerzeilen(kopf).FirstOrDefault("") : Fehlerzeilen(log).LastOrDefault("");
         return new(Ursache.Unklar, "Flint hat die Ursache nicht erkannt." + (kopf == "" && jvm != "" ? " Java selbst ist abgestürzt." : satz == "" ? "" : kopf != "" ? $" Im Bericht steht: {satz}" : $" Zuletzt steht im Protokoll: {satz}"), []);
 
         static ModDatei? Einer(List<ModDatei> alle) => alle is [var t] ? t : null;
@@ -108,12 +108,8 @@ static class Deuter
     /// <summary>Neues Java schreibt UTF-8, altes die Zeichen von Windows. Falsch gelesen bliebe ein Benutzername mit Umlaut stehen.</summary>
     public static string Text(byte[] b) { try { return new UTF8Encoding(false, true).GetString(b); } catch (DecoderFallbackException) { return Encoding.Latin1.GetString(b); } }
 
-    /// <summary>Die letzte Fehlermeldung in einem Text, ohne Zeitstempel und höchstens 160 Zeichen</summary>
-    static string Fehlerzeile(string text)
-    {
-        var z = Regex.Matches(text, @"^(?:\[[^\n]*?\]:? )?(?:Caused by: |Exception in thread ""[^""]*"" )?((?:[a-z][\w]*\.)+[A-Z][\w$]*(?:Exception|Error|Throwable)\b[^\n]*)", Zeilen).LastOrDefault()?.Groups[1].Value.Trim() ?? "";
-        return z.Length > 160 ? z[..160] + " …" : z;
-    }
+    /// <summary>Die Fehlermeldungen in einem Text, ohne Zeitstempel und höchstens 160 Zeichen</summary>
+    static IEnumerable<string> Fehlerzeilen(string text) => Regex.Matches(text, @"^(?:\[[^\n]*?\]:? )?(?:Caused by: |Exception in thread ""[^""]*"" )?((?:[a-z][\w]*\.)+(?=[A-Z])[\w$]*(?:Exception|Error|Throwable)\b[^\n]*)", Zeilen).Select(m => m.Groups[1].Value.Trim()).Select(z => z.Length > 160 ? z[..160] + " …" : z);
 
     /// <summary>Macht unkenntlich, was andere nichts angeht: Benutzername, Kontoschlüssel, Name und Kennung des Kontos, Mail-Adressen und Server.</summary>
     public static string Säubere(string text, string benutzer, params string[] geheim)
@@ -144,7 +140,7 @@ public sealed partial class Core
         // Erst wenn es darauf ankommt, wird in die Mod-Dateien hineingesehen
         List<(ModDatei T, HashSet<string> Drin)>? offen = null; var mods = new List<ModDatei>(); var ordner = Path.Combine(dir, "mods");
         foreach (var f in Directory.Exists(ordner) ? Directory.GetFiles(ordner, "*.jar") : [])
-            try { using var s = File.OpenRead(f); var i = Inspect(s, p.Loader); mods.Add(new(Path.GetFileName(f), i.Name ?? Zerlege(OhneEndung(f)).Name, i.Ids, [.. i.Has.Select(h => h.Id)])); } catch (IOException) { }
+            try { using var s = File.OpenRead(f); var i = Inspect(s, p.Loader); mods.Add(new(Path.GetFileName(f), i.Name ?? Zerlege(OhneEndung(f)).Name, i.Ids, [.. i.Has.Select(h => h.Id)])); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { mods.Add(new(Path.GetFileName(f), Path.GetFileName(f), [], [])); }
         List<ModDatei> Wer(string datei)
         {
             offen ??= [.. mods.Select(t => { var drin = new HashSet<string>(); try { using var z = ZipFile.OpenRead(Path.Combine(ordner, t.Datei)); Sammle(z, drin); } catch (Exception e) when (e is IOException or InvalidDataException) { } return (t, drin); })];
