@@ -21,6 +21,15 @@ public interface Client {
     /** Ein Spieler bekommt seinen Umhang. Bis 1.14 sind pose und out null, dann zeichnet OpenGL direkt. true = Minecrafts Umhang weglassen. */
     boolean cape(Object pose, Object out, int light, Object who);
 
+    /** Minecraft zeichnet die Tab-Liste, width ist die Breite des Bildes in seiner Menügröße. */
+    void tab(int width);
+
+    /** Der Name einer Zeile der Tab-Liste (String oder Component), zurück kommt der Name mit Platz für den Otter. */
+    Object tabName(Object name, Object info);
+
+    /** Eine Zeile der Tab-Liste wird gezeichnet, x ist der Anfang des Namens. */
+    void tabRow(int x, int y, Object info);
+
     /** Die Welt zeichnet ihre Wesen. Bis 1.14 ohne pose und out, dafür mit dem Betrachter und dem Bruchteil des Ticks. */
     void world(Object pose, Object out, Object viewer, float part);
 }

@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,7 +21,9 @@ import java.util.Set;
  * Wer was sieht, steht in teilen.txt im Flint-Ordner, die schreibt nur der Launcher. Die Namen der Freunde verlassen den PC nicht.
  */
 final class Leute {
-    private static final int MOST = 40;
+    private static final int MOST = 40, MOST_TAB = 300;
+    /** Der Otter vor den Namen in der Tab-Liste */
+    private static final String[] OTTER = {".bb...bb.", "bdbbbbbdb", "bbbbbbbbb", "bkbbbbbkb", "bbwwnwwbb", "bwwwnwwwb", ".wwwwwww.", "..bwwwb.."};
 
     static final class Mensch {
         /** Die Figur in der Welt, null wenn gerade nicht da */
@@ -37,10 +40,18 @@ final class Leute {
     private final Map<String, Mensch> known = new HashMap<>();
     /** Wer gerade in der Nähe ist: UUID -> Figur */
     private Map<String, Object> near = new LinkedHashMap<>();
-    private final int[] who = new int[3];
+    private final int[] who = {2, 2, 2};
     private final Set<String> friends = new HashSet<>();
     private boolean on = true;
     private long seen = -1, next, sentAt;
+    /** Wer aus der Tab-Liste Flint hat: die ersten zehn Stellen der UUID */
+    private final Set<Long> otters = new HashSet<>();
+    private Set<Long> sentTab = new HashSet<>();
+    private long tabNext, tabAt, me, lastRow;
+    private Object server;
+    private final List<int[]> rows = new ArrayList<>();
+    private int tabWidth;
+    private Gl.Tex otter;
     private String sentSee = "", sentWear = "", emote = "-";
 
     Leute(Overlay o, String dir) { this.o = o; g = o.game; file = Paths.get(dir, "teilen.txt"); }
@@ -71,8 +82,14 @@ final class Leute {
         next = n + 500;
         read();
         look();
-        if (!near.isEmpty() && on) net.want();
+        Set<Long> tab = on ? tabIds(n) : new HashSet<>();
+        if (on && (!near.isEmpty() || tab != null && tab.size() > 1)) net.want();
         if (!net.open()) return;
+        if (tab != null && !sentTab.containsAll(tab) && n - tabAt > 15_000 || !on && !sentTab.isEmpty()) { // wer nur geht, ändert nichts: Er steht dann auch nicht mehr in der Liste
+            StringBuilder b = new StringBuilder("liste "); for (long k : tab) b.append(String.format("%010x", k));
+            if (on) net.send(b.toString()); else { net.send("liste " + String.format("%010x", me)); otters.clear(); }
+            sentTab = tab; tabAt = n;
+        }
         StringBuilder see = new StringBuilder("sehe"), wear = new StringBuilder("an");
         if (on) for (Map.Entry<String, Object> e : near.entrySet()) { see.append(' ').append(e.getKey()); if (friends.contains(name(e.getValue()))) see.append('*'); }
         for (int k = 0; k < 3; k++) { String id = o.kosmetik.worn(k); wear.append(' ').append(id.isEmpty() ? "-" : id).append(' ').append(who[k]); }
@@ -81,15 +98,62 @@ final class Leute {
     }
 
     private void hear(String[] s) {
-        if (s[0].equals("getrennt")) known.clear();
-        else if (s[0].equals("da")) { sentSee = sentWear = ""; sentAt = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
+        if (s[0].equals("getrennt")) { known.clear(); otters.clear(); }
+        else if (s[0].equals("da")) { sentSee = sentWear = ""; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
         else if (s[0].equals("weg") && s.length == 2) known.remove(s[1]);
+        else if (s[0].equals("mit") || s[0].equals("ohne")) for (int i = 1; i < s.length; i++) { long k = Long.parseLong(s[i], 16); if (s[0].equals("mit")) otters.add(k); else otters.remove(k); }
         else if (s[0].equals("von") && s.length == 7) {
             Mensch m = known.get(s[1]);
             if (m == null) { known.put(s[1], m = new Mensch(o.kosmetik)); place(s[1], m); }
             for (int k = 0; k < 3; k++) m.wearer.wear(k, s[2 + k]);
             try { o.emotes.other(m.play, s[5], Float.parseFloat(s[6])); } catch (NumberFormatException e) { } // dann ohne Emote
         }
+    }
+
+    private static long kurz(java.util.UUID id) { return id.getMostSignificantBits() >>> 24; }
+
+    /** Alle echten Konten in der Tab-Liste samt einem selbst, alle zwei Sekunden, sonst null. Bei sehr vielen nehmen alle dieselben, sonst fänden sie sich nicht gegenseitig. */
+    private Set<Long> tabIds(long n) {
+        Object c = g.world ? g.connection() : null;
+        if (c != server) { server = c; tabNext = tabAt = 0; }
+        if (n < tabNext) return null;
+        tabNext = n + 2000;
+        java.util.TreeSet<Long> all = new java.util.TreeSet<>();
+        if (c != null) for (Object p : g.tabList()) { java.util.UUID id = g.tabId(p); if (id != null && (id.version() == 4 || System.getProperty("flint.dev") != null)) all.add(kurz(id)); }
+        String own = g.uuid();
+        if (own.length() == 32) me = Long.parseLong(own.substring(0, 10), 16);
+        Set<Long> r = new LinkedHashSet<>(); r.add(me);
+        for (long k : all) if (r.size() < MOST_TAB) r.add(k);
+        return r;
+    }
+
+    // ---- Die Tab-Liste zeichnet Minecraft. Flint lässt vor den Namen Platz und setzt den Otter am Ende des Bildes hinein. ----
+
+    private boolean otter(Object info) { if (net == null || !on) return false; java.util.UUID id = g.tabId(info); return id != null && (otters.contains(kurz(id)) || kurz(id) == me); }
+
+    void tab(int width) { tabWidth = width; rows.clear(); }
+
+    /** Platz nur, wenn die Zeilen auch wirklich gemeldet werden. Manche Mods zeichnen sie selbst. */
+    Object tabName(Object name, Object info) {
+        if (System.currentTimeMillis() - lastRow > 1000 || !otter(info)) return name;
+        Object r = g.before("   ", name); // drei Leerzeichen sind zwölf Pixel
+        return r == null ? name : r;
+    }
+
+    void tabRow(int x, int y, Object info) { boolean fresh = System.currentTimeMillis() - lastRow > 1000; lastRow = System.currentTimeMillis(); if (!fresh && otter(info)) rows.add(new int[] {x, y}); }
+
+    boolean rows() { return !rows.isEmpty(); }
+
+    void drawTab(Gl gl) {
+        if (rows.isEmpty()) return;
+        if (otter == null) {
+            otter = gl.new Tex(); Canvas c = new Canvas(9, 8);
+            for (int y = 0; y < 8; y++) for (int x = 0; x < 9; x++) { int k = "bdwnk".indexOf(OTTER[y].charAt(x)); if (k >= 0) c.rect(x, y, 1, 1, new int[] {0xFF9A6540, 0xFF5E3A22, 0xFFECD2AE, 0xFF2B1A12, 0xFF1C120C}[k]); }
+            otter.set(c);
+        }
+        int s = Math.max(1, Math.round((float) o.w() / Math.max(1, tabWidth)));
+        for (int[] r : rows) gl.draw(otter, r[0] * s, r[1] * s, 9 * s, 8 * s, 1);
+        rows.clear();
     }
 
     private void place(String uuid, Mensch m) { m.entity = near.get(uuid); Object id = g.call(m.entity, "getId"); m.id = id instanceof Integer ? (Integer) id : -1; }
@@ -124,7 +188,7 @@ final class Leute {
         try {
             long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
             if (t == seen) return;
-            Arrays.fill(who, 0); friends.clear(); on = true;
+            Arrays.fill(who, 2); friends.clear(); on = true;
             if (t > 0) for (String l : new String(Files.readAllBytes(file), StandardCharsets.UTF_8).split("\\r?\\n")) {
                 int i = l.indexOf('='); if (i < 0) continue;
                 String k = l.substring(0, i), v = l.substring(i + 1).trim(); int kind = Arrays.asList(Kosmetik.ARTEN).indexOf(k);
@@ -138,7 +202,7 @@ final class Leute {
 
     /** Für die Tests */
     String state() {
-        StringBuilder b = new StringBuilder("netz=" + (net == null ? "ohne" : net.open()) + " nah=" + near.size() + " flint=" + known.size());
+        StringBuilder b = new StringBuilder("netz=" + (net == null ? "ohne" : net.open()) + " nah=" + near.size() + " flint=" + known.size() + " tab=" + flint.Hooks.tab + " otter=" + otters.size());
         for (Mensch m : known.values()) b.append(" [da=").append(m.entity != null).append(' ').append(m.wearer.label()).append(' ').append(m.play.now == null ? "-" : m.play.now.name).append(']');
         return b.toString();
     }

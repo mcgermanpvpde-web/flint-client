@@ -6,14 +6,15 @@
 //           an UMHANG WER FLÜGEL WER HAUSTIER WER      WER: 0 nur ich, 1 Freunde, 2 alle
 //           sehe UUID UUID* ...                        wen dieser Spieler gerade sieht, * = sein Freund
 //           emote NAME
-//   zurück: frage ZUFALL | ok | von UUID UMHANG FLÜGEL HAUSTIER EMOTE SEKUNDEN | weg UUID
-// Weitergegeben wird nur zwischen zweien, die sich gegenseitig sehen. So kann niemand nachforschen, ob ein Fremder spielt.
+//           liste KURZKURZ...                          alle in der Tab-Liste, je die ersten zehn Zeichen der UUID ohne Trennung
+//   zurück: frage ZUFALL | ok | von UUID UMHANG FLÜGEL HAUSTIER EMOTE SEKUNDEN | weg UUID | mit KURZ KURZ ... | ohne KURZ ...   (mit/ohne: wer aus der Tab-Liste Flint hat)
+// Weitergegeben wird nur zwischen zweien, die sich gegenseitig sehen oder gegenseitig in der Tab-Liste haben. So kann niemand nachforschen, ob ein Fremder spielt.
 import { DurableObject } from 'cloudflare:workers';
 
 /** Mojangs Schlüssel aus authlib, falls die aktuelle Liste gerade nicht zu bekommen ist */
 const MOJANG = 'MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==';
 const LISTE = 'https://api.minecraftservices.com/publickeys';
-const SEHE = 40, JE_IP = 20, WARTE = 15_000;
+const SEHE = 40, LISTE_MAX = 300, KURZ = 10, JE_IP = 20, WARTE = 15_000;
 const UUID = /^[0-9a-f]{32}$/, WORT = /^(-|[a-zäöüß]{1,20})$/i;
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 
@@ -28,14 +29,16 @@ export default {
 
 export class Treff extends DurableObject {
   /** UUID -> Verbindung, und was an jeder hängt. Nach einer Ruhepause baut sich beides aus den Anhängen neu auf. */
-  wer = new Map(); stände = new Map(); eimer = new WeakMap();
+  wer = new Map(); kurz = new Map(); kennt = new WeakMap(); stände = new Map(); eimer = new WeakMap();
 
   constructor(ctx, env) {
     super(ctx, env);
-    for (const ws of ctx.getWebSockets()) { const s = ws.deserializeAttachment(); if (!s) continue; this.stände.set(ws, s); if (s.id) this.wer.set(s.id, ws); }
+    for (const ws of ctx.getWebSockets()) { const s = ws.deserializeAttachment(); if (!s) continue; this.stände.set(ws, s); if (s.id) this.an(s.id, ws); }
   }
 
-  async stand() { const k = await this.schlüssel(); return `Verbunden: ${this.wer.size}. Mojangs Schlüssel: ${this.frisch ? `aktuell (${k.length})` : 'mitgelieferter'}.`; }
+  an(id, ws) { this.wer.set(id, ws); this.kurz.set(id.slice(0, KURZ), ws); }
+
+  async stand() { const k = await this.schlüssel(); return `Verbunden: ${this.wer.size}. Mojangs Schlüssel: ${this.frisch ? `aktuell (${k.length})` : `mitgelieferter, ${this.grund}`}.`; }
 
   async fetch(q) {
     const ip = q.headers.get('cf-connecting-ip') ?? '-';
@@ -58,6 +61,7 @@ export class Treff extends DurableObject {
     if (was == 'an' && a.length == 6 && [0, 2, 4].every(i => WORT.test(a[i]) && /^[012]$/.test(a[i + 1]))) s.an = a;
     else if (was == 'emote' && a.length == 1 && WORT.test(a[0])) { s.emote = a[0]; s.seit = Date.now(); }
     else if (was == 'sehe' && a.length <= SEHE && a.every(x => UUID.test(x.replace(/\*$/, '')))) return this.sehe(ws, s, a);
+    else if (was == 'liste' && a.length == 1 && a[0].length % KURZ == 0 && a[0].length <= LISTE_MAX * KURZ && /^[0-9a-f]*$/.test(a[0])) return this.liste(ws, s, a[0]);
     else return this.zu(ws, 4000, 'unverständlich');
     this.merke(ws, s);
     for (const [id, freund] of this.blick(s)) if (this.beide(s, id)) this.sage(this.wer.get(id), s, freund);
@@ -90,6 +94,22 @@ export class Treff extends DurableObject {
     for (const id of sah) { this.schicke(ws, 'weg ' + id); this.schicke(this.wer.get(id), 'weg ' + s.id); }
   }
 
+  /** Wen diese Verbindung in der Tab-Liste hat */
+  tab(ws) { let m = this.kennt.get(ws); if (!m) this.kennt.set(ws, m = new Set((this.stände.get(ws)?.liste ?? '').match(/.{10}/g))); return m; }
+
+  /** Flint-Nutzer, die sich mit diesem hier gegenseitig in der Tab-Liste haben */
+  otter(ws, s) { const ich = s.id.slice(0, KURZ); return new Set([...this.tab(ws)].filter(k => { const d = this.kurz.get(k); return d && d != ws && this.tab(d).has(ich); })); }
+
+  liste(ws, s, neu) {
+    const vorher = this.otter(ws, s), ich = s.id.slice(0, KURZ);
+    s.liste = neu; this.kennt.delete(ws); this.merke(ws, s);
+    const jetzt = this.otter(ws, s), dazu = [...jetzt].filter(k => !vorher.has(k)), fort = [...vorher].filter(k => !jetzt.has(k));
+    if (dazu.length) this.schicke(ws, 'mit ' + dazu.join(' '));
+    if (fort.length) this.schicke(ws, 'ohne ' + fort.join(' '));
+    for (const k of dazu) this.schicke(this.kurz.get(k), 'mit ' + ich);
+    for (const k of fort) this.schicke(this.kurz.get(k), 'ohne ' + ich);
+  }
+
   /** Mojang bestätigt jedem Konto einen Schlüssel. Wer damit unsere Zufallszahl unterschreibt, ist dieser Spieler. */
   async ausweis(ws, s, [id, bis, key, mojang, unter]) {
     const frage = s.frage; s.frage = null; // zählt nur einmal
@@ -109,7 +129,7 @@ export class Treff extends DurableObject {
     if (!gut) return this.zu(ws, 4003, 'Ausweis gilt nicht');
     const alt = this.wer.get(id);
     if (alt) this.zu(alt, 4001, 'woanders angemeldet');
-    this.wer.set(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok');
+    this.an(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok');
   }
 
   /** Mojangs Schlüssel, höchstens alle sechs Stunden neu geholt, nach einem Fehler alle zehn Minuten */
@@ -117,9 +137,10 @@ export class Treff extends DurableObject {
     if (this.keys && Date.now() < this.neu) return this.keys;
     const liste = [MOJANG, ...(this.env.WEITERE_SCHLUESSEL ?? '').split(',').filter(Boolean)]; this.frisch = false;
     try {
-      const a = await fetch(LISTE, { signal: AbortSignal.timeout(4000) });
+      const a = await fetch(LISTE, { headers: { 'user-agent': 'Flint-Vermittler', accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+      this.grund = `Mojang antwortet mit ${a.status}`;
       if (a.ok) { const k = (await a.json()).playerCertificateKeys.map(x => x.publicKey); this.frisch = k.length > 0; liste.push(...k); }
-    } catch { } // der mitgelieferte reicht dann
+    } catch (e) { this.grund = `Mojang nicht erreichbar, ${e.name}`; } // der mitgelieferte reicht dann
     this.neu = Date.now() + (this.frisch ? 6 * 3600e3 : 600e3);
     return this.keys = await Promise.all([...new Set(liste)].map(k => crypto.subtle.importKey('spki', bytes(k), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-1' }, false, ['verify'])));
   }
@@ -131,7 +152,7 @@ export class Treff extends DurableObject {
   weg(ws) {
     const s = this.stände.get(ws);
     if (!s) return;
-    if (s.id && this.wer.get(s.id) == ws) { for (const id of this.blick(s).keys()) if (this.beide(s, id)) this.schicke(this.wer.get(id), 'weg ' + s.id); this.wer.delete(s.id); }
+    if (s.id && this.wer.get(s.id) == ws) { for (const id of this.blick(s).keys()) if (this.beide(s, id)) this.schicke(this.wer.get(id), 'weg ' + s.id); for (const k of this.otter(ws, s)) this.schicke(this.kurz.get(k), 'ohne ' + s.id.slice(0, KURZ)); this.wer.delete(s.id); this.kurz.delete(s.id.slice(0, KURZ)); }
     this.stände.delete(ws); ws.serializeAttachment(null);
   }
 

@@ -15,7 +15,9 @@ public final class Hooks {
     public static boolean poses;
     /** Umhang und Flügel gehen, Haustiere gehen. */
     public static boolean cape, world;
-    private static boolean cut;
+    /** Die Tab-Liste ist angepasst, der Otter vor den Namen geht. */
+    public static boolean tab;
+    private static boolean cut, head;
     static String config;
     static JarFile core;
     static ClassLoader loader;
@@ -87,6 +89,23 @@ public final class Hooks {
     private static void world(Object pose, Object out, Object viewer, float part) {
         if (world && client != null && !dead) try { client.world(pose, out, viewer, part); } catch (Throwable t) { world = false; off(t); }
     }
+
+    public static void tab(int width) { head = false; if (tab && client != null && !dead) try { client.tab(width); } catch (Throwable t) { noTab(t); } }
+
+    /** Vor dem Namen steht ein Kopf, das sind neun Pixel. */
+    public static void tabHead() { head = true; }
+
+    public static Object tabName(Object name, Object info) {
+        if (tab && client != null && !dead) try { return client.tabName(name, info); } catch (Throwable t) { noTab(t); }
+        return name;
+    }
+
+    public static void tabRow(int width, int x, int y, Object info) {
+        if (tab && client != null && !dead) try { client.tabRow(head ? x + 9 : x, y, info); } catch (Throwable t) { noTab(t); }
+        head = false;
+    }
+
+    private static void noTab(Throwable t) { tab = false; System.err.println("[Flint] Otter in der Tab-Liste abgeschaltet:"); t.printStackTrace(); }
 
     private static void off(Throwable t) { System.err.println("[Flint] Garderobe abgeschaltet:"); t.printStackTrace(); }
 

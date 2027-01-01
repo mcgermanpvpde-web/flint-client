@@ -54,4 +54,16 @@ test('Unsinn und Fluten trennen', async () => {
 
 test('40 Spieler passen in den Anhang', async () => { const a = await rein(A); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); a.sende('an kirschbluete 2 schmetterling 2 pinguin 2'); a.sende('emote Hampelmann'); await a.nichts(); assert.equal(a.ws.readyState, 1); a.ws.close(); });
 
+test('Tab-Liste: wer Flint hat, erfahren nur zwei, die sich gegenseitig darin haben', async () => {
+  const k = x => x.slice(0, 10), a = await rein(A), b = await rein(B), c = await rein(C);
+  a.sende('liste ' + k(A) + k(B) + k(C)); await a.nichts(); // die anderen haben noch nichts gesagt
+  b.sende('liste ' + k(A) + k(B)); assert.equal(await b.lies(), 'mit ' + k(A)); assert.equal(await a.lies(), 'mit ' + k(B)); await c.nichts();
+  c.sende('liste ' + k(A) + k(B)); assert.equal(await c.lies(), 'mit ' + k(A)); assert.equal(await a.lies(), 'mit ' + k(C)); await b.nichts();
+  b.sende('liste ' + k(B) + k(C)); assert.deepEqual([await b.lies(), await b.lies()], ['mit ' + k(C), 'ohne ' + k(A)]); assert.equal(await a.lies(), 'ohne ' + k(B)); assert.equal(await c.lies(), 'mit ' + k(B));
+  c.ws.close(); assert.equal(await a.lies(), 'ohne ' + k(C)); assert.equal(await b.lies(), 'ohne ' + k(C));
+  for (const t of ['liste abc', 'liste', 'liste ' + 'a'.repeat(3010), 'liste ' + 'X'.repeat(10)]) { const v = await rein(C); v.sende(t); assert.equal(await v.zu, 4000, t.slice(0, 20)); }
+  const voll = crypto.randomBytes(1500).toString('hex'); a.sende('liste ' + voll); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); await a.nichts(); assert.equal(a.ws.readyState, 1);
+  a.ws.close(); b.ws.close();
+});
+
 test('Startseite', async () => { const t = await (await fetch(url)).text(); assert.match(t, /läuft/); assert.equal((await fetch(url + '/x')).status, 404); });

@@ -69,6 +69,8 @@ final class Game {
         "textures|getTextureManager|method_1531|method_5570|func_110434_K,m_91097_", "getTexture|getTexture|method_4619|method_5852|func_110581_b,func_229267_b_,m_118506_", "textureId||method_4624|method_5855|func_110552_b,m_117963_", "gpuTexture|texture,getTexture|method_68004||", "glId|glId|method_68427||",
         "brightness||method_5718|method_2533|func_70013_c", "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
         "people|players|field_18226|field_4544|field_73010_i,field_217431_w,f_104566_", "profile|getGameProfile|method_7334|method_8429|func_146103_bH,m_36316_", "profileName|getName,name|getName,name|getName|getName,name",
+        "infoProfile|getProfile|method_2966|method_9671|func_178845_a,m_105312_", "profileId|id,getId|id,getId|id,getId|id,getId",
+        "component|net.minecraft.network.chat.Component|net.minecraft.class_2561||net.minecraft.network.chat.Component", "literal|literal|method_43470||m_237113_", "textComponent||net.minecraft.class_2585||net.minecraft.util.text.StringTextComponent,net.minecraft.network.chat.TextComponent", "append|append|method_10852||func_230529_a_,func_150257_a,m_7220_",
         "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
         "head|head|field_3398|field_1473|field_78116_c,f_102808_", "hat|hat|field_3394|field_1474|field_178720_f,field_78114_d,f_102809_", "body|body|field_3391|field_1475|field_78115_e,f_102810_",
         "rightArm|rightArm|field_3401|field_10556,field_1476|field_178723_h,field_78112_f,f_102811_", "leftArm|leftArm|field_27433,field_3390|field_10557,field_1477|field_178724_i,field_78113_g,f_102812_",
@@ -220,6 +222,8 @@ final class Game {
         if (key.equals("noCollision")) return p.length == 1 && box(p[0]) != null;
         if (key.equals("collisions")) return p.length > 0 && p.length < 3 && box(p[p.length - 1]) != null;
         if (key.equals("getTexture")) return p.length == 1 && !p[0].isPrimitive();
+        if (key.equals("literal")) return p.length == 1 && p[0] == String.class && Modifier.isStatic(m.getModifiers());
+        if (key.equals("append")) return p.length == 1 && p[0].isInterface() && !m.isBridge();
         if (key.equals("playerInfo")) return p.length == 1 && p[0] == UUID.class;
         return p.length == 0 && !m.isBridge() && (key.equals("getInstance") == Modifier.isStatic(m.getModifiers()));
     }
@@ -272,6 +276,28 @@ final class Game {
     }
 
     Long time(String key) { return (Long) call(level, key); }
+
+    /** Alle in der Tab-Liste */
+    Object[] tabList() { Object l = call(connection(), "players"); return l instanceof java.util.Collection ? ((java.util.Collection<?>) l).toArray() : new Object[0]; }
+
+    Object connection() { return call(mc, "connection"); }
+
+    /** UUID eines Eintrags der Tab-Liste */
+    UUID tabId(Object info) { Object id = call(call(info, "infoProfile"), "profileId"); return id instanceof UUID ? (UUID) id : null; }
+
+    /** Setzt Text vor einen Namen, der je nach Version ein String oder eine Component ist. null = geht hier nicht. */
+    Object before(String text, Object name) {
+        if (name instanceof String) return text + name;
+        if (name == null) return null;
+        Object t = null; ClassLoader cl = name.getClass().getClassLoader();
+        for (String key : new String[] {"component", "textComponent"}) for (String n : names.get(key)) if (t == null && !n.isEmpty()) try {
+            Class<?> c = Class.forName(n, false, cl);
+            if (key.equals("component")) { Method m = (Method) member(c, "literal", true); if (m != null) t = m.invoke(null, text); }
+            else t = c.getConstructor(String.class).newInstance(text);
+        } catch (ReflectiveOperationException e) { /* andere Version */ }
+        Object r = call(t, "append", name);
+        return r == null ? null : t;
+    }
 
     Integer players() { Object l = call(call(mc, "connection"), "players"); return l instanceof java.util.Collection ? (Integer) ((java.util.Collection<?>) l).size() : null; }
 

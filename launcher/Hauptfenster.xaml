@@ -374,7 +374,7 @@
             <TextBlock x:Name="FreundMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
             <WrapPanel x:Name="Freunde" Margin="0,8,0,0"/>
             <DockPanel Margin="0,18,10,0"><CheckBox x:Name="NetzAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Checked="NetzGeklickt" Unchecked="NetzGeklickt" AutomationProperties.Name="Mit anderen Flint-Nutzern verbinden"/><StackPanel Margin="0,0,16,0"><TextBlock Text="Mit anderen Flint-Nutzern verbinden" FontWeight="SemiBold"/>
-              <TextBlock Style="{StaticResource Klein}" Margin="0,4,0,0" Text="Ihr seht gegenseitig eure Emotes und was ihr freigebt. Dafür erfährt unser Vermittler auf Servern deine Minecraft-ID und die der Spieler um dich herum. Er speichert nichts. Aus: Du siehst nur deine eigenen Sachen, andere sehen nichts von dir."/></StackPanel></DockPanel></StackPanel>
+              <TextBlock Style="{StaticResource Klein}" Margin="0,4,0,0" Text="Ihr seht gegenseitig eure Emotes und was ihr freigebt, und in der Tab-Liste steht vor euren Namen ein Otter. Dafür erfährt unser Vermittler auf Servern deine Minecraft-ID, die der Spieler um dich herum, gekürzt die aus der Tab-Liste und wer davon dein Freund ist. Er speichert nichts. Aus: Du siehst nur deine eigenen Sachen, andere sehen nichts von dir."/></StackPanel></DockPanel></StackPanel>
         </StackPanel></ScrollViewer>
         <ScrollViewer x:Name="POptionen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,28,24,20">
           <DockPanel><TextBlock x:Name="KontoTitel" Style="{StaticResource Feldname}" Text="Dein Skin" Margin="0,1,0,0"/><StackPanel>
