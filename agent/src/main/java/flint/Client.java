@@ -17,4 +17,10 @@ public interface Client {
 
     /** Anfang und Ende von setupAnim: Hier bekommt ein Spielermodell seine Haltung. */
     void pose(Object model, Object who, boolean begin);
+
+    /** Ein Spieler bekommt seinen Umhang. Bis 1.14 sind pose und out null, dann zeichnet OpenGL direkt. true = Minecrafts Umhang weglassen. */
+    boolean cape(Object pose, Object out, int light, Object who);
+
+    /** Die Welt zeichnet ihre Wesen. Bis 1.14 ohne pose und out, dafür mit dem Betrachter und dem Bruchteil des Ticks. */
+    void world(Object pose, Object out, Object viewer, float part);
 }

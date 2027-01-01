@@ -123,6 +123,16 @@ final class Gl {
         GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, 4);
     }
 
+    /** Tauscht die Pixel einer fremden Textur (ARGB). false = andere Größe, dann bleibt sie, wie sie ist. Nur zwischen begin() und end() aufrufen. */
+    boolean replace(int id, int[] argb, int w, int h) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        if (GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1000) != w || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1001) != h) return false;
+        ByteBuffer b = ByteBuffer.allocateDirect(argb.length * 4).order(ByteOrder.nativeOrder());
+        b.asIntBuffer().put(argb);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, w, h, 0x80E1, 0x8367, b);
+        return true;
+    }
+
     /** Zeichnet ab hier nur noch in diesem Ausschnitt, w = 0 hebt das auf. */
     void clip(int x, int y, int w, int h) {
         if (w == 0) { GL11.glDisable(GL11.GL_SCISSOR_TEST); return; }

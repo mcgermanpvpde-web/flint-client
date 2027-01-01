@@ -211,6 +211,7 @@ final class Menu {
         if (x == m.zoom) i = zoomRows(c, i);
         if (x == m.watch) watchRow(c, i++);
         if (x == m.emotes) emoteRow(c, i++);
+        if (x == m.kosmetik) for (int k = 0; k < 3; k++) { int kind = k; stepper(c, i++, new String[] {"Umhang", "Flügel", "Haustier"}[k], "Geht auch im Launcher unter Garderobe", o.kosmetik.label(k), d -> o.kosmetik.step(kind, d)); }
         if (x == m.coords) button(c, i++, "Biom", "Zeigt unter den Koordinaten das Biom", m.biome ? "An" : "Aus", () -> m.biome = !m.biome);
         if (x == m.bright) stepper(c, i++, "Helligkeit", "15 ist taghell, 2 nur etwas heller als sonst", "" + m.gamma, d -> m.gamma = Math.max(2, Math.min(15, m.gamma + d)));
         if (x == m.danger) stepper(c, i++, "Warnen ab", "So viele Herzen hast du dann noch", m.hearts == 1 ? "1 Herz" : m.hearts + " Herzen", d -> m.hearts = Math.max(1, Math.min(9, m.hearts + d)));

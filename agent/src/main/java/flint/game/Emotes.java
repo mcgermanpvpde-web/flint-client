@@ -96,7 +96,7 @@ final class Emotes {
     private boolean stopping;
     private float[][] pose = new float[8][6];
     private double[] start;
-    private Object camera;
+    private Object camera, ownModel;
     private int self, posed;
     /** Modelle teilen sich alle Spieler. Was gerade verstellt ist, kommt vor der nächsten Figur zurück: [Teil][Achse], Stelle 6 ist die Hutschicht. */
     private final Map<Object, float[][]> changed = new IdentityHashMap<>();
@@ -123,7 +123,7 @@ final class Emotes {
     /** 0 = aus den Augen, 1 = von hinten, 2 = von vorn */
     private int view() { Object c = g.field(g.options, "camera"); return c instanceof Enum ? ((Enum<?>) c).ordinal() : c instanceof Integer ? (Integer) c : 0; }
 
-    private void view(int v) { Object c = g.field(g.options, "camera"); if (c != null) g.set(g.options, "camera", c instanceof Enum ? c.getClass().isEnum() ? c.getClass().getEnumConstants()[v] : c.getClass().getSuperclass().getEnumConstants()[v] : (Object) v); }
+    void view(int v) { Object c = g.field(g.options, "camera"); if (c != null) g.set(g.options, "camera", c instanceof Enum ? c.getClass().isEnum() ? c.getClass().getEnumConstants()[v] : c.getClass().getSuperclass().getEnumConstants()[v] : (Object) v); }
 
     /** Einmal pro Frame. */
     void tick() {
@@ -131,6 +131,9 @@ final class Emotes {
         float dt = Math.min(.1f, (n - last) / 1e9f);
         last = n;
         if (open && (!g.world || g.screen != null)) o.toggleWheel(false);
+        Object id = g.world ? g.call(g.player, "getId") : null;
+        self = id instanceof Integer ? (Integer) id : -1;
+        if (!g.world) ownModel = null;
         if (now == null) return;
         if (!g.world) { if (camera != null) view(0); now = null; camera = null; weight = 0; return; }
         double[] p = g.position();
@@ -142,8 +145,6 @@ final class Emotes {
         weight = Math.max(0, Math.min(1, weight + (stopping ? -dt / OUT : dt / IN)));
         if (first || stopping && weight == 0) { if (camera != null) view(0); camera = null; now = null; weight = 0; return; }
         pose = pose(now, time);
-        Object id = g.call(g.player, "getId");
-        self = id instanceof Integer ? (Integer) id : -1;
     }
 
     /** Auch wer gegen eine Wand läuft, will weg. Andere Tasten als die üblichen erkennt die Position. */
@@ -156,9 +157,10 @@ final class Emotes {
             if (old != null) for (int i = 0; i < 7; i++) { Object part = g.field(model, i < 6 ? PARTS[i] : "hat"); if (part != null && old[i] != null) write(part, old[i]); }
             return;
         }
-        if (now == null || who == null) return;
+        if (!own(who)) return;
+        ownModel = model;
+        if (now == null) return;
         boolean entity = who == g.player;
-        if (!entity) { Object id = g.field(who, "stateId"); if (!(id instanceof Integer) || (Integer) id != self) return; }
         Object[] part = new Object[7];
         for (int i = 0; i < 6; i++) if ((part[i] = g.field(model, PARTS[i])) == null) return;
         if (entity) part[6] = g.field(model, "hat"); // ab 1.21.2 hängt sie am Kopf
@@ -168,6 +170,16 @@ final class Emotes {
         float[] v = new float[6];
         for (int i = 0; i < 6; i++) { place(i, old[i], pose, weight, now.look, v); write(part[i], v); if (i == 0 && part[6] != null) write(part[6], v); }
     }
+
+    /** Ist das der eigene Spieler oder sein Zustand? */
+    boolean own(Object who) {
+        if (who == null || who == g.player) return who != null;
+        Object id = g.field(who, "stateId");
+        return id instanceof Integer && (Integer) id == self;
+    }
+
+    /** Wie der Oberkörper gerade steht, damit Umhang und Flügel jede Bewegung mitmachen: Drehung, Drehpunkt */
+    float[] body() { Object b = g.field(ownModel, "body"); return b == null ? null : read(b); }
 
     private float[] read(Object part) { float[] v = new float[6]; for (int a = 0; a < 6; a++) v[a] = (Float) g.field(part, AXES[a]); return v; }
 

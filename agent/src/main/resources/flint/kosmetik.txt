@@ -1,0 +1,474 @@
+# Erzeugt von dev/kosmetik.py, dort ändern
+
+umhang flamme Flamme
+1d1715 1e1816 1f1916 1e1816 1f1816 1e1816 1e1815 1d1715 1e1816 1f1816
+201916 1e1816 1f1916 1f1816 1f1816 201917 201917 201917 1f1816 1f1816
+201916 211a17 1f1816 201916 211a17 201917 211917 211a17 211a17 1f1816
+211917 221a17 211a17 211a17 a82a12 211a17 211917 211a17 211a17 221b18
+221a18 211a17 231b18 211a17 bb3819 a82a12 221b18 221a17 211917 221a17
+241b18 221a18 231b18 a82a12 ce4720 bd3a1a 231b18 a82a12 241b18 241b18
+241c19 251c19 241b18 be3b1a e15528 d14922 241b18 be3b1a 251c19 241c19
+241b18 a82a12 241b18 d54c23 f2632f e65929 a82a12 d54c23 261d1a 241b18
+261d19 c33f1c 251c19 eb5d2b f57135 f36831 c33f1c eb5d2b 261d19 271d1a
+271d1a df5327 a82a12 f46e34 f8803c f67738 df5327 f46e34 a82a12 261d1a
+a82a12 f36831 cb451f f87e3c fb8e43 f98740 f36831 f87e3c cb451f 291e1b
+d14922 f77c3b ee5f2d fb8f44 fe9c4a fd9647 f77c3b fb8f44 ee5f2d a82a12
+f36831 fb9145 f77a39 fea04c ffa954 ffa550 fb9145 fea04c f77a39 d94f25
+f98740 ffa550 fc9446 ffb05a ffb762 ffb45e ffa550 ffb05a fc9446 f67437
+ffa550 ffb963 ffad58 ffc06a ffc56f ffc26d ffb963 ffc06a ffad58 fd9949
+ffc26d ffcc77 ffc771 ffd07a ffd27d ffd17b ffcc77 ffd07a ffc771 ffbd67
+
+umhang nacht Mondnacht
+101a3a dfe8ff 101a3a 101a3a 101a3a 101a3a 101a3a 101a3a 101a3a 101a3a
+131d3f 131d3f dfe8ff 131d3f 131d3f 131d3f 131d3f 131d3f 131d3f 131d3f
+162044 162044 162044 162044 162044 fff1c2 162044 162044 162044 162044
+182349 182349 182349 182349 182349 fff1c2 182349 182349 182349 182349
+1b264e 1b264e 1b264e 1b264e 1b264e fff1c2 fff1c2 dfe8ff 1b264e 1b264e
+1e2953 1e2953 dfe8ff 1e2953 1e2953 fff1c2 fff1c2 fff1c2 fff1c2 1e2953
+212c58 212c58 212c58 212c58 212c58 212c58 212c58 212c58 212c58 212c58
+23305e 23305e 23305e 23305e 23305e 23305e 23305e 23305e 23305e 23305e
+263363 dfe8ff 263363 263363 263363 263363 263363 263363 263363 263363
+293668 293668 293668 dfe8ff 293668 293668 293668 293668 293668 293668
+2c396d 2c396d 2c396d 2c396d 2c396d 0a0f1f 0a0f1f 2c396d 2c396d 2c396d
+dfe8ff dfe8ff 2e3c72 2e3c72 0a0f1f 0a0f1f 0a0f1f 2e3c72 2e3c72 2e3c72
+0a0f1f 313f77 313f77 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 313f77 313f77
+0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f
+0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f
+0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f 0a0f1f
+
+umhang galaxie Galaxie
+1b0d3a 2e145b 37186a 26114d 26114d 1c0d3c 1a0c37 160b31 1c0d3c 210f44
+331663 2e145b 2b1355 1c0d3c 1d0d3d 27124f 291252 27124f 1e0e3f 1b0d3a
+351767 3a196e 1a0c39 1b0d39 351767 3d1a74 451d82 401b7a 331662 190c37
+ffffff 2f145c 1c0d3c 321560 5d2797 893ab5 8337b1 6e2ea3 471e85 38186b
+3e1a76 1f0e41 26114d 481e87 af49cf b853d2 ffffff 8e3cb9 63299b 431c7f
+451d81 1b0d3b 2a1354 a144c6 c15dd4 8d3bb8 552492 62299a 893ab5 6b2da0
+431c7e 27124f 2c1356 ffffff c965d5 2f155c 1f0e40 3b1970 61299a 6b2da1
+411c7b 2a1253 1c0d3b 963fbe fff3e0 fff3e0 361768 1e0e3f 3f1b78 4f218e
+5d2797 361768 150b30 38186b fff3e0 fff3e0 8739b4 2b1356 291252 552491
+6c2da1 51228f 3a196f 1c0d3c 281251 cd6ad6 bc57d2 341765 1d0e3e 3f1b78
+6e2ea3 8237b1 ffffff 592594 7230a5 ffffff 9840bf 210f44 281250 451d81
+451d81 8136b0 9c41c2 9d42c3 bd58d3 b14bd0 632a9b 1a0d39 1d0e3e 39196e
+281250 ffffff 7130a5 9941c1 9f43c4 682c9f 2c1356 1f0e40 25104a 3e1a75
+1e0e40 291252 351767 401b79 471e85 351765 24104a 200f43 341665 3c1a72
+160b31 170b32 2a1354 ffffff 241049 1a0c37 1a0c38 26114c 351767 351766
+1d0e3e 231048 210f44 24104a 200f42 26114c 31155f 39186d 2b1356 25114c
+
+umhang ozean Ozean
+72d9eb 72d9eb 72d9eb 72d9eb 72d9eb 5fd4e8 5fd4e8 5fd4e8 5fd4e8 72d9eb
+6ad0e6 56cae3 56cae3 6ad0e6 6ad0e6 6ad0e6 56cae3 6ad0e6 6ad0e6 56cae3
+4ebfde 4ebfde 4ebfde 4ebfde 63c7e2 63c7e2 e9fbff 63c7e2 4ebfde 4ebfde
+45b5da e9fbff e9fbff 45b5da 45b5da 5bbede 45b5da 45b5da 45b5da e9fbff
+54b4da 54b4da e9fbff 3daad5 3daad5 3daad5 3daad5 3daad5 54b4da 54b4da
+34a0d0 34a0d0 4cabd6 e9fbff 34a0d0 34a0d0 e9fbff 4cabd6 34a0d0 34a0d0
+2c96cb 2c96cb 2c96cb 45a3d1 e9fbff 45a3d1 45a3d1 2c96cb 2c96cb 2c96cb
+e9fbff 238bc6 238bc6 238bc6 3d99cd 238bc6 238bc6 238bc6 e9fbff e9fbff
+398fc6 e9fbff 1e80be 1e80be 1e80be 1e80be e9fbff 398fc6 398fc6 398fc6
+1b75b2 3686bb e9fbff 1b75b2 1b75b2 e9fbff 3686bb 1b75b2 1b75b2 3686bb
+1969a6 1969a6 357bb1 e9fbff 357bb1 1969a6 1969a6 1969a6 1969a6 1969a6
+165d9a 165d9a 165d9a 3270a6 165d9a 165d9a e9fbff e9fbff 165d9a 165d9a
+e9fbff 14528f 14528f 14528f 14528f e9fbff 30679c 30679c e9fbff 14528f
+2e5c92 e9fbff 114683 e9fbff 2e5c92 114683 114683 114683 2e5c92 e9fbff
+2c5387 2c5387 e9fbff 2c5387 0f3b77 0f3b77 0f3b77 0f3b77 0f3b77 2c5387
+0c2f6b 29487d 0c2f6b 0c2f6b 0c2f6b e9fbff e9fbff 0c2f6b 0c2f6b 0c2f6b
+
+umhang lava Lava
+ffe27a 291e20 37282a 271c1e 332527 8c2410 ffe27a 8c2410 8c2410 ff8a1f
+2f2224 211719 2c2022 261c1e ff8a1f ff8a1f 332527 342628 8c2410 ffe27a
+241a1c 37282a 201719 ff8a1f ff8a1f 291d1f 312325 362729 ff8a1f ffe27a
+241a1c 312325 8c2410 ff8a1f 271c1e 281d1f 251a1c 281d1f ff8a1f ff8a1f
+2b1f21 21181a ff8a1f ff8a1f 241a1c 2a1f21 2f2224 261c1e ff8a1f ff8a1f
+8c2410 8c2410 ff8a1f ffe27a 1d1517 312426 2a1e20 261b1d ff8a1f ff8a1f
+ff8a1f ff8a1f 8c2410 8c2410 ffe27a ff8a1f 271c1e 39292b 8c2410 ffe27a
+1e1517 ff8a1f ff8a1f 2e2123 332527 1f1618 ff8a1f ffe27a ff8a1f ff8a1f
+2b1f21 8c2410 ff8a1f 352729 2b1f21 2a1e20 23191b ff8a1f ff8a1f 8c2410
+2c2022 ff8a1f ff8a1f 22191b 281c1e 322426 332527 8c2410 ff8a1f 261b1d
+8c2410 ff8a1f ff8a1f 2d2022 1e1517 291e20 2c2022 ffe27a 8c2410 342628
+ff8a1f ffe27a ff8a1f 261b1d 2f2224 251b1d ffe27a 8c2410 1e1517 23191b
+ff8a1f ff8a1f 8c2410 352628 8c2410 ffe27a 8c2410 2d2123 201719 2c2022
+ffe27a 8c2410 8c2410 ff8a1f ffe27a 342628 332527 291e20 2e2123 ff8a1f
+ff8a1f 8c2410 ff8a1f ffe27a 2e2224 241a1c 22191b 23191b ffe27a 8c2410
+8c2410 ff8a1f ffe27a ff8a1f 2d2123 322426 39292b ffe27a 8c2410 2d2022
+
+umhang kirsche Kirschblüte
+ffb3cf ffb3cf ffb3cf ffb3cf ffb3cf ffb3cf ffb3cf ffb3cf ffb3cf ffb3cf
+feb0cd ffffff feb0cd feb0cd feb0cd feb0cd feb0cd feb0cd 6b4030 feb0cd
+ffffff ff6fa5 ffffff fdaecb fdaecb fdaecb fdaecb 6b4030 6b4030 fdaecb
+fdabca ffffff fdabca 6b4030 fdabca fdabca 6b4030 6b4030 fdabca fdabca
+fca8c8 fca8c8 fca8c8 6b4030 6b4030 6b4030 6b4030 fca8c8 fca8c8 fca8c8
+fba5c6 fba5c6 fba5c6 fba5c6 6b4030 6b4030 fba5c6 ffffff fba5c6 fba5c6
+faa3c4 ffffff faa3c4 faa3c4 6b4030 faa3c4 ffffff ff6fa5 ffffff faa3c4
+ffffff ff6fa5 ffffff f9a0c2 6b4030 6b4030 f9a0c2 ffffff f9a0c2 f9a0c2
+f99dc1 ffffff f99dc1 6b4030 6b4030 f99dc1 f99dc1 f99dc1 f99dc1 f99dc1
+f89abf f89abf 6b4030 6b4030 f89abf f89abf f89abf f89abf f89abf f89abf
+f798bd f798bd 6b4030 f798bd f798bd ffffff f798bd f798bd f798bd f798bd
+f695bb f695bb 6b4030 f695bb ffffff ff6fa5 ffffff f695bb f695bb f695bb
+f592b9 f592b9 6b4030 f592b9 f592b9 ffffff f592b9 f592b9 ffe3ee f592b9
+f58fb8 f58fb8 f58fb8 f58fb8 f58fb8 f58fb8 f58fb8 f58fb8 ffe3ee f58fb8
+f48db6 ffe3ee f48db6 f48db6 f48db6 f48db6 f48db6 f48db6 f48db6 f48db6
+f38ab4 f38ab4 f38ab4 f38ab4 ffe3ee f38ab4 f38ab4 f38ab4 f38ab4 f38ab4
+
+umhang eis Eis
+ffffff a9def5 a9def5 a9def5 a9def5 d8f4ff a6dcf4 ffffff a9def5 a9def5
+a4daf3 d8f4ff a9def5 a9def5 a9def5 a9def5 ffffff a9def5 a9def5 a9def5
+9ed6f1 9ed6f1 d8f4ff a8ddf5 a8ddf5 ffffff 9ed6f1 d8f4ff a5dbf4 a5dbf4
+97d2ef 97d2ef 97d2ef d8f4ff ffffff 98d2ef 98d2ef 98d2ef d8f4ff 9fd7f2
+91ceed 91ceed 91ceed ffffff d8f4ff 92ceed 92ceed 92ceed 92ceed d8f4ff
+d8f4ff 8bc9eb ffffff 88c7ea 88c7ea d8f4ff 8ccaeb 8ccaeb 8ccaeb ffffff
+79bde5 ffffff 81c2e8 81c2e8 81c2e8 81c2e8 d8f4ff 85c5e9 ffffff 7bbee6
+ffffff 7cbfe6 d8f4ff 7bbee6 7bbee6 7bbee6 7bbee6 ffffff 75bae4 75bae4
+76bae4 76bae4 76bae4 d8f4ff 75bae4 75bae4 ffffff 74b9e3 d8f4ff 6fb6e1
+70b6e2 70b6e2 70b6e2 70b6e2 d8f4ff ffffff 6eb5e1 6eb5e1 6eb5e1 d8f4ff
+d8f4ff 6ab2e0 6ab2e0 6ab2e0 ffffff d8f4ff 68b1df 68b1df 68b1df 68b1df
+61acdd d8f4ff 63aede ffffff 62acdd 62acdd d8f4ff 62acdd 62acdd 62acdd
+5ba8db 5ba8db ffffff 5ba8db 5ba8db 5ba8db 5ba8db d8f4ff 5ca8db ffffff
+55a3d9 ffffff 53a2d8 d8f4ff 55a4d9 55a4d9 55a4d9 55a4d9 ffffff 57a5d9
+ffffff 4d9ed6 4d9ed6 4d9ed6 d8f4ff 4fa0d7 4fa0d7 ffffff 4d9ed6 d8f4ff
+d8f4ff 4d9ed6 4d9ed6 4d9ed6 4d9ed6 d8f4ff ffffff 4d9ed6 4d9ed6 4d9ed6
+
+umhang regenbogen Regenbogen
+e8384f e8384f e8384f e8384f e8384f e8384f e8384f e8384f e8384f e8384f
+e8384f ff8b2c ff8b2c ff8b2c e8384f e8384f e8384f e8384f e8384f e8384f
+ff8b2c ff8b2c ff8b2c ff8b2c ff8b2c ff8b2c e8384f e8384f e8384f ff8b2c
+ff8b2c ffd23f ffd23f ffd23f ff8b2c ff8b2c ff8b2c ff8b2c ff8b2c ff8b2c
+ffd23f ffd23f ffd23f ffd23f ffd23f ffd23f ff8b2c ff8b2c ff8b2c ffd23f
+ffd23f 4cc35a 4cc35a 4cc35a ffd23f ffd23f ffd23f ffd23f ffd23f ffd23f
+4cc35a 4cc35a 4cc35a 4cc35a 4cc35a 4cc35a ffd23f ffd23f ffd23f 4cc35a
+4cc35a 2f9be8 2f9be8 2f9be8 4cc35a 4cc35a 4cc35a 4cc35a 4cc35a 4cc35a
+2f9be8 2f9be8 2f9be8 2f9be8 2f9be8 2f9be8 4cc35a 4cc35a 4cc35a 2f9be8
+2f9be8 5a5fe0 5a5fe0 5a5fe0 2f9be8 2f9be8 2f9be8 2f9be8 2f9be8 2f9be8
+5a5fe0 5a5fe0 5a5fe0 5a5fe0 5a5fe0 5a5fe0 2f9be8 2f9be8 2f9be8 5a5fe0
+5a5fe0 a04fd6 a04fd6 a04fd6 5a5fe0 5a5fe0 5a5fe0 5a5fe0 5a5fe0 5a5fe0
+a04fd6 a04fd6 a04fd6 a04fd6 a04fd6 a04fd6 5a5fe0 5a5fe0 5a5fe0 a04fd6
+a04fd6 e85fb4 e85fb4 e85fb4 a04fd6 a04fd6 a04fd6 a04fd6 a04fd6 a04fd6
+e85fb4 e85fb4 e85fb4 e85fb4 e85fb4 e85fb4 a04fd6 a04fd6 a04fd6 e85fb4
+e85fb4 e85fb4 e85fb4 e85fb4 e85fb4 e85fb4 e85fb4 e85fb4 e85fb4 e85fb4
+
+umhang krone König
+d9a520 d9a520 d9a520 d9a520 d9a520 d9a520 d9a520 d9a520 d9a520 d9a520
+d9a520 af142e af142e a7132c af142e af142e a7132c af142e af142e d9a520
+d9a520 ab142d ab142d a3132b ab142d ab142d a3132b ab142d ab142d d9a520
+d9a520 a8132c a8132c 9f122a a8132c a8132c 9f122a a8132c a8132c d9a520
+d9a520 a4132c ffd75e 9b122a ffd75e ffd75e 9b122a ffd75e a4132c d9a520
+d9a520 a0122b ffd75e 971129 ffd75e ffd75e 971129 ffd75e a0122b d9a520
+d9a520 9c122a ffd75e ffd75e ffd75e ffd75e ffd75e ffd75e 9c122a d9a520
+d9a520 981129 ffd75e 3fa7ff ffd75e ffd75e 3fa7ff ffd75e 981129 d9a520
+d9a520 951128 ffd75e ffd75e ffd75e ffd75e ffd75e ffd75e 951128 d9a520
+d9a520 911027 911027 880f25 911027 911027 880f25 911027 911027 d9a520
+d9a520 8d1026 8d1026 840e24 8d1026 8d1026 840e24 8d1026 8d1026 d9a520
+d9a520 890f25 890f25 810e24 890f25 890f25 810e24 890f25 890f25 d9a520
+d9a520 850f25 850f25 7d0d23 850f25 850f25 7d0d23 850f25 850f25 d9a520
+d9a520 f4f0e8 f4f0e8 f4f0e8 f4f0e8 f4f0e8 f4f0e8 f4f0e8 f4f0e8 d9a520
+f4f0e8 f4f0e8 2a2522 f4f0e8 f4f0e8 f4f0e8 f4f0e8 2a2522 f4f0e8 f4f0e8
+f4f0e8 f4f0e8 f4f0e8 f4f0e8 2a2522 f4f0e8 f4f0e8 f4f0e8 f4f0e8 f4f0e8
+
+umhang otter Otter
+f7c978 f7c978 f7c978 f7c978 f7c978 f7c978 f7c978 f7c978 f7c978 f7c978
+f6c475 8a5a38 f6c475 f6c475 f6c475 f6c475 f6c475 f6c475 8a5a38 f6c475
+f6be73 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 f6be73
+8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38
+8a5a38 1c120c 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 8a5a38 1c120c 8a5a38
+8a5a38 1c120c 8a5a38 8a5a38 ecd2ae ecd2ae 8a5a38 8a5a38 1c120c 8a5a38
+8a5a38 8a5a38 ecd2ae ecd2ae 2b1a12 2b1a12 ecd2ae ecd2ae 8a5a38 8a5a38
+8a5a38 ecd2ae ecd2ae ecd2ae 2b1a12 2b1a12 ecd2ae ecd2ae ecd2ae 8a5a38
+f29f62 ecd2ae ecd2ae ecd2ae ecd2ae ecd2ae ecd2ae ecd2ae ecd2ae f29f62
+f19a5f f19a5f 8a5a38 ecd2ae ecd2ae ecd2ae ecd2ae 8a5a38 f19a5f f19a5f
+f1945d f1945d f1945d f1945d f1945d f1945d f1945d f1945d f1945d f1945d
+3fa0cf f08f5a f08f5a 3fa0cf f08f5a f08f5a f08f5a 3fa0cf f08f5a f08f5a
+3fa0cf 3fa0cf 3fa0cf 3fa0cf 3fa0cf f08f5a 3fa0cf 3fa0cf 3fa0cf 3fa0cf
+3fa0cf 8fd6f0 3fa0cf 3fa0cf 3fa0cf 3fa0cf 3fa0cf 8fd6f0 3fa0cf 3fa0cf
+3fa0cf 3fa0cf 3fa0cf 8fd6f0 3fa0cf 3fa0cf 3fa0cf 3fa0cf 3fa0cf 3fa0cf
+3fa0cf 3fa0cf 3fa0cf 3fa0cf 3fa0cf 3fa0cf 8fd6f0 3fa0cf 3fa0cf 3fa0cf
+
+fluegel engel Engel
+- - - - - - - - - - - - - - - -
+- - - - - - - - aebbd6 aebbd6 aebbd6 aebbd6 aebbd6 - - -
+- - - - - - aebbd6 aebbd6 aebbd6 fdfdfe fcfdfe fcfdfe fcfcfe aebbd6 - -
+- - - - aebbd6 aebbd6 fdfdfe fcfdfe fbfcfe fbfcfe fbfcfe fafbfe f9fbfd fbfcfe aebbd6 -
+- - - aebbd6 aebbd6 fcfdfe fbfcfe fbfcfe fafbfd fafbfd f9fafd f9fafd f7f9fd f9fafd f9fafd aebbd6
+- - aebbd6 fcfdfe fafbfe fafbfd f9fafd f9fafd f8fafd f8fafd f7f9fd f7f9fd f5f7fc f6f8fc f5f8fc f8f9fd
+aebbd6 aebbd6 fafbfd fafbfd f8fafd f8fafd f7f9fd f7f9fd f6f8fc f7f9fd f5f7fc f5f7fc d2dae9 e6ebf4 d1d9e9 e6eaf4
+aebbd6 f9fafd f7f9fc f7f9fd f6f8fc f6f8fc f5f7fc f6f8fc e7ebf4 f5f8fc e5eaf4 e5eaf4 dce3ef e4e9f4 d7deed ebf0f8
+d2d9e9 f5f8fc e5eaf4 f5f7fc e5eaf4 e7ebf4 e5eaf4 e6ebf4 d2dae9 e6eaf4 dee4f1 f1f4fb d7deee eaeff8 cfd8ea dfe6f3
+d2dbec e4e9f4 dbe1ef e5e9f4 dde3f0 e5eaf4 dee4f0 e5eaf4 dee4f0 e4e9f4 dae1ee ebf0f8 d2dbec e3e9f5 c7d2e7 d3dcee
+c4cfe5 e7ecf6 d3dbec ecf1f9 d8dfee eff2fa d9e0ee eff3fa dae0ee eff2fa d6deed e6ebf6 ced6e9 dbe3f2 - -
+- dce3f2 ccd6e9 e5ebf6 d3dbec e9eef7 d6ddec eaeff8 d6deed eaeef8 d2dbec e0e7f4 c9d3e7 d4ddef - -
+- d1daed c4cfe6 dee5f3 ced6e9 e3e9f5 d1d9eb e5eaf6 d2dbec e5ebf6 ced7e9 dbe2f1 c4cee5 cdd7ec - -
+- - - d6dff0 c8d3e7 dde4f2 cdd6e9 e0e6f3 ced8e9 e0e7f4 cad4e8 d5deef - - - -
+- - - cfd9ec c3cee5 d7e0f0 c9d3e7 dbe2f1 cbd4e8 dce3f2 c6d1e7 d0d9ed - - - -
+- - - - - d2dbee c4cfe6 d6deef c6d1e7 d7dff0 c2cee4 cad5ea - - - -
+- - - - - ccd6eb - d1daed c3cee5 d2dbee - - - - - -
+- - - - - - - ccd6eb - cdd7ec - - - - - -
+
+fluegel drache Drache
+- - - - - - - - - - - - - - - -
+- - - - - - - - - - - - - - - -
+- - - 2b1013 - - - - - - - b42436 2b1013 2b1013 2b1013 2b1013
+- - - 2b1013 2b1013 2b1013 - 2b1013 2b1013 2b1013 2b1013 2b1013 2b1013 2b1013 ae2334 -
+- - 2b1013 2b1013 2b1013 2b1013 2b1013 2b1013 2b1013 a52031 aa2133 9f1e30 a52031 a82132 a11f30 -
+2b1013 2b1013 2b1013 2b1013 2b1013 2b1013 2b1013 2b1013 9a1d2e 9b1d2e 9f1e2f a31f31 a11f30 9f1e30 a42031 -
+981d2e 951c2d 991d2e 2b1013 981c2d 2b1013 9b1d2e 2b1013 2b1013 981d2e 951c2d 971c2d 981c2d 971c2d 9f1e2f -
+991d2e 921b2c 981c2e 2b1013 2b1013 2b1013 8f1a2b 921b2c 8d1a2a 2b1013 2b1013 961c2d 971c2d 971c2d 971c2d -
+8d192a 8e1a2b 931b2c 2b1013 2b1013 8e1a2a 2b1013 871828 8d192a 891829 2b1013 2b1013 8b192a 891829 8a1929 -
+871828 881829 821627 2b1013 2b1013 841728 2b1013 811627 8b192a 8a1829 821627 2b1013 2b1013 841728 891829 -
+7d1526 801626 831627 2b1013 2b1013 821627 811627 2b1013 7d1525 7e1526 871828 841727 2b1013 2b1013 7f1626 -
+7b1525 781424 791424 7e1526 2b1013 7e1526 781324 2b1013 811627 7f1626 7b1425 771324 - - 2b1013 -
+7b1425 701122 761323 721222 2b1013 741223 7a1424 2b1013 2b1013 761323 761323 - - - - -
+721222 - - 711222 2b1013 6c1020 - - 2b1013 6e1121 - - - - - -
+- - - - 2b1013 - - - 2b1013 2b1013 - - - - - -
+- - - - 2b1013 - - - - 2b1013 - - - - - -
+- - - - - - - - - - - - - - - -
+- - - - - - - - - - - - - - - -
+
+fluegel phoenix Phönix
+- - - - - - - - - - - - - - - -
+- - - - - - - - ffd24a ffd24a ffd24a ffd24a ffd24a - - -
+- - - - - - ffd24a ffd24a ffd24a ffdb7a ffd675 ffd674 ffd16f ffd24a - -
+- - - - ffd24a ffd24a ffd978 ffd675 ffd16f ffd16f ffca67 ffca67 ffc35f ffce6c ffd24a -
+- - - ffd24a ffd24a ffd472 ffcd6a ffcb69 ffc662 ffc663 ffbe5a ffbe59 ffb44e ffbe5a ffbf5a ffd24a
+- - ffd24a ffd472 ffc966 ffc864 ffc05c ffc05c ffba55 ffbc57 ffb24c ffb24c ffa53e ffae48 ffa740 ffb751
+ffd24a ffd24a ffc662 ffc460 ffba55 ffbb56 ffb34d ffb650 ffaf48 ffb24c ffa63f ffa63e feb140 fea83c fdad3f fea53c
+ffd24a ffbf5a ffb049 ffb44e ffaa43 ffae48 ffa63f ffab44 ffac3e ffa840 fda33c fda33c fb9639 fc9739 f98837 f87732
+fdaf40 ffa740 fda33c ffa43c fda43c ffac3d fda33c ffa93c feb240 fea73c fc9c3b fb8735 f98937 f87431 f17233 f3542b
+f67934 fc9839 fb9239 fd9d3a fb993a fd9e3b fc9b3b fd9d3b fb9b3a fd9c3a fa9039 f87832 f67b34 f45f2d d25d30 c73427
+c5542f f66a2f f77d34 f97b32 f98a37 fa8133 fa8f38 fa8234 fa9038 fa8133 f98637 f6682f eb6d32 e94a29 - -
+- eb4b29 e46932 f5662e f77c34 f77030 f88336 f87431 f98537 f87331 f67a34 f3582c d76031 cc3727 - -
+- bf2f26 c7552f f2512a eb6d32 f45f2d f67734 f5652e f67a34 f5652e ed6f32 e74929 c3532f af2425 - -
+- - - d53d28 d66031 f04f2a e86c32 f3572b ee6f32 f3582c dd6532 d13a28 - - - -
+- - - b82a26 c1522f d94028 d76031 e74929 df6632 ea4b29 cd5a30 bb2c26 - - - -
+- - - - - c23026 c6552f d33c28 d05c30 d73e28 bd4f2f a41d24 - - - -
+- - - - - ab2125 - bf2e26 c1522f c43227 - - - - - -
+- - - - - - - ab2125 - b12525 - - - - - -
+
+fluegel falter Schmetterling
+- - - - - - 1a1420 1a1420 1a1420 1a1420 - - - - - -
+- - - 1a1420 1a1420 4f6edd 4d76de 4c7ade 4c7ade 4d76de 4f6edd 1a1420 1a1420 - - -
+- - 1a1420 4f71dd 4a82df 468ee1 4497e2 439be2 439be2 4497e2 468ee1 4a82df 4f71dd 1a1420 - -
+- 1a1420 4e73dd 4889e0 439ae2 40a6e4 3dafe5 3cb3e5 3cb3e5 fff6d8 fff6d8 fff6d8 4889e0 4e73dd 1a1420 -
+1a1420 1a1420 4a82df 4498e2 3fa9e4 3bb5e6 39bee7 38c2e7 38c2e7 fff6d8 fff6d8 fff6d8 4498e2 4a82df 1a1420 1a1420
+1a1420 4f6fdd 4889e0 429ee3 3dafe5 3abce6 37c4e7 36c8e8 36c8e8 fff6d8 fff6d8 fff6d8 429ee3 4889e0 4f6fdd 1a1420
+1a1420 506ddd 4986e0 439be2 3eace4 3ab9e6 38c1e7 37c6e8 37c6e8 38c1e7 3ab9e6 3eace4 439be2 4986e0 506ddd 1a1420
+- 1a1420 4c7bde 4690e1 41a1e3 3eade5 3bb6e6 3abae6 3abae6 3bb6e6 3eade5 41a1e3 4690e1 4c7bde 1a1420 -
+- 1a1420 1a1420 4c7bde 478ce0 4399e2 41a2e3 40a6e4 40a6e4 41a2e3 4399e2 478ce0 4c7bde 1a1420 1a1420 -
+- - 1a1420 4f6fdd 4b7cde 4a80df 4984df 4889e0 4889e0 4984df 4c7cde 4f6fdd 1a1420 1a1420 - -
+- 1a1420 555bda 4f71dd 4b7edf 4a83df 4b7edf 4f71dd 555bda 1a1420 1a1420 1a1420 - - - -
+1a1420 5754d9 4e73dd 4889e0 4496e2 439ae2 4496e2 4889e0 4e73dd 5754d9 1a1420 - - - - -
+1a1420 5360db 4b7fdf 4595e2 41a2e3 fff6d8 41a2e3 4595e2 4b7fdf 5360db 1a1420 - - - - -
+1a1420 5361db 4a80df 4496e2 fff6d8 fff6d8 fff6d8 4496e2 4a80df 5361db 1a1420 - - - - -
+1a1420 5657da 4d76de 478ce0 4399e2 fff6d8 4399e2 478ce0 4d76de 5657da 1a1420 - - - - -
+- 1a1420 5361db 4d77de 4984df 4888e0 4984df 4d77de 5361db 1a1420 - - - - - -
+- - 1a1420 5656da 5264db 5168dc 5264db 5656da 1a1420 - - - - - - -
+- - - 1a1420 1a1420 1a1420 1a1420 1a1420 - - - - - - - -
+
+fluegel fee Fee
+- - - - - - - - - - - - - - - -
+- - - - - - - - - ffffff ffffff ffffff ffffff ffffff ffffff -
+- - - - - - - ffffff dcd3f5 e0cef7 e4fff6 e9c3fb eebdfd f2b8ff ffffff -
+- - - - - ffffff d3def2 d7d9f3 dcd3f5 e4fff6 e5c8f9 e9c3fb eebdfd e4fff6 ffffff -
+- - - - ffffff cee4f0 d3def2 d7d9f3 e4fff6 e0cef7 e5c8f9 e9c3fb e4fff6 f2b8ff ffffff -
+- - - ffffff cae9ee cee4f0 d3def2 e4fff6 dcd3f5 e0cef7 e5c8f9 e4fff6 eebdfd ffffff - -
+- - ffffff c5efec cae9ee cee4f0 e4fff6 d7d9f3 dcd3f5 e0cef7 e4fff6 e9c3fb ffffff - - -
+- ffffff c1f4ea c5efec cae9ee e4fff6 d3def2 d7d9f3 dcd3f5 e4fff6 e5c8f9 ffffff - - - -
+- ffffff c1f4ea c5efec e4fff6 cee4f0 d3def2 d7d9f3 e4fff6 e0cef7 ffffff - - - - -
+- ffffff c1f4ea e4fff6 cae9ee cee4f0 d3def2 e4fff6 ffffff - - - - - - -
+- ffffff e4fff6 c5efec cae9ee cee4f0 e4fff6 ffffff - - - - - - - -
+- ffffff c1f4ea c5efec cae9ee e4fff6 d3def2 d7d9f3 ffffff - - - - - - -
+- - ffffff c5efec e4fff6 cee4f0 d3def2 d7d9f3 e4fff6 ffffff - - - - - -
+- - - ffffff cae9ee cee4f0 d3def2 e4fff6 dcd3f5 e0cef7 ffffff - - - - -
+- - - - ffffff cee4f0 e4fff6 d7d9f3 dcd3f5 e0cef7 ffffff - - - - -
+- - - - - - ffffff d7d9f3 dcd3f5 e4fff6 ffffff - - - - -
+- - - - - - - - ffffff ffffff ffffff - - - - -
+- - - - - - - - - - - - - - - -
+
+fluegel rabe Rabe
+- - - - - - - - - - - - - - - -
+- - - - - - - - 0e0d15 0e0d15 0e0d15 0e0d15 0e0d15 - - -
+- - - - - - 0e0d15 0e0d15 0e0d15 292837 282736 282736 272635 0e0d15 - -
+- - - - 0e0d15 0e0d15 292836 282736 272635 272635 262533 262533 252431 272634 0e0d15 -
+- - - 0e0d15 0e0d15 282735 272634 262533 252432 252432 242330 242330 22212e 242330 242330 0e0d15
+- - 0e0d15 282735 262533 262532 242331 242331 23222f 232230 21202e 21202e 1f1e2b 21202d 1f1e2b 22212f
+0e0d15 0e0d15 252432 252432 23222f 232230 22212e 22212e 21202d 21202e 1f1e2b 1f1e2b 15141e 1b1a25 15141e 1a1925
+0e0d15 242330 21202d 22212e 201f2c 21202d 1f1e2b 201f2c 1c1b26 1f1e2b 1a1924 1a1924 1a1827 191723 211b32 231d34
+15141e 1f1e2b 1a1924 1f1e2a 1a1924 1b1a26 1a1924 1b1a25 15141f 1a1925 181723 1c1b28 201a31 241e36 291e42 31244d
+261d3c 181723 1c192a 191823 1a1725 191823 191723 191823 191724 191823 1d192b 231d34 261d3b 2d2246 332351 3f2a66
+362459 28203d 251c39 211d31 1f1a30 1f1c2d 1e192c 1e1c2c 1d192c 1f1c2d 211b33 29203f 2c1f45 352654 - -
+- 352554 2d2048 2a2141 261d3a 261f39 221b35 241e36 211b33 241e37 261d3c 2f234a 31224f 3d2964 - -
+- 412b6a 362457 322450 2c1f45 2c2245 271e3e 2a2141 261d3b 2a2141 2b1f44 362656 362459 462d73 - -
+- - - 3b285f 312250 332551 2c2047 30234b 2a1f43 2f234a 2f214c 3c2961 - - - -
+- - - 432c6e 37255b 3a285d 31224f 362655 2e204b 352654 342354 422c6c - - - -
+- - - - - 402b69 362458 3b2860 332353 3a285e 38255c 492e78 - - - -
+- - - - - 472e74 - 412b6a 38255b 402a68 - - - - - -
+- - - - - - - 472e74 - 452d71 - - - - - -
+
+haustier fuchs Fuchs laeuft
+teil rumpf 0 5 0
+quader -2.5 3 -3.5 5 4.5 8 e8762c
+quader -1.5 2.8 -3.3 3 0.4 7.4 fff3e2
+teil kopf 0 7 -3.5
+quader -3 5.5 -8 6 5 5 f08236
+quader -3.05 5.4 -8.1 2 2.4 3 fff3e2
+quader 1.05 5.4 -8.1 2 2.4 3 fff3e2
+quader -1 5.5 -10.5 2 2 2.6 fff3e2
+quader -0.5 6.8 -10.8 1 0.9 0.5 201512
+quader -3 10.5 -6.5 2 2 1 f08236
+quader 1 10.5 -6.5 2 2 1 f08236
+quader -2.7 12 -6.5 1.3 1 0.9 2a1a14
+quader 1.4 12 -6.5 1.3 1 0.9 2a1a14
+quader -2.1 7.9 -8.15 1 1 0.2 17120f
+quader 1.1 7.9 -8.15 1 1 0.2 17120f
+teil schwanz 0 6 4.5
+quader -1 5 4 2 2 2 e8762c
+quader -1.75 4.5 5.5 3.5 3.5 5 f08236
+quader -1.5 4.8 10.5 3 3 2 fff3e2
+teil beinVR -1.5 3.5 -2.3
+quader -2.5 1 -3.3 2 2.5 2 c95f22
+quader -2.5 0 -3.3 2 1 2 2a1a14
+teil beinVL 1.5 3.5 -2.3
+quader 0.5 1 -3.3 2 2.5 2 c95f22
+quader 0.5 0 -3.3 2 1 2 2a1a14
+teil beinHR -1.5 3.5 3.2
+quader -2.5 1 2.2 2 2.5 2 c95f22
+quader -2.5 0 2.2 2 1 2 2a1a14
+teil beinHL 1.5 3.5 3.2
+quader 0.5 1 2.2 2 2.5 2 c95f22
+quader 0.5 0 2.2 2 1 2 2a1a14
+
+haustier katze Katze laeuft
+teil rumpf 0 5 0
+quader -2 3.5 -3.5 4 4 8 5c5f6e
+quader -1.5 3.3 -3.6 3 3.6 1 f4f4f6
+quader -2.05 6 -1.5 4.1 1.55 1 3e404c
+quader -2.05 6 1 4.1 1.55 1 3e404c
+teil kopf 0 7.5 -3.5
+quader -2.5 6.5 -7.5 5 4.5 4.5 646878
+quader -1.5 6.5 -8.2 3 1.8 1 f4f4f6
+quader -0.5 7.8 -8.4 1 0.6 0.4 f08aa0
+quader -2.5 11 -6 1.6 1.5 1 5c5f6e
+quader 0.9 11 -6 1.6 1.5 1 5c5f6e
+quader -2 11 -6.1 0.8 0.9 0.3 f0a8b8
+quader 1.3 11 -6.1 0.8 0.9 0.3 f0a8b8
+quader -2 8.6 -7.65 1.1 1.2 0.2 7fe08a
+quader 0.9 8.6 -7.65 1.1 1.2 0.2 7fe08a
+quader -1.65 8.6 -7.75 0.4 1.2 0.2 10130f
+quader 1.25 8.6 -7.75 0.4 1.2 0.2 10130f
+teil schwanz 0 7 4.3
+quader -0.6 6.3 4.2 1.2 1.2 5 5c5f6e
+quader -0.6 6.3 9 1.2 4 1.2 5c5f6e
+quader -0.65 10 8.95 1.3 1.4 1.3 f4f4f6
+teil beinVR -1.2 4 -2.6
+quader -2 1 -3.4 1.6 3 1.6 5c5f6e
+quader -2 0 -3.4 1.6 1 1.6 f4f4f6
+teil beinVL 1.2 4 -2.6
+quader 0.4 1 -3.4 1.6 3 1.6 5c5f6e
+quader 0.4 0 -3.4 1.6 1 1.6 f4f4f6
+teil beinHR -1.2 4 3.4
+quader -2 1 2.6 1.6 3 1.6 5c5f6e
+quader -2 0 2.6 1.6 1 1.6 f4f4f6
+teil beinHL 1.2 4 3.4
+quader 0.4 1 2.6 1.6 3 1.6 5c5f6e
+quader 0.4 0 2.6 1.6 1 1.6 f4f4f6
+
+haustier pinguin Pinguin laeuft
+teil rumpf 0 2 0
+quader -3 1 -2.5 6 7 5 20283a
+quader -2.3 1.2 -2.8 4.6 6.3 0.6 fbfcff
+teil kopf 0 8 0
+quader -2.5 8 -2.6 5 4 5 262f44
+quader -2.1 8.1 -2.9 1.9 2.5 0.6 fbfcff
+quader 0.2 8.1 -2.9 1.9 2.5 0.6 fbfcff
+quader -1 8.6 -4.4 2 1 2 ffa730
+quader -2.7 7.4 -2.9 5.4 1.1 5.6 e0402c
+quader 1.2 4.4 -3.3 1.4 3.2 0.7 e0402c
+quader -1.9 9.3 -3.1 1 1 0.2 17120f
+quader 0.9 9.3 -3.1 1 1 0.2 17120f
+teil fluegelR -3 7.5 0
+quader -3.9 2.5 -1.5 1 5 3 1a2130
+teil fluegelL 3 7.5 0
+quader 2.9 2.5 -1.5 1 5 3 1a2130
+teil beinVR -1.5 1.2 0
+quader -2.6 0 -3.3 2.2 1 4 ff9a24
+teil beinVL 1.5 1.2 0
+quader 0.4 0 -3.3 2.2 1 4 ff9a24
+
+haustier drache Minidrache fliegt
+teil rumpf 0 5 0
+quader -2.5 3 -3 5 5 7 3fae6a
+quader -1.8 2.8 -3.2 3.6 4.4 6.6 f2e2a0
+quader -0.5 8 -2 1 1.2 1.2 f4a63a
+quader -0.5 8 0.5 1 1.2 1.2 f4a63a
+teil kopf 0 8 -3
+quader -2.5 7 -7 5 4.6 5 48c078
+quader -1.8 7 -9.2 3.6 2.4 2.4 5ad08a
+quader -1.2 8.8 -9.4 0.7 0.5 0.4 1d5c38
+quader 0.5 8.8 -9.4 0.7 0.5 0.4 1d5c38
+quader -2.2 11.4 -4.2 1 2.2 1 fff0c8
+quader 1.2 11.4 -4.2 1 2.2 1 fff0c8
+quader -2.3 9.3 -7.15 1.3 1.5 0.2 ffffff
+quader 1 9.3 -7.15 1.3 1.5 0.2 ffffff
+quader -1.8 9.3 -7.25 0.8 1.2 0.2 241018
+quader 1 9.3 -7.25 0.8 1.2 0.2 241018
+teil schwanz 0 4.5 4
+quader -1.2 3.5 3.8 2.4 2.4 3.5 3fae6a
+quader -0.8 3.8 7.2 1.6 1.6 3.2 3fae6a
+quader -1.5 3.9 10.2 3 1.4 1.6 f4a63a
+teil fluegelR -2.3 7.5 0
+quader -9 7.3 -2 7 0.6 1 2c8450
+quader -8.6 7.4 -1 6.6 0.3 4 f4a63a
+teil fluegelL 2.3 7.5 0
+quader 2 7.3 -2 7 0.6 1 2c8450
+quader 2 7.4 -1 6.6 0.3 4 f4a63a
+teil beinVR -1.6 3.2 -1.8
+quader -2.5 1 -2.7 1.8 2.2 1.8 379c5e
+quader -2.5 0 -2.7 1.8 1 1.8 fff0c8
+teil beinVL 1.6 3.2 -1.8
+quader 0.7 1 -2.7 1.8 2.2 1.8 379c5e
+quader 0.7 0 -2.7 1.8 1 1.8 fff0c8
+teil beinHR -1.6 3.2 2.8
+quader -2.5 1 1.9 1.8 2.2 1.8 379c5e
+quader -2.5 0 1.9 1.8 1 1.8 fff0c8
+teil beinHL 1.6 3.2 2.8
+quader 0.7 1 1.9 1.8 2.2 1.8 379c5e
+quader 0.7 0 1.9 1.8 1 1.8 fff0c8
+
+haustier geist Geist fliegt
+teil rumpf 0 5 0
+quader -3.5 3 -3.5 7 7.5 7 eef4ff
+quader -2.8 10.5 -2.8 5.6 1 5.6 f8fbff
+quader -3.5 1.6 -3.5 2 1.5 2 dbe6fb
+quader 1.5 1.2 -3.5 2 1.9 2 dbe6fb
+quader -1 1.2 1.5 2 1.9 2 dbe6fb
+quader -3.5 1.9 0.5 2 1.2 2 dbe6fb
+quader 1.5 1.7 0.8 2 1.4 2 dbe6fb
+quader -2.9 5.6 -3.65 1.2 0.8 0.2 ffb3c8
+quader 1.7 5.6 -3.65 1.2 0.8 0.2 ffb3c8
+quader -0.5 5.2 -3.65 1 1.2 0.2 2a3350
+quader -2 6.8 -3.65 1.2 1.9 0.2 2a3350
+quader 0.8 6.8 -3.65 1.2 1.9 0.2 2a3350
+teil fluegelR -3.5 6.5 0
+quader -5.3 5.5 -1 2 1.6 2 eef4ff
+teil fluegelL 3.5 6.5 0
+quader 3.3 5.5 -1 2 1.6 2 eef4ff
+
+haustier biene Biene fliegt
+teil rumpf 0 5 0
+quader -3 2.5 -4 6 5.5 2.4 ffc93c
+quader -3.05 2.45 -1.6 6.1 5.6 1.7 33241c
+quader -3 2.5 0.1 6 5.5 1.7 ffc93c
+quader -3.05 2.45 1.8 6.1 5.6 1.6 33241c
+quader -2.5 3 3.4 5 4.5 1.2 ffc93c
+quader -0.3 4.8 4.6 0.6 0.6 1.4 33241c
+quader -1.9 8 -4.3 0.6 1.6 0.6 33241c
+quader 1.3 8 -4.3 0.6 1.6 0.6 33241c
+quader -2.1 9.4 -4.8 1 1 1 33241c
+quader 1.1 9.4 -4.8 1 1 1 33241c
+quader -0.7 3.6 -4.15 1.4 0.5 0.2 33241c
+quader -2.7 3.7 -4.15 1 0.7 0.2 ff9a7a
+quader 1.7 3.7 -4.15 1 0.7 0.2 ff9a7a
+quader -2.3 4.9 -4.15 1.3 1.6 0.2 241a16
+quader 1 4.9 -4.15 1.3 1.6 0.2 241a16
+quader -2.1 5.7 -4.25 0.6 0.6 0.2 ffffff
+quader 1.5 5.7 -4.25 0.6 0.6 0.2 ffffff
+teil fluegelR -1 8 -1
+quader -7 8 -2.5 6 0.3 3.6 e6f6ff
+teil fluegelL 1 8 -1
+quader 1 8 -2.5 6 0.3 3.6 e6f6ff

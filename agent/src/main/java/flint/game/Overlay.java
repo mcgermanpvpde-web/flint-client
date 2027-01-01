@@ -11,6 +11,7 @@ public final class Overlay implements Client {
     final Modules mods;
     final Menu menu;
     final Emotes emotes;
+    final Kosmetik kosmetik;
     private final boolean[] down = new boolean[512], mouse = new boolean[8];
     private Gl gl;
     private Thread glThread;
@@ -32,6 +33,7 @@ public final class Overlay implements Client {
     public Overlay(String platform, String config) throws Exception {
         p = (Platform) Class.forName("flint.game." + platform, true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
         emotes = new Emotes(this);
+        kosmetik = new Kosmetik(this, config);
         mods = new Modules(this, game, config);
         menu = new Menu(this);
         if (System.getProperty("flint.dev") != null) dev = (Runnable) Class.forName("flint.game.Dev", true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
@@ -90,6 +92,7 @@ public final class Overlay implements Client {
         game.update();
         mods.tick();
         emotes.tick();
+        kosmetik.tick();
         boolean chat = game.found() ? game.chat : typing, screen = !menu.open && !chat && (game.found() ? game.screen != null : VANILLA && !grabbed);
         if (gl == null && FORGE && !(p instanceof Glfw || p instanceof Sdl) && Thread.currentThread().getId() != 1) screen = false; // der Ladebildschirm von Forge bis 1.12 zeichnet in einem eigenen Thread, der bekäme sonst das Overlay
         boolean hud = (game.found() ? game.world && (game.screen == null || chat) && !game.hidden : grabbed || chat) || menu.open && (game.world || menu.edit);
@@ -97,6 +100,7 @@ public final class Overlay implements Client {
             if (gl == null) { gl = new Gl(p); glThread = Thread.currentThread(); }
             gl.begin();
             try {
+                kosmetik.skin(gl);
                 if (menu.open && !menu.edit) menu.shade(gl);
                 if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit, chat && !menu.open ? 14 * gui() : 0); if (mods.cross.on && !menu.open) crosshair(); }
                 if (menu.open) menu.draw(gl);
@@ -208,6 +212,13 @@ public final class Overlay implements Client {
     }
 
     @Override public void pose(Object model, Object who, boolean begin) { emotes.pose(model, who, begin); }
+
+    @Override public boolean cape(Object pose, Object out, int light, Object who) { return kosmetik.cape(pose, out, light, who); }
+
+    @Override public void world(Object pose, Object out, Object viewer, float part) {
+        if (pose != null && viewer != null) out = game.call(game.field(viewer, "renderBuffers"), "bufferSource");
+        kosmetik.world(pose, out, pose == null ? game.between(viewer, part) : null);
+    }
 
     @Override public boolean event(Object sdlEvent, int kind) { return p.event(sdlEvent, kind); }
 }

@@ -59,6 +59,15 @@ final class Game {
         "inventorySize|getContainerSize|method_5439|method_2388|func_70302_i_,m_6643_", "inventorySlot|getItem|method_5438|method_2381|func_70301_a,m_8020_",
         "item|getItem|method_7909|method_3421|func_77973_b,m_41720_", "count|getCount|method_7947|method_13652|func_190916_E,m_41613_", "countField|||field_4376|field_77994_a",
         "players|getOnlinePlayers|method_2880|method_9656|func_175106_d,m_105142_",
+        "gameRenderer|gameRenderer|field_1773||field_71460_t,f_91063_", "mainCamera|mainCamera|field_18765||field_215317_L,f_109054_", "cameraPos|position|field_18712||field_216792_d,f_90552_",
+        "xo|xo|field_6014|field_3249|field_70169_q", "yo|yo|field_6036|field_3250|field_70167_r", "zo|zo|field_5969|field_3251|field_70166_s",
+        "renderBuffers|renderBuffers|field_20951||field_228415_m_,f_109464_", "bufferSource|bufferSource|method_23000||func_228487_b_,m_110104_", "last|last|method_23760||func_227866_c_,m_85850_",
+        "dispatcher|entityRenderDispatcher|field_1731||field_175616_W,f_90994_", "packedLight|getPackedLightCoords|method_23839||func_229085_a_,m_114394_",
+        "renderTypes|net.minecraft.client.renderer.rendertype.RenderTypes,net.minecraft.client.renderer.RenderType|net.minecraft.class_12249,net.minecraft.class_1921||net.minecraft.client.renderer.RenderType", "cutout|entityCutoutNoCull,entityCutout|method_75994,method_23578||func_228640_c_,m_110458_",
+        "noCollision|noCollision|method_18026||func_217351_c,func_226664_a_,m_45772_", "collisions|||method_3608,method_3665|func_184144_a,func_147461_a",
+        "skinLocation||method_3117|method_5725|func_110306_p,m_108560_", "getSkin|getSkin|method_52814||m_294544_", "skinBody|body,texture|comp_1626||f_290339_", "texturePath|texturePath|comp_3627||",
+        "textures|getTextureManager|method_1531|method_5570|func_110434_K,m_91097_", "getTexture|getTexture|method_4619|method_5852|func_110581_b,func_229267_b_,m_118506_", "textureId||method_4624|method_5855|func_110552_b,m_117963_", "gpuTexture|texture,getTexture|method_68004||", "glId|glId|method_68427||",
+        "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
         "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
         "head|head|field_3398|field_1473|field_78116_c,f_102808_", "hat|hat|field_3394|field_1474|field_178720_f,field_78114_d,f_102809_", "body|body|field_3391|field_1475|field_78115_e,f_102810_",
         "rightArm|rightArm|field_3401|field_10556,field_1476|field_178723_h,field_78112_f,f_102811_", "leftArm|leftArm|field_27433,field_3390|field_10557,field_1477|field_178724_i,field_78113_g,f_102812_",
@@ -113,6 +122,65 @@ final class Game {
         }
     }
 
+    /** Wo die Kamera steht, ab 1.14 */
+    double[] cameraPosition() { return vector(field(field(field(mc, "gameRenderer"), "mainCamera"), "cameraPos")); }
+
+    /** Bis 1.13 liegt der Nullpunkt an den Füßen des Betrachters. */
+    double[] between(Object e, float part) {
+        double[] r = new double[3];
+        for (int i = 0; i < 3; i++) { Object a = field(e, "xo yo zo".split(" ")[i]), b = field(e, "x y z".split(" ")[i]); if (a == null || b == null) return null; r[i] = (Double) a + ((Double) b - (Double) a) * part; }
+        return r;
+    }
+
+    /** x, y, z eines Vec3: seine ersten drei Kommazahlen */
+    private static double[] vector(Object v) {
+        if (v == null) return null;
+        double[] r = new double[3]; int n = 0;
+        try { for (Field f : v.getClass().getDeclaredFields()) if (n < 3 && f.getType() == double.class && !Modifier.isStatic(f.getModifiers())) { f.setAccessible(true); r[n++] = f.getDouble(v); } } catch (IllegalAccessException e) { return null; }
+        return n == 3 ? r : null;
+    }
+
+    private static java.lang.reflect.Constructor<?> box(Class<?> c) { try { return c.getConstructor(double.class, double.class, double.class, double.class, double.class, double.class); } catch (NoSuchMethodException e) { return null; } }
+
+    /** Ist dort Platz? r = halbe Breite, h = Höhe. null = nicht herauszufinden. */
+    Boolean free(double x, double y, double z, double r, double h) {
+        Method m = level == null ? null : (Method) member(level.getClass(), "noCollision", true);
+        if (m == null && level != null) m = (Method) member(level.getClass(), "collisions", true);
+        if (m == null) return null;
+        Class<?>[] t = m.getParameterTypes();
+        try {
+            Object b = box(t[t.length - 1]).newInstance(x - r, y, z - r, x + r, y + h, z + r), v = t.length == 1 ? m.invoke(level, b) : m.invoke(level, null, b);
+            return v instanceof Boolean ? (Boolean) v : v instanceof java.util.Collection ? (Boolean) ((java.util.Collection<?>) v).isEmpty() : null;
+        } catch (ReflectiveOperationException e) { return null; }
+    }
+
+    /** OpenGL-Nummer der eigenen Skin-Textur oder 0. Mitgelieferte Skins (Steve, Alex …) bleiben außen vor, die teilen sich mehrere Spieler. */
+    int skinTexture() {
+        Object at = call(player, "skinLocation");
+        if (at == null) { Object s = call(player, "getSkin"); at = field(s, "skinBody"); Object p = call(at, "texturePath"); if (p != null) at = p; }
+        if (at == null || !at.toString().contains("skins/") && System.getProperty("flint.dev") == null) return 0;
+        Object t = call(call(mc, "textures"), "getTexture", at), id = call(t, "textureId");
+        if (id == null) id = call(call(t, "gpuTexture"), "glId");
+        return id instanceof Integer ? (Integer) id : 0;
+    }
+
+    String uuid() { return String.valueOf(call(player, "uuid")).replace("-", ""); }
+
+    /** Licht am Spieler, so gepackt, wie Minecraft es zum Zeichnen braucht */
+    int packedLight() { Object l = call(field(mc, "dispatcher"), "packedLight", player, 1f); return l instanceof Integer ? (Integer) l : 0xF000F0; }
+
+    /** Statische Methode, die aus einer Textur die Zeichenart für Figuren macht */
+    Method renderType(ClassLoader cl) throws NoSuchMethodException {
+        for (String cn : names.get("renderTypes")) try {
+            Class<?> c = Class.forName(cn, false, cl);
+            for (String n : names.get("cutout")) for (Method m : c.getDeclaredMethods()) if (m.getName().equals(n) && m.getParameterTypes().length == 1) { m.setAccessible(true); return m; }
+        } catch (ClassNotFoundException e) { /* ältere Version */ }
+        throw new NoSuchMethodException("cutout");
+    }
+
+    /** Das Item in einem Slot oder null */
+    Object item(String slot) { return call(stack(slot), "item"); }
+
     private Object member(Class<?> c, String key, boolean method) {
         Map<String, Object> m = members.get(c);
         if (m == null) members.put(c, m = new HashMap<>());
@@ -137,6 +205,10 @@ final class Game {
         if (key.equals("biome") || key.equals("light")) { for (Class<?> c : p) if (c != int.class && !c.isEnum() && blockPos(c) == null) return false; return p.length > 0; }
         if (key.equals("inventorySlot")) return p.length == 1 && p[0] == int.class;
         if (key.equals("slot")) return p.length == 1 && (p[0].isEnum() || p[0] == int.class);
+        if (key.equals("packedLight")) return p.length == 2 && p[1] == float.class && !p[0].isPrimitive();
+        if (key.equals("noCollision")) return p.length == 1 && box(p[0]) != null;
+        if (key.equals("collisions")) return p.length > 0 && p.length < 3 && box(p[p.length - 1]) != null;
+        if (key.equals("getTexture")) return p.length == 1 && !p[0].isPrimitive();
         if (key.equals("playerInfo")) return p.length == 1 && p[0] == UUID.class;
         return p.length == 0 && !m.isBridge() && (key.equals("getInstance") == Modifier.isStatic(m.getModifiers()));
     }

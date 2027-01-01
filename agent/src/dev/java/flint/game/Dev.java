@@ -64,6 +64,9 @@ final class Dev implements Runnable {
                 if (p == null) { out("FEHLT " + String.join(" ", c)); break; }
                 Input.point(o, p[0] / o.w(), p[1] / o.h()); if (!c[0].equals("zeige")) { int b = c[0].equals("rechts") ? 1 : 0; o.button(b, true); o.button(b, false); } wait = System.currentTimeMillis() + 150; break; // das Menü baut sich im nächsten Bild neu auf
             }
+            case "trage": o.kosmetik.choose(Integer.parseInt(c[1]), c.length > 2 ? c[2] : ""); break;
+            case "sicht": o.emotes.view(Integer.parseInt(c[1])); break;
+            case "garderobe": out("garderobe umhang=" + flint.Hooks.cape + " welt=" + flint.Hooks.world + " " + o.kosmetik.state() + " uuid=" + o.game.uuid()); break;
             case "emote": o.emotes.play(Integer.parseInt(c[1])); break;
             case "emotes": out("emotes geht=" + o.emotes.available() + " rad=" + o.emotes.open + " läuft=" + o.emotes.playing() + " " + o.emotes.state()); break;
             case "passt": out("zu breit: " + o.menu.tooWide()); break;

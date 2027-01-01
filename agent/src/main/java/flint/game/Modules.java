@@ -33,7 +33,7 @@ final class Modules {
     private static final int W = 87, A = 65, S = 83, D = 68, SPACE = 32;
 
     final List<Module> all = new ArrayList<>();
-    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes;
+    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes, kosmetik;
     /** hudSize 0 = automatisch nach Fensterhöhe */
     int accent = 0, zoomKey = 67, watchKey = 74, emoteKey = 66, hudSize = 0;
     /** Fullbright: Helligkeit wie im Spiel gerechnet, dort ist 1 das Höchste. Lebenswarnung: ab so vielen Herzen */
@@ -105,6 +105,7 @@ final class Modules {
         rain = mod(SICHT, "rain", "Kein Regen", "Blendet Regen und Schnee nur für dich aus", false, g::hasRain);
         fog = mod(SICHT, "nofog", "NoFog", "Kein Nebel, auch nicht in Wasser und Lava", false, () -> Hooks.fog && g.has("effects", true));
         danger = mod(KAMPF, "danger", "Lebenswarnung", "Roter Rand, wenn du wenig Leben hast", true, () -> g.health() != null);
+        kosmetik = mod(SICHT, "kosmetik", "Garderobe", "Dein Umhang, deine Flügel und dein Haustier. Nur du siehst sie", true, () -> o.kosmetik.available());
         emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();

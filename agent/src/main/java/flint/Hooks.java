@@ -13,6 +13,8 @@ public final class Hooks {
     public static boolean fog, noFog;
     /** Das Spielermodell ist angepasst, Emotes gehen. */
     public static boolean poses;
+    /** Umhang und Flügel gehen, Haustiere gehen. */
+    public static boolean cape, world;
     private static boolean cut;
     static String config;
     static JarFile core;
@@ -69,6 +71,27 @@ public final class Hooks {
     private static void pose(Object model, Object who, boolean begin) {
         if (poses && client != null && !dead) try { client.pose(model, who, begin); } catch (Throwable t) { poses = false; System.err.println("[Flint] Emotes abgeschaltet:"); t.printStackTrace(); }
     }
+
+    public static boolean cape(Object pose, Object out, int light, Object who) {
+        if (cape && client != null && !dead) try { return client.cape(pose, out, light, who); } catch (Throwable t) { cape = false; off(t); }
+        return false;
+    }
+
+    public static void world(Object pose, Object out) { world(pose, out, null, 0); }
+
+    public static void worldOld(Object viewer, float part) { world(null, null, viewer, part); }
+
+    /** 1.15 bis 1.21.1: mitten in renderLevel ist nur der Zeichner der Welt zur Hand, sein Puffer wird drüben gesucht. */
+    public static void worldOf(Object renderer, Object pose) { world(pose, renderer, renderer, 0); }
+
+    private static void world(Object pose, Object out, Object viewer, float part) {
+        if (world && client != null && !dead) try { client.world(pose, out, viewer, part); } catch (Throwable t) { world = false; off(t); }
+    }
+
+    private static void off(Throwable t) { System.err.println("[Flint] Garderobe abgeschaltet:"); t.printStackTrace(); }
+
+    /** Eine Datei aus flint-core.jar */
+    public static InputStream resource(String name) throws java.io.IOException { return core.getInputStream(core.getEntry(name)); }
 
     /** 0 als Anfang hat nur der Himmel, ohne dessen Verlauf gäbe es am Horizont eine harte Kante. */
     public static float fogStart(float v) { cut = noFog && v != 0; return cut ? 1e6f : v; }

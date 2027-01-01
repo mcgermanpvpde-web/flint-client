@@ -28,6 +28,13 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
         "net/minecraft/client/model/ModelBiped", "net/minecraft/client/renderer/entity/model/BipedModel"); // Forge bis 1.12, bis 1.16
     private static final List<String> SETUP = Arrays.asList("setupAnim", "method_17087", "method_1173", "func_78087_a", "func_212844_a_", "func_225597_a_", "m_6973_");
 
+    /** Zeichnet den Umhang des Spielers, seit 1.8 eine eigene Klasse. */
+    private static final List<String> CAPE = Arrays.asList("net/minecraft/client/renderer/entity/layers/CapeLayer", "net/minecraft/class_972", "net/minecraft/class_2496", "net/minecraft/client/renderer/entity/layers/LayerCape");
+    /** Zeichnet die Welt. Die Methoden: erst wer alle Wesen zeichnet, dann für 1.15 bis 1.21.1 die Prüfung direkt danach. */
+    private static final List<String> LEVEL = Arrays.asList("net/minecraft/client/renderer/LevelRenderer", "net/minecraft/class_761", "net/minecraft/class_530", "net/minecraft/client/renderer/WorldRenderer", "net/minecraft/client/renderer/RenderGlobal"),
+        ENTITIES = Arrays.asList("submitEntities", "method_72916", "renderEntities", "method_62207", "method_3271", "func_215326_a", "func_180446_a", "method_9908", "func_147589_a", "method_6887"),
+        CHECK = Arrays.asList("checkPoseStack", "method_22979", "func_228423_a_", "m_109588_");
+
     public static void install(String config, JarFile core, Instrumentation inst) {
         Hooks.config = config;
         Hooks.core = core;
@@ -37,6 +44,7 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
     @Override public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain pd, byte[] bytes) {
         if (name != null && FOG.contains(name)) return fog(name, bytes);
         if (name != null && MODEL.contains(name)) return model(name, bytes);
+        if (name != null && (CAPE.contains(name) || LEVEL.contains(name))) return wardrobe(name, bytes);
         if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
         String platform = name.equals("org/lwjgl/glfw/GLFW") ? "Glfw" : name.equals("org/lwjgl/sdl/SDLVideo") ? "Sdl" : name.equals("org/lwjgl/opengl/Display") ? "Lwjgl2" : null;
         if (platform == null && !name.equals(GRAPHICS) && !name.equals("org/lwjgl/sdl/SDLEvents") && !name.equals("org/lwjgl/sdl/SDLMouse") && !name.equals("org/lwjgl/input/Keyboard") && !name.equals("org/lwjgl/input/Mouse")) return null;
@@ -121,6 +129,41 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
             ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             c.accept(w);
             Hooks.poses = true;
+            return w.toByteArray();
+        } catch (Throwable t) {
+            System.err.println("[Flint] " + name + " nicht angepasst: " + t);
+            return null;
+        }
+    }
+
+    /** Haken für Umhang, Flügel und Haustiere. */
+    private static byte[] wardrobe(String name, byte[] bytes) {
+        try {
+            ClassNode c = new ClassNode();
+            new ClassReader(bytes).accept(c, 0);
+            boolean cape = CAPE.contains(name), found = false;
+            for (MethodNode m : c.methods) {
+                if ((m.access & (ACC_BRIDGE | ACC_SYNTHETIC | ACC_STATIC | ACC_ABSTRACT)) != 0 || !m.desc.endsWith(")V")) continue;
+                Type[] a = Type.getArgumentTypes(m.desc);
+                InsnList in = new InsnList();
+                if (cape) {
+                    if (a.length >= 6 && a[2] == Type.INT_TYPE && a[3].getSort() == Type.OBJECT) { in.add(new VarInsnNode(ALOAD, 1)); in.add(new VarInsnNode(ALOAD, 2)); in.add(new VarInsnNode(ILOAD, 3)); in.add(new VarInsnNode(ALOAD, 4)); }
+                    else if (a.length == 8 && a[0].getSort() == Type.OBJECT && a[1] == Type.FLOAT_TYPE) { in.add(new InsnNode(ACONST_NULL)); in.add(new InsnNode(ACONST_NULL)); in.add(new InsnNode(ICONST_0)); in.add(new VarInsnNode(ALOAD, 1)); }
+                    else continue;
+                    hook(in, "cape", "(Ljava/lang/Object;Ljava/lang/Object;ILjava/lang/Object;)Z"); returnIf(c, m, in);
+                } else if (ENTITIES.contains(m.name) && a.length == 3 && a[2] == Type.FLOAT_TYPE) { in.add(new VarInsnNode(ALOAD, 1)); in.add(new VarInsnNode(FLOAD, 3)); hook(in, "worldOld", "(Ljava/lang/Object;F)V"); }
+                else if (ENTITIES.contains(m.name) && a.length >= 3) { in.add(new VarInsnNode(ALOAD, 1)); in.add(new VarInsnNode(ALOAD, a.length == 3 ? 3 : 2)); hook(in, "world", "(Ljava/lang/Object;Ljava/lang/Object;)V"); }
+                if (in.size() > 0) { m.instructions.insert(in); found = true; }
+            }
+            if (!cape && !found) for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions.toArray()) // die erste Prüfung in renderLevel
+                if (!found && i instanceof MethodInsnNode && CHECK.contains(((MethodInsnNode) i).name) && Type.getArgumentTypes(((MethodInsnNode) i).desc).length == 1) {
+                    InsnList in = new InsnList();
+                    in.add(new InsnNode(DUP2)); hook(in, "worldOf", "(Ljava/lang/Object;Ljava/lang/Object;)V"); m.instructions.insertBefore(i, in); found = true;
+                }
+            if (!found) return null;
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            c.accept(w);
+            if (cape) Hooks.cape = true; else Hooks.world = true;
             return w.toByteArray();
         } catch (Throwable t) {
             System.err.println("[Flint] " + name + " nicht angepasst: " + t);
