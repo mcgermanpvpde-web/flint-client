@@ -97,13 +97,15 @@ public sealed partial class Core
         var start = new ProcessStartInfo(java[..^"java.exe".Length] + "javaw.exe") { WorkingDirectory = spiel, UseShellExecute = false };
         foreach (var a in vorlage) start.ArgumentList.Add(Regex.Replace(a, @"\$\{(\w+)\}", m => werte.GetValueOrDefault(m.Groups[1].Value, m.Value)));
         if (p.Flint && await Ausweis(konto) is { } ausweis) start.Environment["FLINT_NETZ"] = ausweis; // nicht als Argument, die stehen in Protokollen
-        return Process.Start(start)!;
+        TrageServerEin(p);
+        var lauf = Process.Start(start)!; MerkeLauf(p.Id, lauf);
+        return lauf;
     }
 
     /// <summary>Wartet, bis das Spiel ein Fenster hat. Bis 1.8.9 schreibt Minecraft beim Starten den Schlüssel des Kontos in sein Protokoll. Weil man Protokolle gern weitergibt, wird er dort überschrieben, das Spiel schreibt dahinter weiter.</summary>
     public async Task WarteAufFenster(Process spiel, Profil p, Konto konto)
     {
-        for (var i = 0; i < 360 && !spiel.HasExited && spiel.MainWindowHandle == 0; i++) { await Task.Delay(500); spiel.Refresh(); }
+        for (var i = 0; i < 360 && !spiel.HasExited && !HatFenster(spiel); i++) await Task.Delay(500);
         var token = Encoding.ASCII.GetBytes(konto.Token);
         foreach (var f in new[] { "", "logs" }.Select(o => Path.Combine(InstanceDir(p.Id), o)).Where(Directory.Exists).SelectMany(o => Directory.GetFiles(o, "*.log")))
             try

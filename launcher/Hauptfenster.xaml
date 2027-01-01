@@ -308,7 +308,7 @@
               <RadioButton Style="{StaticResource Punkt}" Uid="logs" Tag="≡" Content="Protokolle" Checked="BereichGewählt"/>
           </StackPanel></ScrollViewer>
           <DockPanel DockPanel.Dock="Top" Margin="0,14,12,8">
-            <Button x:Name="Neu" DockPanel.Dock="Right" Content="Alle aktualisieren" Click="Aktualisieren" Margin="8,0,0,0"/>
+            <Button x:Name="Neu" DockPanel.Dock="Right" Content="Neu einrichten" Click="Aktualisieren" ToolTip="Holt den Mod-Loader und alle Mods neu. Hilft, wenn etwas fehlt oder kaputt ist." Margin="8,0,0,0"/>
             <Button x:Name="ModOrdner" DockPanel.Dock="Right" Content="Ordner" Click="OrdnerÖffnen" Margin="8,0,0,0"/>
             <StackPanel x:Name="Anbieterwahl" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,0,-6">
               <RadioButton x:Name="TProfil" Style="{StaticResource Wahl}" GroupName="tab" IsChecked="True" Content="Installiert" Checked="Reiter"/>
@@ -317,6 +317,10 @@
             </StackPanel>
             <Border x:Name="ModSucheFeld" Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ModSucheHinweis" Style="{StaticResource Hinweis}"/><TextBox x:Name="ModSuche" AutomationProperties.Name="Suchen" TextChanged="ModFiltern"/></Grid></Border>
           </DockPanel>
+          <Border x:Name="Updateleiste" DockPanel.Dock="Top" Background="#14FFFFFF" BorderBrush="#90FFB45C" BorderThickness="1" CornerRadius="16" Padding="14,6,6,6" Margin="0,2,12,6" Visibility="Collapsed"><DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0"><Button x:Name="Rückgängig" Content="Rückgängig" Click="ZurückNehmen" ToolTip="Holt die Dateien vor dem letzten Update zurück"/><Button x:Name="AlleUpdates" Style="{StaticResource Haupt}" Content="Alle aktualisieren" Click="AlleAktualisieren" Margin="8,0,0,0"/></StackPanel>
+            <l:Pixel Text="↑" Foreground="{StaticResource Glut}" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBlock x:Name="UpdateText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel></Border>
           <ScrollViewer x:Name="ModBereich" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,16">
             <TextBlock x:Name="ModHinweis" Style="{StaticResource Rückmeldung}" Margin="2,8,0,8"/>
             <Button x:Name="Hinzufügen" Style="{StaticResource Haupt}" HorizontalAlignment="Left" Margin="0,6,0,0" Click="HinzufügenGeklickt" Visibility="Collapsed"/>
@@ -365,8 +369,14 @@
           <TextBlock x:Name="FlintHinweis" Style="{StaticResource Klein}" Margin="0,10,0,0" Text="Diese Sachen siehst nur du. Läuft Minecraft gerade, wechseln sie dort sofort mit."/>
           <TextBlock x:Name="KleiderMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
           <DockPanel Margin="0,16,10,10"><TextBlock Text="Umhang" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerUmhang"/></DockPanel><WrapPanel x:Name="FlintUmhänge"/>
+          <WrapPanel Margin="0,4,0,0"><Button x:Name="EigenWählen" Content="Eigenes Bild auswählen" Click="EigenGewählt" Margin="0,0,8,6"/><Button x:Name="EigenWeg" Content="Eigenes Bild entfernen" Click="EigenEntfernt" Margin="0,0,0,6" Visibility="Collapsed"/></WrapPanel>
+          <TextBlock Style="{StaticResource Klein}" Margin="0,2,10,0" Text="Nimm eine Umhang-Datei mit 64 × 32 Pixeln (oder ein Vielfaches) oder irgendein Bild, davon bleibt die Mitte. Deinen eigenen Umhang siehst nur du."/>
+          <TextBlock x:Name="EigenMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,4,0,0"/>
           <DockPanel Margin="0,10,10,10"><TextBlock Text="Flügel" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerFlügel"/></DockPanel><WrapPanel x:Name="FlintFlügel"/>
           <DockPanel Margin="0,10,10,10"><TextBlock Text="Haustier" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerHaustier"/></DockPanel><WrapPanel x:Name="FlintTiere"/>
+          <DockPanel HorizontalAlignment="Left" Margin="0,4,10,0"><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="TierHinweis" Style="{StaticResource Hinweis}" Text="Name des Haustiers"/><TextBox x:Name="TierName" MaxLength="16" AutomationProperties.Name="Name des Haustiers" TextChanged="TierGetippt"/></Grid></Border><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Margin="12,0,0,0" Text="Der Name steht im Spiel über dem Tier. Nur du siehst ihn."/></DockPanel>
+          <DockPanel Margin="0,18,10,10"><TextBlock Text="Kopf" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerKopf"/></DockPanel><WrapPanel x:Name="FlintKopf"/>
+          <DockPanel Margin="0,10,10,10"><TextBlock Text="Rücken" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerRücken"/></DockPanel><WrapPanel x:Name="FlintRücken"/>
           <StackPanel x:Name="TeilenTeil" Visibility="Collapsed"><Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,18,10,20"/>
             <l:Pixel Text="Freunde" Größe="2"/>
             <TextBlock Style="{StaticResource Klein}" Margin="0,10,0,0" Text="Trage die Minecraft-Namen ein. Sie sehen dann, was oben auf „Freunde“ steht, wenn sie auch Flint haben und auf demselben Server sind. Die Liste bleibt auf diesem PC."/>
@@ -395,9 +405,13 @@
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Hintergrund" Margin="0,7,0,0"/><WrapPanel x:Name="Animation"/></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,14,0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Beim Spielen" Margin="0,1,0,0"/><CheckBox x:Name="SchließtAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="SchließtGewählt" Unchecked="SchließtGewählt" AutomationProperties.Name="Launcher beim Spielstart schließen"/><StackPanel><TextBlock Text="Launcher beim Spielstart schließen"/><TextBlock Style="{StaticResource Klein}" Text="Nach einem Absturz kommt er mit einer Erklärung zurück."/></StackPanel></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Speicherort" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Öffnen" Click="FlintOrdner" Margin="16,0,0,0"/><TextBlock x:Name="Datenordner" Style="{StaticResource Klein}" VerticalAlignment="Center"/></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Otter-Modell" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Seite öffnen" Click="OtterSeite" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="von Nocsy und Joshua" VerticalAlignment="Center"/></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Garderobe" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Lizenz anzeigen" Click="SumiLizenz" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="Hüte, Rückenstücke und die Flügel aus Federn stammen aus dem Sumi Client (MIT-Lizenz)" VerticalAlignment="Center"/></DockPanel>
         </StackPanel></ScrollViewer>
       </Grid></l:Glas>
 
@@ -474,6 +488,14 @@
           </DockPanel>
 
           <TextBlock x:Name="WFrage" FontSize="15" LineHeight="23" TextWrapping="Wrap" Margin="0,0,4,6" AutomationProperties.LiveSetting="Assertive" Visibility="Collapsed"/>
+
+          <ScrollViewer x:Name="WAbsturz" Tag="Absturz" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="0,0,6,0">
+            <TextBlock x:Name="AbsturzText" FontSize="15" LineHeight="23" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+            <WrapPanel x:Name="AbsturzTun" Margin="0,16,0,0"/>
+            <TextBlock x:Name="AbsturzMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="2,2,0,10"/>
+            <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,8,0,14"/>
+            <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BerichtAuf" Content="Bericht öffnen" Click="BerichtÖffnen" Margin="16,0,0,0"/><Button x:Name="BerichtKopie" Content="Bericht kopieren" Click="BerichtKopieren" Margin="8,0,0,0"/></StackPanel><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Text="Flint verschickt nichts. Zum Fragen kannst du den Bericht kopieren, ohne deinen Namen und dein Konto."/></DockPanel>
+          </StackPanel></ScrollViewer>
 
           <DockPanel x:Name="WLauncher" Tag="Aus einem anderen Launcher" Visibility="Collapsed">
             <TextBlock x:Name="FremdHinweis" DockPanel.Dock="Top" Style="{StaticResource Klein}" Margin="2,0,4,14"/>

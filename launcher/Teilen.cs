@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
-using System.Text;
 
 namespace FlintClient;
 
@@ -28,7 +27,7 @@ public sealed class Teilen
         return t;
     }
 
-    public void Merke(string data) => Core.Tausche(Path.Combine(data, "teilen.txt"), Encoding.UTF8.GetBytes(string.Concat(Wer.Select(w => $"{w.Key}={w.Value}\n")) + $"freunde={string.Join(',', Freunde)}\nnetz={(An ? "an" : "aus")}\n"));
+    public void Merke(string data) => Zettel.Setze(Path.Combine(data, "teilen.txt"), new(Wer) { ["freunde"] = string.Join(',', Freunde), ["netz"] = An ? "an" : "aus" });
 }
 
 public sealed partial class Core

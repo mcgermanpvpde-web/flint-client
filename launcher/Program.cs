@@ -46,10 +46,56 @@ static class Program
             foreach (var (n, t) in new[] { ("modrinth.index.json", """{"name":"Böse","files":[],"dependencies":{"minecraft":"1.21.1"}}"""), ("overrides/../../../raus.txt", "x") }) { using var w = new StreamWriter(zip.CreateEntry(n).Open()); w.Write(t); }
         try { Task.Run(() => core.InstallFile(böse, null, [v], 0, new Progress<string>())).Wait(); wrong.Add(("Modpack", "Pfad", false)); } catch (AggregateException e) when (e.InnerException is InvalidDataException) { }
         if (File.Exists(Path.Combine(mc, "raus.txt")) || Directory.Exists(core.InstanceDir("bose"))) wrong.Add(("Modpack", "Reste", false));
+        // Serverliste: einmal eintragen, gelöscht bleibt gelöscht, eine beschädigte Datei bleibt, wie sie ist
+        string ServerNach(byte[]? vorher, bool nochmal = false)
+        {
+            var p = new Profil("server-" + Guid.NewGuid().ToString("N"), "S", v with { Date = new(2024, 1, 1) }, Loader.Fabric, "", "stone"); var f = Path.Combine(core.InstanceDir(p.Id), "servers.dat"); Directory.CreateDirectory(core.InstanceDir(p.Id));
+            if (vorher != null) File.WriteAllBytes(f, vorher);
+            core.TrageServerEin(p); if (nochmal) { File.Delete(f); core.TrageServerEin(p); }
+            return File.Exists(f) ? File.ReadAllBytes(f) is var b && vorher != null && b.AsSpan().SequenceEqual(vorher) ? "gleich" : "" + b.Length : "keine";
+        }
+        foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
+        wrong.AddRange(Serverliste.Prüfe().Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
+        wrong.AddRange(core.PrüfeUpdates(v).Select(f => (f, "", false)));
+        wrong.AddRange(GarderobeTest(mc));
         Directory.Delete(mc, true);
         using var o = new StreamWriter(System.Console.OpenStandardOutput());
         o.WriteLine(wrong.Count == 0 ? "ALLES OK" : "FALSCH: " + string.Join("; ", wrong));
         return wrong.Count;
+    }
+
+    static IEnumerable<(string, string, bool)> GarderobeTest(string data)
+    {
+        // Jedes Stück lässt sich bauen und bleibt unter dem Budget, sonst ruckelt es im Spiel
+        foreach (var s in Stück.Alle)
+        {
+            var flächen = s.Schwingen is { } b ? b.Palette.Length : s.Teile.Sum(t => t.Vierecke.Count);
+            if (flächen > (s.Schwingen != null ? 500 : 700) || s.Art is "kopf" or "ruecken" && flächen == 0 || s.Zeilen.Count + s.Teile.Count + flächen == 0) yield return (s.Id, $"{flächen} Flächen", false);
+        }
+        foreach (var (art, n) in new[] { ("umhang", 10), ("fluegel", 18), ("haustier", 7), ("kopf", 12), ("ruecken", 7) }) if (Stück.Alle.Count(s => s.Art == art) < n) yield return (art, "fehlt etwas", false);
+        // Launcher und Spiel schreiben dieselbe Datei: nur die eigene Angabe ändert sich
+        var datei = Path.Combine(data, "kosmetik.txt"); File.WriteAllText(datei, "umhang=eis\nkopf=krone\nname=Mo=ritz\nspaeter=1\nruecken=gibtsnicht\n");
+        Stück.Merke(data, "fluegel", "papier"); var text = File.ReadAllText(datei);
+        if (text != "umhang=eis\nkopf=krone\nname=Mo=ritz\nspaeter=1\nruecken=gibtsnicht\nfluegel=papier\n") yield return (text, "kosmetik.txt", true);
+        if (Stück.Auswahl(data) is var w && (w["umhang"], w["kopf"], w["ruecken"], w["fluegel"], w["name"]) != ("eis", "krone", "", "papier", "Mo=ritz")) yield return (string.Join(' ', w), "Auswahl", true);
+        File.WriteAllText(Path.Combine(data, "teilen.txt"), "umhang=ich\nneues=alle\nfreunde=a_1,b_2\nnetz=aus\n"); var t = Teilen.Lies(data); t.Wer["kopf"] = "freunde"; t.Merke(data); t = Teilen.Lies(data);
+        if (!File.ReadAllText(Path.Combine(data, "teilen.txt")).Contains("neues=alle\n") || (t.Wer["umhang"], t.Wer["kopf"], t.Wer["ruecken"], t.An, t.Freunde.Count) != ("ich", "freunde", "alle", false, 2)) yield return ("teilen.txt", "Stufen", true);
+        foreach (var (ein, soll) in new[] { ("  Mo  ritz ", "Mo ritz"), ("Füchsin\n😀", "Füchsin"), ("12345678901234567890", "1234567890123456"), ("   ", "") }) if (Stück.Tiername(ein) != soll) yield return (ein, "Tiername", false);
+        // Eigener Umhang: Vorlage von Minecraft, großes Bild, Kaputtes
+        static int Farbe(int x, int y) => 255 << 24 | x * 20 << 16 | y * 12 << 8;
+        int[] Bild(int b, int h, Func<int, int, int> f) => [.. Enumerable.Range(0, b * h).Select(i => f(i % b, i / b))];
+        var klein = Eigenbild.Zuschnitt(Bild(64, 32, (x, y) => x is >= 1 and < 11 && y is >= 1 and < 17 ? Farbe(x - 1, y - 1) : 255 << 24 | 0xFF00FF), 64, 32); var fein = Eigenbild.Zuschnitt(Bild(256, 128, (x, y) => x < 44 && y < 68 ? x is >= 4 and < 44 && y is >= 4 and < 68 ? Farbe((x - 4) / 4, (y - 4) / 4) : 255 << 24 : 0), 256, 128);
+        for (var i = 0; i < 640; i++) if (klein[i] != Farbe(i % 20 / 2, i / 20 / 2) || fein[i] != klein[i]) { yield return ($"Punkt {i}", "Umhang aus der Vorlage", false); break; }
+        var foto = Eigenbild.Zuschnitt(Bild(400, 200, (x, _) => x is >= 137 and < 263 ? -1 : 255 << 24), 400, 200); if (foto.Count(f => f == -1) != 640) yield return ("400 × 200", "Zuschnitt auf die Mitte", false);
+        if (Eigenbild.Zuschnitt(new int[100 * 160], 100, 160)[0] is not (255 << 24 | 0x1B1E26)) yield return ("durchsichtig", "Grundfarbe", false);
+        var q = Path.Combine(data, "bild.png"); void Lege(int b, int h) { var p = new System.Windows.Media.Imaging.PngBitmapEncoder(); p.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(Szene.Male(b, h, (x, y) => 255 << 24 | x))); using var f = File.Create(q); p.Save(f); }
+        string Versuch() { try { Eigenbild.Übernimm(data, q); return "ok"; } catch (InvalidDataException e) { return e.Message; } }
+        File.WriteAllText(q, "kein Bild"); if (!Versuch().Contains("nicht als Bild") || Eigenbild.Da(data)) yield return ("kein Bild", "Umhang", false);
+        Lege(9000, 2); if (!Versuch().Contains("zu groß")) yield return ("9000 × 2", "Umhang", false);
+        Lege(300, 300); if (Versuch() != "ok" || Eigenbild.Zeilen(data) is not { Count: 32 } z || z[0].Length != 20) { yield return ("300 × 300", "Umhang", true); yield break; }
+        File.WriteAllBytes(q, File.ReadAllBytes(q)[..200]); if (Versuch() == "ok") yield return ("halbe Datei", "Umhang", false);
+        Stück.Merke(data, "umhang", "eigen"); if (Stück.Auswahl(data)["umhang"] != "eigen") yield return ("eigen", "Auswahl", true);
+        Eigenbild.Entferne(data); if (Stück.Auswahl(data)["umhang"] != "") yield return ("eigen ohne Bild", "Auswahl", false);
     }
 
     /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER oder --update URL, im eigenen Bau auch --anmeldung URL [--konto] [--start PROFIL], dazu --mc ORDNER --data ORDNER.</summary>
@@ -75,12 +121,15 @@ static class Program
         }
         if ((Arg("--paket") ?? Arg("--launcher")) is { } von) return Task.Run(() => Holen(core, von, Arg("--launcher") != null)).Result;
 
-        using var single = new Mutex(true, data == Data ? "FlintClient" : "FlintClient-Test", out var first);
-        if (!first) { MessageBox.Show("Flint Client läuft schon.", "Flint Client"); return 0; }
+        void Nochmal() { var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!); foreach (var a in args) start.ArgumentList.Add(a); System.Diagnostics.Process.Start(start); }
+        using var einzeln = new Einzeln(data == Data ? "FlintClient" : "FlintClient-Test-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(data).ToLowerInvariant())))[..12]);
+        if (!einzeln.Erster) { if (!einzeln.Rufe()) { einzeln.Dispose(); Nochmal(); } return 0; }
         var app = new Application();
         app.DispatcherUnhandledException += (_, e) => { MessageBox.Show(e.Exception.Message, "Flint Client", MessageBoxButton.OK, MessageBoxImage.Error); e.Handled = true; };
-        var ende = app.Run(new Hauptfenster(core, data));
+        var fenster = new Hauptfenster(core, data); einzeln.Horche(fenster);
+        var ende = app.Run(fenster); var ruf = einzeln.Taub();
         core.Tausche();
+        if (ruf) { einzeln.Dispose(); Nochmal(); }
         return ende;
     }
 

@@ -8,8 +8,8 @@ Website and download: https://germanpvp.de/flint/ (German and English)
 
 - Each profile has its own mods, worlds and settings. Supported loaders are Vanilla, Fabric, Legacy Fabric, Forge and NeoForge.
 - Mods, modpacks, resource packs and shaders can be searched and installed from Modrinth and CurseForge, filtered by game version and loader.
-- B opens the emote wheel: wave, dance, backflip and nine more, animated in Flint itself (`agent/src/main/java/flint/game/Emotes.java`). Other Flint users on the same server see them too, and in the wardrobe you choose who sees your cape, wings and pet (everyone with Flint by default). An otter marks Flint users in the tab list, only Flint users see it. A small relay passes this on, see `vermittler`. Up to 1.21.11 they need a mod loader.
-- The wardrobe changes your Minecraft skin and cape without starting the game, and has capes, wings and pets of its own. A running game picks up the change at once. Flint's own items are drawn by `dev/kosmetik.py` and need a mod loader up to 1.21.11.
+- B opens the emote wheel: wave, dance, backflip and nine more, animated in Flint itself (`agent/src/main/java/flint/game/Emotes.java`). Other Flint users on the same server see them too, and in the wardrobe you choose who sees your cape, wings, hat, back item and pet (everyone with Flint by default). An otter marks Flint users in the tab list, only Flint users see it. A small relay passes this on, see `vermittler`. Up to 1.21.11 they need a mod loader.
+- The wardrobe changes your Minecraft skin and cape without starting the game, and has capes, wings, hats, back items and pets of its own. You can wear a cape made from your own picture (only you see it) and name your pet. A running game picks up the change at once. Flint's own items are drawn by `dev/kosmetik.py` and need a mod loader up to 1.21.11.
 - Right Shift opens the in-game menu with 36 modules such as FPS, coordinates and zoom. Right-click a module to change its settings.
 
 Flint updates itself: on start it looks for a newer release in this repository, checks its SHA-256 and swaps the file when the window is closed.
@@ -43,6 +43,8 @@ dotnet publish -c Release -o ../dist
 A local build has version 0.0.0 and never updates itself. Pushing a tag such as `v1.0.1` builds and publishes a release (`.github/workflows/release.yml`).
 
 The otter on the home page and the otter pet in the wardrobe (`launcher/otter.json`) are a [model by Nocsy](https://mcmodels.net/products/11051/sleepy-the-otter) and Joshua, used with permission from Nocsy. It is not part of Flint, so please ask before reusing it.
+
+The hats, the back items and the twelve feathered wings in the wardrobe are converted from the Sumi Client (MIT, license text in `agent/src/main/resources/flint/LICENSE_sumi`). `dev/sumi.txt` holds the converted shapes.
 
 `agent` is the in-game menu (Java), `launcher` the Windows app (C#, WPF), `seite` the website and `dev` holds test scripts.
 

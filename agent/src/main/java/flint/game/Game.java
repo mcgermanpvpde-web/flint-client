@@ -64,7 +64,7 @@ final class Game {
         "renderBuffers|renderBuffers|field_20951||field_228415_m_,f_109464_", "bufferSource|bufferSource|method_23000||func_228487_b_,m_110104_", "last|last|method_23760||func_227866_c_,m_85850_",
         "dispatcher|entityRenderDispatcher|field_1731||field_175616_W,f_90994_", "packedLight|getPackedLightCoords|method_23839||func_229085_a_,m_114394_",
         "renderTypes|net.minecraft.client.renderer.rendertype.RenderTypes,net.minecraft.client.renderer.RenderType|net.minecraft.class_12249,net.minecraft.class_1921||net.minecraft.client.renderer.RenderType", "cutout|entityCutoutNoCull,entityCutout|method_75994,method_23578||func_228640_c_,m_110458_",
-        "noCollision|noCollision|method_18026||func_217351_c,func_226664_a_,m_45772_", "collisions|||method_3608,method_3665|func_184144_a,func_147461_a",
+        "noCollision|noCollision|method_18026||func_217351_c,func_226664_a_,m_45772_", "collisions|||method_3608,method_3665|func_184144_a,func_147461_a", "liquid|containsAnyLiquid|method_22345,method_8599|method_3685|func_72953_d,m_46855_",
         "skinLocation||method_3117|method_5725|func_110306_p,m_108560_", "getSkin|getSkin|method_52814||m_294544_", "skinBody|body,texture|comp_1626||f_290339_", "texturePath|texturePath|comp_3627||",
         "textures|getTextureManager|method_1531|method_5570|func_110434_K,m_91097_", "getTexture|getTexture|method_4619|method_5852|func_110581_b,func_229267_b_,m_118506_", "textureId|getId|method_4624|method_5855|func_110552_b,m_117963_", "gpuTexture|texture,getTexture|method_68004||", "glId|glId|method_68427||",
         "brightness||method_5718|method_2533|func_70013_c", "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
@@ -161,6 +161,12 @@ final class Game {
         } catch (ReflectiveOperationException e) { return null; }
     }
 
+    /** Steht in diesem Kasten Wasser oder Lava? */
+    boolean liquid(double x, double y, double z, double r, double h) {
+        Method m = level == null ? null : (Method) member(level.getClass(), "liquid", true);
+        try { return m != null && Boolean.TRUE.equals(m.invoke(level, box(m.getParameterTypes()[0]).newInstance(x - r, y, z - r, x + r, y + h, z + r))); } catch (ReflectiveOperationException e) { return false; }
+    }
+
     /** Helligkeit am Spieler von 0 bis 1 mit Tageszeit, bis 1.14 */
     float brightness(Object who) {
         Method m = who == null ? null : (Method) member(who.getClass(), "brightness", true);
@@ -204,7 +210,25 @@ final class Game {
         throw new NoSuchMethodException("cutout");
     }
 
-    /** Das Item in einem Slot oder null */
+    private java.lang.reflect.Method pass;
+    private boolean noPass;
+
+    /** Forge zeichnet bis 1.12 alle Wesen zweimal, das zweite Mal nur für halb Durchsichtiges. */
+    boolean secondPass() {
+        if (noPass || player == null) return false;
+        try {
+            if (pass == null) pass = Class.forName("net.minecraftforge.client.MinecraftForgeClient", false, player.getClass().getClassLoader()).getMethod("getRenderPass");
+            return Integer.valueOf(1).equals(pass.invoke(null));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { noPass = true; return false; }
+    }
+
+    /** Trägt er dort etwas? Ab 1.11 steckt auch in einem leeren Platz ein Stapel. */
+    boolean wears(Object who, String slot) {
+        Object s = stack(who, slot); if (s == null) return false;
+        Object c = call(s, "count"); if (c == null) c = field(s, "countField");
+        return !(c instanceof Integer) || (Integer) c > 0;
+    }
+
     Object item(Object who, String slot) { return call(stack(who, slot), "item"); }
 
     private Object member(Class<?> c, String key, boolean method) {
@@ -233,7 +257,7 @@ final class Game {
         if (key.equals("slot")) return p.length == 1 && (p[0].isEnum() || p[0] == int.class);
         if (key.equals("packedLight")) return p.length == 2 && p[1] == float.class && !p[0].isPrimitive();
         if (key.equals("brightness")) return p.length == 0 || p.length == 1 && p[0] == float.class;
-        if (key.equals("noCollision")) return p.length == 1 && box(p[0]) != null;
+        if (key.equals("noCollision") || key.equals("liquid")) return p.length == 1 && box(p[0]) != null;
         if (key.equals("collisions")) return p.length > 0 && p.length < 3 && box(p[p.length - 1]) != null;
         if (key.equals("getTexture")) return p.length == 1 && !p[0].isPrimitive();
         if (key.equals("literal")) return p.length == 1 && p[0] == String.class && Modifier.isStatic(m.getModifiers());

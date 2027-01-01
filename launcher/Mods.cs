@@ -124,19 +124,6 @@ public sealed partial class Core
     /// <summary>Alle Fassungen eines Mods für dieses Profil, die beste zuerst</summary>
     public Task<List<Mod>> Fassungen(Profil p, Mod m) => Files(m.Source, m.Project, p.V, p.Loader, !m.Preset);
 
-    /// <summary>Zu welchen Mods es etwas Neueres gibt</summary>
-    public async Task<Dictionary<(Source, string), Mod>> Updates(Profil p)
-    {
-        if (p.Paket) return []; // die Fassungen eines Modpacks sind aufeinander abgestimmt
-        var fest = p.Loader == Loader.Forge && ForgeMods.ContainsKey(p.V.Id); // diese Performance-Mods sind genau aufeinander abgestimmt
-        var neu = await Task.WhenAll(Mods(p.Id).Where(m => !(m.Preset && fest)).Select(async m =>
-        {
-            try { var alle = await Fassungen(p, m); return alle.FirstOrDefault() is { Url: not null } n && n.Id != m.Id && (alle.Find(a => a.Id == m.Id) is { } jetzt ? n.Datum > jetzt.Datum : !m.Preset) ? n : null; }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { return null; } // ohne Netz gibt es eben keinen Hinweis
-        }));
-        return neu.OfType<Mod>().ToDictionary(m => m.Key);
-    }
-
     /// <summary>Tauscht einen Mod gegen eine andere Fassung.</summary>
     public async Task<string> ChangeMod(Profil p, Mod alt, Mod neu, IProgress<string> log)
     {
@@ -401,7 +388,7 @@ public sealed partial class Core
         return [.. Sorted(files, f => (int)f["releaseType"]!).Select(y => FromCurse(y, project))];
     }
 
-    /// <summary>NRC Mini, der NoRisk Client als einzelner Mod. Flint installiert ihn nicht mehr, das hier ist nur noch für Profile, die ihn schon haben: Beim nächsten „Alle aktualisieren“ verschwindet er auch dort. Kommt unverändert vom Server von NoRisk, so erlaubt es deren Lizenz für kostenlose Modpacks. null: Für diese Version gibt es ihn nicht.</summary>
+    /// <summary>NRC Mini, der NoRisk Client als einzelner Mod. Flint installiert ihn nicht mehr, das hier ist nur noch für Profile, die ihn schon haben: Beim nächsten „Neu einrichten“ verschwindet er auch dort. Kommt unverändert vom Server von NoRisk, so erlaubt es deren Lizenz für kostenlose Modpacks. null: Für diese Version gibt es ihn nicht.</summary>
     async Task<Mod?> NoRisk(McVersion v, Loader loader)
     {
         if (loader is not (Loader.Fabric or Loader.Forge or Loader.NeoForge) || loader == Loader.Forge && InRange(v.Id, "1.20", "")) return null; // ab 1.20.1 lädt Forge die Datei nicht, auch ohne Flint

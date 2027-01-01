@@ -12,9 +12,7 @@ final class Punkteseite extends Menu.Seite {
     /** Dieser Punkt wird geändert, null = die Liste */
     private Wegpunkte.Punkt p;
     private int feld;
-    private String text = "";
-    /** Gleich nach dem Klick ist alles ausgewählt, das erste Zeichen ersetzt es. */
-    private boolean alles;
+    private final Eingabe e = new Eingabe();
     private long next;
 
     Punkteseite(Overlay o, Menu menu, Wegpunkte.Punkt p) { this.o = o; this.menu = menu; this.p = p; w = o.punkte; }
@@ -68,23 +66,21 @@ final class Punkteseite extends Menu.Seite {
     private void feld(Canvas c, int f, int x, int y, int b, String name, String wert, String leer) {
         boolean an = feld == f;
         menu.add(Menu.FIELD, x, y, b, 16, "Feld " + name, f == NAME ? "Klicken und tippen" : "Klicken und die Zahl tippen", an, () -> rein(f));
-        String s = an ? alles ? text : text + "_" : wert.isEmpty() ? leer : wert;
-        if (an && alles) c.rect(x + 4, y + 3, Canvas.width(s) + 2, 10, 0x80F2762E);
-        c.text(s, x + 5, y + 4, an || !wert.isEmpty() ? 0xFFFFFF : Menu.DIM); menu.fits(s, b - 6);
+        menu.fits(e.male(c, x, y, an, wert, leer), b - 6);
     }
 
-    private void rein(int f) { Wegpunkte.Punkt q = w.finde(p); if (q != null) p = q; feld = f; text = f == NAME ? p.name : "" + wert(f - 2); alles = !text.isEmpty(); } // der Klick hat das alte Feld gerade erst übernommen
+    private void rein(int f) { Wegpunkte.Punkt q = w.finde(p); if (q != null) p = q; feld = f; e.rein(f == NAME ? p.name : "" + wert(f - 2)); } // der Klick hat das alte Feld gerade erst übernommen
 
     /** Übernimmt, was im Feld steht. Unsinn lässt den alten Wert stehen. */
     private void fertig() {
-        int f = feld; String t = text.trim();
+        int f = feld; String t = e.text.trim();
         feld = KEINS;
         if (f == KEINS || p == null) return;
         if (f == NAME) { if (!t.isEmpty() || p.tod) w.aendere(p, q -> q.name = t); return; }
         try {
             int n = Integer.parseInt(t);
             if (Math.abs((long) n) <= Wegpunkte.WEITESTE) w.aendere(p, q -> { if (f == 2) q.x = n; else if (f == 3) q.y = n; else q.z = n; });
-        } catch (NumberFormatException e) { }
+        } catch (NumberFormatException x) { }
     }
 
     @Override boolean taste(int k, int ch) {
@@ -92,14 +88,7 @@ final class Punkteseite extends Menu.Seite {
         if (k == 256) feld = KEINS;
         else if (k == 257 || k == 335) fertig();
         else if (k == 258) { int f = feld % 4 + 1; fertig(); rein(f); return true; }
-        else if (k == 259) text = alles || text.isEmpty() ? "" : text.substring(0, text.length() - 1);
-        else if (ch >= 32 && ch < 256 && ch != 127) {
-            char z = o.down(340) || o.down(344) ? ch == 'ß' ? '?' : Character.toUpperCase((char) ch) : (char) ch;
-            if (alles) text = "";
-            if (feld == NAME ? text.length() < Wegpunkte.NAME && Canvas.width(text) < 160 : text.length() < 9 && (z >= '0' && z <= '9' || z == '-' && text.isEmpty())) text += z;
-        }
-        else return true;
-        alles = false;
+        else e.tippe(o, k, ch, t -> feld == NAME ? t.length() <= Wegpunkte.NAME && Canvas.width(t) < 166 : t.matches("-?[0-9]{0,8}"));
         return true; // auch Rechts-Shift gehört beim Tippen zum Großbuchstaben
     }
 

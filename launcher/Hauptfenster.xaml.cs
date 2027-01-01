@@ -86,7 +86,8 @@ public partial class Hauptfenster : Window
     /// <summary>Bereich der Profilseite, siehe Core.Inhalte</summary>
     string bereich = "flint";
     string gruppe = "";
-    readonly Dictionary<string, Dictionary<(Source, string), Mod>> updates = [];
+    /// <summary>Je Profil und Ordner: zu welcher Datei es etwas Neueres gibt</summary>
+    Dictionary<string, Dictionary<string, Mod>> updates = []; DateTime gefragt;
 
     bool Installiert => P != null && core.Installed(P.Id);
     Source? Anbieter => TModrinth.IsChecked == true ? Source.Modrinth : TCurse.IsChecked == true ? Source.CurseForge : null;
@@ -97,6 +98,7 @@ public partial class Hauptfenster : Window
         InitializeComponent();
         ansicht = PListe;
         ram = int.TryParse(Lies("ram.txt"), out var r) ? r : 0;
+        SchließtAn.IsChecked = Schließt;
         foreach (var an in new[] { true, false }) Animation.Children.Add(Wahl("bewegt", an ? "Bewegt" : "Standbild", an == Bewegt, () => { Schreibe("bewegt.txt", an ? "an" : "aus"); Bewegung(); }));
         SpielerName.Text = Lies("spieler.txt"); Datenordner.Text = data;
         ZeigeKonto();
@@ -291,9 +293,9 @@ public partial class Hauptfenster : Window
     void EigenesProfil(object s, RoutedEventArgs e) => Formular(null, WVersion);
     /// <summary>Die Knöpfe beim Namen springen gleich zum passenden Schritt, der steht in ihrer Uid.</summary>
     void ProfilBearbeiten(object s, RoutedEventArgs e) => Formular(((Button)s).Tag is Karte k ? k.P : P, ((Button)s).Uid switch { "WVersion" => WVersion, "WLoader" => WLoader, _ => WDetails });
-    void Abbrechen(object s, RoutedEventArgs e) { if (schritt == WFrage) VorDieFrage(); else Zeig(alt != null && alt.Id == P?.Id ? PProfil : PListe); }
-    void ZurückGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage) VorDieFrage(); else Schritt(schritt == WDetails ? WLoader : schritt == WLoader ? WVersion : WNeu); }
-    void WeiterGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage) { VorDieFrage(); beiJa(); } else if (alt != null || schritt == WDetails) ProfilSpeichern(); else if (neueVersion != null) Schritt(schritt == WVersion ? WLoader : WDetails); }
+    void Abbrechen(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) VorDieFrage(); else Zeig(alt != null && alt.Id == P?.Id ? PProfil : PListe); }
+    void ZurückGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) VorDieFrage(); else Schritt(schritt == WDetails ? WLoader : schritt == WLoader ? WVersion : WNeu); }
+    void WeiterGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) { var tun = beiJa; VorDieFrage(); tun(); } else if (alt != null || schritt == WDetails) ProfilSpeichern(); else if (neueVersion != null) Schritt(schritt == WVersion ? WLoader : WDetails); }
 
     void Formular(Profil? p, FrameworkElement start)
     {
@@ -317,13 +319,13 @@ public partial class Hauptfenster : Window
     {
         schritt = neu;
         foreach (FrameworkElement x in Schritte.Children) x.Visibility = x == neu ? Visibility.Visible : Visibility.Collapsed;
-        DialogTitel.Text = (string)neu.Tag; Zurück.Content = neu == WFrage ? "Abbrechen" : "Zurück"; Fertig.IsDefault = neu != WFrage; Fertig.Content = neu == WFrage ? frageKnopf : alt != null ? "Speichern" : neu == WDetails ? "Profil erstellen" : "Weiter";
+        DialogTitel.Text = (string)neu.Tag; var frage = neu == WFrage || neu == WAbsturz; Zurück.Content = neu == WFrage ? "Abbrechen" : neu == WAbsturz ? "Schließen" : "Zurück"; Fertig.IsDefault = !frage; Fertig.Content = frage ? frageKnopf : alt != null ? "Speichern" : neu == WDetails ? "Profil erstellen" : "Weiter";
         Fuß.Visibility = neu == WNeu ? Visibility.Collapsed : Visibility.Visible; Zurück.Visibility = alt != null && neu == WVersion ? Visibility.Collapsed : Visibility.Visible; Fertig.Visibility = neu == WPakete || neu == WLauncher ? Visibility.Collapsed : Visibility.Visible;
         if (neu == WVersion) Zeige(); else if (neu == WLoader) ZeigeLoader(); else if (neu == WDetails) ZeigeDetails();
         if (ansicht != Dialog || SProfile.IsChecked != true) Zeig(Dialog);
         if (neu == WVersion) { Suche.Focus(); if (Liste.SelectedItem is { } da) Liste.ScrollIntoView(da); }
         if (neu == WDetails) { ProfilName.Focus(); ProfilName.SelectAll(); }
-        if (neu == WFrage) Zurück.Focus();
+        if (frage) Zurück.Focus();
         if (neu == WPakete) { PaketSuche.Focus(); ZeigePakete(); }
     }
 
@@ -333,10 +335,15 @@ public partial class Hauptfenster : Window
 
     void Frage(string titel, string text, string ja, Action tun)
     {
-        var (seite, sicht, stand) = (new[] { SStart, SProfile, SOptionen }.First(x => x.IsChecked == true), ansicht, schritt);
-        vorDieFrage = () => { if (sicht == Dialog) { Schritt(stand); return; } schritt = stand; ansicht = sicht; if (seite.IsChecked != true) seite.IsChecked = true; else Ordne(); };
-        beiJa = tun; frageKnopf = ja; WFrage.Tag = titel; WFrage.Text = text;
+        Unterbrich(); beiJa = tun; frageKnopf = ja; WFrage.Tag = titel; WFrage.Text = text;
         Schritt(WFrage);
+    }
+
+    /// <summary>Merkt sich, was gerade zu sehen ist, auch eine noch offene Rückfrage. vorDieFrage stellt es wieder her.</summary>
+    void Unterbrich()
+    {
+        var (seite, sicht, stand, ja, davor, knopf) = (new[] { SStart, SProfile, SOptionen, SGarderobe }.First(x => x.IsChecked == true), ansicht, schritt, beiJa, vorDieFrage, frageKnopf);
+        vorDieFrage = () => { (beiJa, vorDieFrage, frageKnopf) = (ja, davor, knopf); if (sicht == Dialog && seite == SProfile) { Schritt(stand); return; } schritt = stand; ansicht = sicht; if (seite.IsChecked != true) seite.IsChecked = true; else Ordne(); };
     }
 
     void VorDieFrage() => vorDieFrage();
@@ -569,7 +576,7 @@ public partial class Hauptfenster : Window
         ModOrdner.Visibility = b != "flint" && anbieter == null ? Visibility.Visible : Visibility.Collapsed;
         ModSucheHinweis.Text = anbieter == null ? "Suchen" : $"Suchen für {p.V.Id}" + (b == "mods" ? $" mit {LoaderName(p.Loader)}" : "");
         var gesperrt = anbieter == Source.CurseForge && !core.HasCurseKey && !ohneLoader;
-        Mehr.Visibility = Hinzufügen.Visibility = Visibility.Collapsed;
+        Mehr.Visibility = Hinzufügen.Visibility = Visibility.Collapsed; ZeigeUpdates(p, false);
         ModHinweis.Text = ohneLoader ? "Dieses Profil hat keinen Mod-Loader, deshalb laufen darin keine Mods." + (p.V.Loaders.Length > 1 ? " Oben beim Namen kannst du einen auswählen." : "") : gesperrt ? OhneSchlüssel : "";
         if (anbieter != null || ohneLoader) Kacheln.ItemsSource = null;
         if (anbieter == null || ohneLoader || gesperrt) ModListe.ItemsSource = null;
@@ -582,7 +589,7 @@ public partial class Hauptfenster : Window
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or AggregateException) { if (lauf == suchlauf) ModHinweis.Text = "Der Ordner lässt sich gerade nicht lesen: " + e.Message; return; }
         if (lauf != suchlauf) return; // inzwischen etwas anderes gewählt
         var liste = alles.Where(x => x.X.Name.Contains(ModSuche.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-        void Fülle() { var neu = updates.GetValueOrDefault(p.Id); Kacheln.ItemsSource = liste.Select(x => new Kachel(x.X, x.Bild, x.X.Mod is { } m ? neu?.GetValueOrDefault(m.Key) : null)).ToList(); }
+        void Fülle() { var neu = updates.GetValueOrDefault(p.Id + "/" + Updateordner(b)); Kacheln.ItemsSource = liste.Select(x => new Kachel(x.X, x.Bild, neu?.GetValueOrDefault(Core.OhneAus(x.X.Pfad)))).ToList(); ZeigeUpdates(p, true); }
         Fülle();
         if (alles.Count == 0 && art != null && core.Installed(p.Id)) { Hinzufügen.Content = art switch { Art.Mods => "Mods hinzufügen", Art.Resourcepacks => "Texturen hinzufügen", _ => "Shader hinzufügen" }; Hinzufügen.Visibility = Visibility.Visible; }
         if (liste.Count == 0) ModHinweis.Text = alles.Count > 0 ? "Dazu gibt es hier nichts." : !core.Installed(p.Id) ? beschäftigt ? "Das Profil wird gerade eingerichtet …" : "Dieses Profil ist noch nicht installiert." : b switch
@@ -594,9 +601,10 @@ public partial class Hauptfenster : Window
             "datapacks" => "Noch keine Datenpakete. Sie gehören immer zu einer Welt: Lege sie dort in den Ordner „datapacks“.",
             "saves" => "Noch keine Welten.", "screenshots" => "Noch keine Screenshots. Im Spiel machst du sie mit F2.", _ => "Noch keine Protokolle. Sie entstehen beim Spielen.",
         };
-        if (b is not ("mods" or "flint") || updates.ContainsKey(p.Id) || beschäftigt || alles.Count == 0) return;
-        updates[p.Id] = await core.Updates(p);
-        if (lauf == suchlauf && updates.TryGetValue(p.Id, out var u) && u.Count > 0) Fülle();
+        if (DateTime.UtcNow - gefragt > TimeSpan.FromHours(1)) { updates = []; gefragt = DateTime.UtcNow; }
+        if (Updateordner(b) is not { Length: > 0 } ordner || updates.ContainsKey(p.Id + "/" + ordner) || beschäftigt) return;
+        var merk = updates; var u = merk[p.Id + "/" + ordner] = await core.Updates(p, ordner); // hat sich inzwischen etwas geändert, ist updates schon ein neues
+        if (lauf == suchlauf && u.Count > 0) Fülle();
     }
 
     async Task ZeigeTreffer(Profil p, Source a, Art art, int lauf, bool weiter)
@@ -656,8 +664,6 @@ public partial class Hauptfenster : Window
         if (await Arbeite(async () => { if (x.Mod is { } m) await core.RemoveMod(p, m, Fortschritt); else Core.Wirf(x); })) Meldung.Text = $"{x.Name} ist entfernt.";
     }
 
-    void EinenAktualisieren(object s, RoutedEventArgs e) => Tausche(X(s), ((Kachel)((Button)s).Tag).Neuer!);
-
     async void Tausche(Inhalt x, Mod neu)
     {
         var p = P!; var hinweis = "";
@@ -685,6 +691,8 @@ public partial class Hauptfenster : Window
     }
 
     void SchlüsselSeite(object s, RoutedEventArgs e) => Öffne("https://console.curseforge.com/#/api-keys");
+    void SumiLizenz(object s, RoutedEventArgs e) { using var t = new StreamReader(typeof(Hauptfenster).Assembly.GetManifestResourceStream("LICENSE_sumi")!); MessageBox.Show(this, t.ReadToEnd(), "Sumi Client"); }
+
     void OtterSeite(object s, RoutedEventArgs e) => Öffne("https://mcmodels.net/products/11051/sleepy-the-otter");
 
     const string OhneSchlüssel = "CurseForge verlangt einen eigenen Schlüssel. Den trägst du einmal in den Optionen ein, danach geht es hier genauso wie bei Modrinth.";
@@ -714,12 +722,12 @@ public partial class Hauptfenster : Window
         Aktiv(false);
         try { await tun(); return true; }
         catch (Exception e) { Meldung.Text = "Das hat nicht geklappt: " + e.Message; return false; }
-        finally { updates.Clear(); LiesProfile(); Aktiv(true); if (PListe.IsVisible) ZeigeProfile(); if (PProfil.IsVisible) { ZeigeKopf(); ZeigeInhalt(); } }
+        finally { updates = []; LiesProfile(); Aktiv(true); if (PListe.IsVisible) ZeigeProfile(); if (PProfil.IsVisible) { ZeigeKopf(); ZeigeInhalt(); } }
     }
 
     IProgress<string> Fortschritt => new Progress<string>(t => { if (beschäftigt) Meldung.Text = t; }); // späte Meldungen nach dem Ende verwerfen
 
-    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.Install(p, ram, Fortschritt))) Meldung.Text = hinweis != "" ? hinweis : $"Alle Mods in {p.Name} sind auf dem neuesten Stand."; }
+    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.MitSicherung(p, [], () => core.Install(p, ram, Fortschritt)))) Meldung.Text = hinweis != "" ? hinweis : $"Mod-Loader und Mods in {p.Name} sind neu eingerichtet."; }
 
     /// <summary>Ein laufender Launcher überschreibt seine Profildatei beim Beenden. Dann bitten wir ihn zu schließen und versuchen es danach noch einmal.</summary>
     bool LauncherZu(Action nochmal)
@@ -742,17 +750,17 @@ public partial class Hauptfenster : Window
     /// <summary>Laden und starten ohne den offiziellen Launcher</summary>
     async Task Spiele(Profil p)
     {
-        var log = Fortschritt; Process? spiel = null;
-        if (!await Arbeite(async () =>
+        var log = Fortschritt; Process? spiel = null; Konto konto = null!; var seit = DateTime.Now;
+        var gut = await Arbeite(async () =>
         {
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
-            var konto = await core.Frisch(); spiel = await Task.Run(() => core.Starte(p, ram, konto, log));
+            konto = await core.Frisch(); seit = DateTime.Now; spiel = await Task.Run(() => core.Starte(p, ram, konto, log)); spiele++;
             Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
             await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
-        })) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
-        Meldung.Text = "";
-        spiele++; await spiel!.WaitForExitAsync(); spiele--;
-        if (spiel.ExitCode != 0) Meldung.Text = $"{p.Name} ist abgestürzt. Der Grund steht im Ordner des Profils unter „logs“ in latest.log.";
+        });
+        if (spiel == null) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
+        if (gut) Meldung.Text = "";
+        await Begleite(p, spiel, konto, seit);
     }
 
     CancellationTokenSource? anmeldung;

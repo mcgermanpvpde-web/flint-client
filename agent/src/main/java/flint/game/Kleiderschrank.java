@@ -11,7 +11,9 @@ final class Kleiderschrank extends Menu.Seite {
     private final Kosmetik k;
     private final Menu menu;
     private int art;
-    private boolean laeuft, zieht;
+    /** Der Name des Haustiers */
+    private final Eingabe name = new Eingabe();
+    private boolean laeuft, zieht, eigener;
     private float drehung = 25, ziel = 25, platz, tempo, schritt, zeit, gross = 3, breite = 10;
     private double griff;
     private long letzte, gemalt;
@@ -23,13 +25,16 @@ final class Kleiderschrank extends Menu.Seite {
     private int fein;
     private Figur figur;
 
-    Kleiderschrank(Overlay o, Menu menu) { this.o = o; this.menu = menu; k = o.kosmetik; x = Menu.X + Menu.LW - REIHE * (KB + LUECKE) + LUECKE; y = Menu.Y + 21; w = REIHE * (KB + LUECKE) - LUECKE; h = Menu.LH - 21; }
+    Kleiderschrank(Overlay o, Menu menu) { this.o = o; this.menu = menu; k = o.kosmetik; x = Menu.X + Menu.LW - REIHE * (KB + LUECKE) + LUECKE; w = REIHE * (KB + LUECKE) - LUECKE; waehle(0); ziel = 25; }
+
+    /** Über den Tieren ist noch Platz für den Namen. */
+    private void waehle(int a) { art = a; ziel = hinten(a) ? 205 : 25; y = Menu.Y + (a == Kosmetik.HAUSTIER ? 41 : 21); h = Menu.Y + Menu.LH - y; menu.oben(); }
 
     @Override String titel() { return "Garderobe"; }
 
     @Override String zeile() { return o.mods.kosmetik.available.getAsBoolean() ? "Ziehe die Figur mit der Maus, um sie zu drehen" : "Ohne Mod-Loader siehst du das nur hier, nicht im Spiel"; }
 
-    @Override String tipp() { return "Skin und Minecraft-Umhang wechselst du im Launcher"; }
+    @Override String tipp() { return name.an ? "Enter übernimmt, Esc verwirft" : "Skin und eigene Umhänge wählst du im Launcher"; }
 
     @Override int hoechstens() { return (k.count(art) + REIHE - 1) / REIHE * (KH + LUECKE) + 12; }
 
@@ -43,13 +48,18 @@ final class Kleiderschrank extends Menu.Seite {
         int rand = Math.max(2, (w - breit - 2 * (n - 1)) / n), at = x; // rechts und links zusammen
         for (int i = 0; i < n; i++) {
             int a = i, b = i == n - 1 ? x + w - at : Canvas.width(Kosmetik.NAMEN[i]) + rand;
-            menu.add(Menu.BACK, at, Menu.Y, b, 16, Kosmetik.NAMEN[i], "", art == i, () -> { art = a; ziel = hinten(a) ? 205 : 25; menu.oben(); });
+            menu.add(Menu.BACK, at, Menu.Y, b, 16, Kosmetik.NAMEN[i], "", art == i, () -> waehle(a));
             Menu.label(fest, Kosmetik.NAMEN[i], at + b / 2, Menu.Y + 4, art == i);
             at += b + 2;
         }
         menu.fits(String.join("", Kosmetik.NAMEN), w - 2 * n - 2 * (n - 1));
         menu.add(Menu.BACK, Menu.X + 4, Menu.Y + Menu.LH - 20, BREIT - 8, 16, "Laufen", "Lässt die Figur laufen oder stehen", laeuft, () -> laeuft = !laeuft);
         Menu.label(fest, "Laufen", Menu.X + BREIT / 2, Menu.Y + Menu.LH - 16, laeuft);
+        if (art == Kosmetik.HAUSTIER) {
+            fest.text("Name", x + 2, Menu.Y + 24, Menu.TEXT);
+            menu.add(Menu.FIELD, x + 32, Menu.Y + 20, w - 32, 16, "Feld Tiername", "So heißt dein Haustier. Klicken und tippen", name.an, () -> name.rein(k.name())).still = true;
+            menu.fits(name.male(fest, x + 32, Menu.Y + 20, name.an, k.name(), "Noch kein Name"), w - 38);
+        }
         int nr = 0;
         for (int i = 0; i < k.count(art); i++) {
             if (!k.there(art, i)) continue;
@@ -100,15 +110,27 @@ final class Kleiderschrank extends Menu.Seite {
 
     private static void male(Figur f, List<Kosmetik.Lage> l, float[] rumpf, float[] kopf) { for (Kosmetik.Lage s : l) f.flaechen(s.v, s.rgb, s.n, Figur.mal(s.kopf ? kopf : rumpf, s.m)); }
 
-    @Override void maus(boolean an, int x, int y) { zieht = an && x >= Menu.X && x < Menu.X + BREIT && y >= Menu.Y && y < Menu.Y + Menu.LH - 22; griff = o.p.mx; }
+    private void fertig() { if (name.an && !name.text.trim().equals(k.name())) k.name(name.text); name.an = false; }
 
-    @Override void zu() { zieht = false; for (boolean[] b : fertig) if (b != null) java.util.Arrays.fill(b, false); }
+    @Override boolean taste(int t, int ch) {
+        if (!name.an) return false;
+        if (t == 256) name.an = false;
+        else if (t == 257 || t == 335) fertig();
+        else name.tippe(o, t, ch, s -> s.length() <= Kosmetik.NAME && Kosmetik.clean(s).equals(s.trim()));
+        return true;
+    }
+
+    @Override void maus(boolean an, int x, int y) { if (an) fertig(); zieht = an && x >= Menu.X && x < Menu.X + BREIT && y >= Menu.Y && y < Menu.Y + Menu.LH - 22; griff = o.p.mx; }
+
+    @Override void zu() { fertig(); zieht = false; for (boolean[] b : fertig) if (b != null) java.util.Arrays.fill(b, false); }
 
     @Override void rest(Gl gl, int x, int y, int u, float f) {
         texturen(gl, u);
         long t = System.nanoTime();
         float dt = Math.min(.1f, (t - letzte) / 1e9f), weich = 1 - (float) Math.exp(-dt * 9);
         letzte = t; zeit += dt;
+        boolean da = k.there(Kosmetik.UMHANG, k.count(Kosmetik.UMHANG) - 1);
+        if (da != eigener) { eigener = da; menu.neu(); } // gerade im Launcher gewählt oder entfernt
         if (zieht) { drehung += (float) (o.p.mx - griff) / u * 2.2f; griff = o.p.mx; ziel = drehung; }
         else drehung += (((ziel - drehung + 180) % 360 + 360) % 360 - 180) * weich; // der kürzere Weg
         boolean tier = o.mods.kosmetik.on && k.chosen(Kosmetik.HAUSTIER) > 0;
