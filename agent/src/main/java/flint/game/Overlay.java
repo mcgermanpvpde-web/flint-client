@@ -99,11 +99,12 @@ public final class Overlay implements Client {
         boolean chat = game.found() ? game.chat : typing, screen = !menu.open && !chat && (game.found() ? game.screen != null : VANILLA && !grabbed);
         if (gl == null && FORGE && !(p instanceof Glfw || p instanceof Sdl) && Thread.currentThread().getId() != 1) screen = false; // der Ladebildschirm von Forge bis 1.12 zeichnet in einem eigenen Thread, der bekäme sonst das Overlay
         boolean hud = (game.found() ? game.world && (game.screen == null || chat) && !game.hidden : grabbed || chat) || menu.open && (game.world || menu.edit);
-        if (hud || open() || screen) {
+        if (hud || open() || screen || leute.rows()) {
             if (gl == null) { gl = new Gl(p); glThread = Thread.currentThread(); }
             gl.begin();
             try {
                 kosmetik.skin(gl);
+                leute.drawTab(gl);
                 if (menu.open && !menu.edit) menu.shade(gl);
                 if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit, chat && !menu.open ? 14 * gui() : 0); if (mods.cross.on && !menu.open) crosshair(); }
                 if (menu.open) menu.draw(gl);
@@ -217,6 +218,12 @@ public final class Overlay implements Client {
     @Override public void pose(Object model, Object who, boolean begin) { emotes.pose(model, who, begin); }
 
     @Override public boolean cape(Object pose, Object out, int light, Object who) { return kosmetik.cape(pose, out, light, who); }
+
+    @Override public void tab(int width) { leute.tab(width); }
+
+    @Override public Object tabName(Object name, Object info) { return leute.tabName(name, info); }
+
+    @Override public void tabRow(int x, int y, Object info) { leute.tabRow(x, y, info); }
 
     @Override public void world(Object pose, Object out, Object viewer, float part) {
         if (pose != null && viewer != null) out = game.call(game.field(viewer, "renderBuffers"), "bufferSource");

@@ -39,9 +39,9 @@ final class Input {
         private static int id(Overlay o) { return org.lwjgl.sdl.SDLVideo.SDL_GetWindowID(o.window); }
 
         static void key(Overlay o, int k, boolean down) {
-            int s = k >= 'A' && k <= 'Z' ? k - 'A' + 4 : k == 256 ? 41 : k == 344 ? 229 : k == 340 ? 225 : k == 341 ? 224 : k == 345 ? 228 : k == 32 ? 44 : k == 259 ? 42 : k >= 290 ? k - 290 + 58 : 0;
+            int s = k >= 'A' && k <= 'Z' ? k - 'A' + 4 : k == 256 ? 41 : k == 344 ? 229 : k == 340 ? 225 : k == 341 ? 224 : k == 345 ? 228 : k == 32 ? 44 : k == 259 ? 42 : k == 258 ? 43 : k >= 290 ? k - 290 + 58 : 0;
             org.lwjgl.sdl.SDL_Event e = event(down ? 0x300 : 0x301);
-            e.key().windowID(id(o)).scancode(s).key(k >= 'A' && k <= 'Z' ? k + 32 : k == 256 ? 27 : k == 32 ? 32 : 0x40000000 | s).down(down);
+            e.key().windowID(id(o)).scancode(s).key(k >= 'A' && k <= 'Z' ? k + 32 : k == 256 ? 27 : k == 32 ? 32 : k == 258 ? 9 : 0x40000000 | s).down(down);
             org.lwjgl.sdl.SDLEvents.SDL_PushEvent(e); e.free();
         }
 
@@ -65,7 +65,7 @@ final class Input {
 
         static void key(int k, boolean down) throws Exception {
             String[] rows = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"}; int[] start = {16, 30, 44};
-            int c = k == 256 ? 1 : k == 344 ? 54 : k == 340 ? 42 : k == 341 ? 29 : k == 345 ? 157 : k == 32 ? 57 : k == 259 ? 14 : k >= 290 ? 59 + k - 290 : 0;
+            int c = k == 256 ? 1 : k == 344 ? 54 : k == 340 ? 42 : k == 341 ? 29 : k == 345 ? 157 : k == 32 ? 57 : k == 259 ? 14 : k == 258 ? 15 : k >= 290 ? 59 + k - 290 : 0;
             for (int r = 0; r < 3; r++) if (k < 128 && rows[r].indexOf(k) >= 0) c = start[r] + rows[r].indexOf(k);
             ByteBuffer b = open("org.lwjgl.input.Keyboard"); b.putInt(c).put((byte) (down ? 1 : 0)).putInt(k >= 'A' && k <= 'Z' ? k + 32 : 0).putLong(System.nanoTime()).put((byte) 0); b.flip();
         }

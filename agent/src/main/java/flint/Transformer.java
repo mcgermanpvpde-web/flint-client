@@ -35,6 +35,9 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
         ENTITIES = Arrays.asList("submitEntities", "method_72916", "renderEntities", "method_62207", "method_3271", "func_215326_a", "func_180446_a", "method_9908", "func_147589_a", "method_6887"),
         CHECK = Arrays.asList("checkPoseStack", "method_22979", "func_228423_a_", "m_109588_");
 
+    /** Zeichnet die Tab-Liste, seit 1.8 eine eigene Klasse. Ihre Methoden sind an den Parametern zu erkennen. */
+    private static final List<String> TAB = Arrays.asList("net/minecraft/client/gui/components/PlayerTabOverlay", "net/minecraft/class_355", "net/minecraft/class_2308", "net/minecraft/client/gui/GuiPlayerTabOverlay", "net/minecraft/client/gui/overlay/PlayerTabOverlayGui");
+
     public static void install(String config, JarFile core, Instrumentation inst) {
         Hooks.config = config;
         Hooks.core = core;
@@ -45,6 +48,7 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
         if (name != null && FOG.contains(name)) return fog(name, bytes);
         if (name != null && MODEL.contains(name)) return model(name, bytes);
         if (name != null && (CAPE.contains(name) || LEVEL.contains(name))) return wardrobe(name, bytes);
+        if (name != null && TAB.contains(name)) return tab(name, bytes);
         if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
         String platform = name.equals("org/lwjgl/glfw/GLFW") ? "Glfw" : name.equals("org/lwjgl/sdl/SDLVideo") ? "Sdl" : name.equals("org/lwjgl/opengl/Display") ? "Lwjgl2" : null;
         if (platform == null && !name.equals(GRAPHICS) && !name.equals("org/lwjgl/sdl/SDLEvents") && !name.equals("org/lwjgl/sdl/SDLMouse") && !name.equals("org/lwjgl/input/Keyboard") && !name.equals("org/lwjgl/input/Mouse")) return null;
@@ -164,6 +168,51 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
             ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             c.accept(w);
             if (cape) Hooks.cape = true; else Hooks.world = true;
+            return w.toByteArray();
+        } catch (Throwable t) {
+            System.err.println("[Flint] " + name + " nicht angepasst: " + t);
+            return null;
+        }
+    }
+
+    /** Haken für den Otter vor den Namen: am Anfang der Liste, bei jedem Namen und bei jeder Zeile. */
+    private static byte[] tab(String name, byte[] bytes) {
+        try {
+            ClassNode c = new ClassNode();
+            new ClassReader(bytes).accept(c, 0);
+            MethodNode ping = null; // (..., Breite, x, y, Spieler)
+            for (MethodNode m : c.methods) if ((m.access & ACC_STATIC) == 0 && m.desc.matches("\\((L[^;]+;)?IIIL[^;]+;\\)V")) ping = m;
+            if (ping == null) return null;
+            Type[] a = Type.getArgumentTypes(ping.desc);
+            String info = a[a.length - 1].getDescriptor();
+            boolean names = false, list = false;
+            for (MethodNode m : c.methods) {
+                if ((m.access & (ACC_STATIC | ACC_SYNTHETIC | ACC_ABSTRACT)) != 0) continue;
+                if (m.desc.startsWith("(" + info + ")L")) for (AbstractInsnNode i : m.instructions.toArray()) if (i.getOpcode() == ARETURN) {
+                    InsnList in = new InsnList();
+                    in.add(new VarInsnNode(ALOAD, 1)); hook(in, "tabName", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"); in.add(new TypeInsnNode(CHECKCAST, Type.getReturnType(m.desc).getInternalName()));
+                    m.instructions.insertBefore(i, in); names = true;
+                }
+                int width = 1;
+                for (Type t : Type.getArgumentTypes(m.desc)) if (t == Type.INT_TYPE) break; else width += t.getSize();
+                for (AbstractInsnNode i : m.instructions.toArray()) if (m != ping && i instanceof MethodInsnNode && ((MethodInsnNode) i).name.equals(ping.name) && ((MethodInsnNode) i).desc.equals(ping.desc) && m.desc.matches("\\((L[^;]+;)?I.*")) {
+                    java.util.Set<Integer> near = new java.util.HashSet<>(); // die Variable mit x ist hier dabei, und nur sie rückt für den Kopf um neun weiter
+                    AbstractInsnNode b = i;
+                    for (int n = 0; n < 14 && b != null; b = b.getPrevious()) if (b.getOpcode() >= 0) { n++; if (b.getOpcode() == ILOAD) near.add(((VarInsnNode) b).var); }
+                    for (AbstractInsnNode k : m.instructions.toArray()) if (k.getOpcode() == IINC && ((IincInsnNode) k).incr == 9 && near.contains(((IincInsnNode) k).var)) { InsnList in = new InsnList(); hook(in, "tabHead", "()V"); m.instructions.insert(k, in); }
+                    InsnList in = new InsnList();
+                    in.add(new VarInsnNode(ILOAD, width)); hook(in, "tab", "(I)V"); m.instructions.insert(in); list = true;
+                    break;
+                }
+            }
+            if (!names || !list) return null;
+            InsnList in = new InsnList();
+            int at = a.length == 5 ? 2 : 1;
+            for (int n = 0; n < 3; n++) in.add(new VarInsnNode(ILOAD, at + n));
+            in.add(new VarInsnNode(ALOAD, at + 3)); hook(in, "tabRow", "(IIILjava/lang/Object;)V"); ping.instructions.insert(in);
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            c.accept(w);
+            Hooks.tab = true;
             return w.toByteArray();
         } catch (Throwable t) {
             System.err.println("[Flint] " + name + " nicht angepasst: " + t);

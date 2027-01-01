@@ -9,7 +9,7 @@ namespace FlintClient;
 public sealed class Teilen
 {
     public static readonly (string Id, string Name)[] Stufen = [("ich", "Nur ich"), ("freunde", "Freunde"), ("alle", "Alle mit Flint")];
-    public Dictionary<string, string> Wer = Stück.Arten.ToDictionary(a => a, _ => "ich");
+    public Dictionary<string, string> Wer = Stück.Arten.ToDictionary(a => a, _ => "alle");
     public List<string> Freunde = [];
     public bool An = true;
 

@@ -50,7 +50,7 @@ public partial class Hauptfenster
     {
         if (Core.Vermittler == "") return;
         teilen = Teilen.Lies(data); TeilenTeil.Visibility = Visibility.Visible;
-        FlintHinweis.Text = "Läuft Minecraft gerade, wechseln die Sachen dort sofort mit. Daneben stellst du ein, wer sie sieht. Deine Emotes sehen alle, die Flint haben.";
+        FlintHinweis.Text = "Läuft Minecraft gerade, wechseln die Sachen dort sofort mit. Daneben stellst du ein, wer sie sieht. Deine Emotes sehen alle mit Flint.";
         foreach (var (art, regal) in WerRegale)
         {
             regal.Children.Clear(); regal.IsEnabled = teilen.An;
