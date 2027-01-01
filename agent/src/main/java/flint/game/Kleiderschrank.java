@@ -27,7 +27,7 @@ final class Kleiderschrank extends Menu.Seite {
 
     @Override String titel() { return "Garderobe"; }
 
-    @Override String zeile() { return o.mods.kosmetik.available.getAsBoolean() ? "Ziehe die Figur mit der Maus, um sie zu drehen" : "Ohne Mod-Loader siehst du die Sachen nur hier, nicht im Spiel"; }
+    @Override String zeile() { return o.mods.kosmetik.available.getAsBoolean() ? "Ziehe die Figur mit der Maus, um sie zu drehen" : "Ohne Mod-Loader siehst du das nur hier, nicht im Spiel"; }
 
     @Override String tipp() { return "Skin und Minecraft-Umhang wechselst du im Launcher"; }
 
