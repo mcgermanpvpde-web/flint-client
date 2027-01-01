@@ -4,10 +4,14 @@
 // Zeilen, durch Leerzeichen getrennt, "-" heißt nichts.
 //   hin:    ich UUID BIS SCHLÜSSEL MOJANGS_UNTERSCHRIFT UNTERSCHRIFT
 //           an UMHANG WER FLÜGEL WER HAUSTIER WER      WER: 0 nur ich, 1 Freunde, 2 alle
+//           mehr KOPF WER RÜCKEN WER                   ab 1.11, erst nach „kann mehr“
 //           sehe UUID UUID* ...                        wen dieser Spieler gerade sieht, * = sein Freund
 //           emote NAME
 //           liste KURZKURZ...                          alle in der Tab-Liste, je die ersten zehn Zeichen der UUID ohne Trennung
 //   zurück: frage ZUFALL | ok | von UUID UMHANG FLÜGEL HAUSTIER EMOTE SEKUNDEN | weg UUID | mit KURZ KURZ ... | ohne KURZ ...   (mit/ohne: wer aus der Tab-Liste Flint hat)
+//           kann mehr                                  gleich nach ok: dieser Vermittler versteht „mehr“. Ältere Clients überlesen die Zeile
+//           auch UUID KOPF RÜCKEN                      nur an Clients, die selbst schon „mehr“ geschickt haben. Kommt nach „von“, fehlt es, trägt der Spieler dort nichts
+// „an“ und „von“ haben je genau sechs Angaben, darauf verlassen sich Clients bis 1.10. Neues braucht deshalb eine eigene Zeile.
 // Weitergegeben wird nur zwischen zweien, die sich gegenseitig sehen oder gegenseitig in der Tab-Liste haben. So kann niemand nachforschen, ob ein Fremder spielt.
 import { DurableObject } from 'cloudflare:workers';
 
@@ -59,6 +63,7 @@ export class Treff extends DurableObject {
     const [was, ...a] = text.split(' ');
     if (!s.id) return was == 'ich' && s.frage ? this.ausweis(ws, s, a) : this.zu(ws, 4003, 'nicht ausgewiesen');
     if (was == 'an' && a.length == 6 && [0, 2, 4].every(i => WORT.test(a[i]) && /^[012]$/.test(a[i + 1]))) s.an = a;
+    else if (was == 'mehr' && a.length == 4 && [0, 2].every(i => WORT.test(a[i]) && /^[012]$/.test(a[i + 1]))) return this.mehr(ws, s, a);
     else if (was == 'emote' && a.length == 1 && WORT.test(a[0])) { s.emote = a[0]; s.seit = Date.now(); }
     else if (was == 'sehe' && a.length <= SEHE && a.every(x => UUID.test(x.replace(/\*$/, '')))) return this.sehe(ws, s, a);
     else if (was == 'liste' && a.length == 1 && a[0].length % KURZ == 0 && a[0].length <= LISTE_MAX * KURZ && /^[0-9a-f]*$/.test(a[0])) return this.liste(ws, s, a[0]);
@@ -82,14 +87,30 @@ export class Treff extends DurableObject {
     this.schicke(an, `von ${s.id} ${k.join(' ')} ${s.emote ?? '-'} ${s.seit ? ((Date.now() - s.seit) / 1000).toFixed(1) : 0}`);
   }
 
+  /** Dasselbe für Kopf und Rücken, aber nur an Clients, die das kennen. immer: auch sagen, dass dort nichts ist */
+  sageMehr(an, s, freund, immer) {
+    if (!this.stände.get(an)?.mehr) return;
+    const k = [0, 2].map(i => s.mehr && +s.mehr[i + 1] >= (freund ? 1 : 2) ? s.mehr[i] : '-');
+    if (immer || k.some(x => x != '-')) this.schicke(an, `auch ${s.id} ${k.join(' ')}`);
+  }
+
+  mehr(ws, s, neu) {
+    const erst = !s.mehr; s.mehr = neu; this.merke(ws, s);
+    for (const [id, freund] of this.blick(s)) {
+      if (!this.beide(s, id)) continue;
+      const dort = this.wer.get(id), d = this.stände.get(dort);
+      this.sageMehr(dort, s, freund, !erst); if (erst) this.sageMehr(ws, d, this.blick(d).get(s.id));
+    }
+  }
+
   sehe(ws, s, neu) {
     const vorher = this.blick(s), sah = new Set([...vorher.keys()].filter(id => this.beide(s, id)));
     s.sehe = neu; this.merke(ws, s);
     for (const [id, freund] of this.blick(s)) {
       if (id == s.id || !this.beide(s, id)) continue;
       const dort = this.wer.get(id), d = this.stände.get(dort), war = sah.delete(id);
-      if (!war) this.sage(ws, d, this.blick(d).get(s.id));
-      if (!war || vorher.get(id) != freund) this.sage(dort, s, freund);
+      if (!war) { this.sage(ws, d, this.blick(d).get(s.id)); this.sageMehr(ws, d, this.blick(d).get(s.id)); }
+      if (!war || vorher.get(id) != freund) { this.sage(dort, s, freund); this.sageMehr(dort, s, freund, war); }
     }
     for (const id of sah) { this.schicke(ws, 'weg ' + id); this.schicke(this.wer.get(id), 'weg ' + s.id); }
   }
@@ -129,7 +150,7 @@ export class Treff extends DurableObject {
     if (!gut) return this.zu(ws, 4003, 'Ausweis gilt nicht');
     const alt = this.wer.get(id);
     if (alt) this.zu(alt, 4001, 'woanders angemeldet');
-    this.an(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok');
+    this.an(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok'); this.schicke(ws, 'kann mehr');
   }
 
   /** Mojangs Schlüssel, höchstens alle sechs Stunden neu geholt, nach einem Fehler alle zehn Minuten */

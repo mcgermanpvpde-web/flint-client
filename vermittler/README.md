@@ -17,7 +17,7 @@ Danach veröffentlicht Cloudflare jede Änderung auf `main` von selbst.
 - die Minecraft-ID des Spielers, bestätigt durch ein Zertifikat von Mojang. Passwort und Anmeldeschlüssel bekommt er nie
 - die IDs der Spieler, die dieser gerade um sich herum sieht, und welche davon seine Freunde sind
 - die gekürzten IDs der Spieler in der Tab-Liste, damit dort vor Flint-Nutzern ein Otter steht
-- Umhang, Flügel, Haustier, wer sie sehen darf, und das laufende Emote
+- Umhang, Flügel, Haustier, Kopfbedeckung und Rückenstück, wer sie sehen darf, und das laufende Emote
 - die IP-Adresse, wie bei jeder Verbindung im Internet. Sie begrenzt, wie viele Verbindungen ein Anschluss aufbauen darf
 
 Er schreibt nichts davon auf. Alles hängt an der offenen Verbindung und verschwindet mit ihr. Weitergegeben wird nur etwas zwischen zwei Spielern, die sich gegenseitig sehen oder gegenseitig in der Tab-Liste haben.

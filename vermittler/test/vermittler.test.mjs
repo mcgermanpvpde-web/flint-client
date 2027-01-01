@@ -14,7 +14,7 @@ async function offen() {
   v.frage = (await v.lies()).split(' ')[1];
   return v;
 }
-async function rein(id) { const v = await offen(); v.sende(ausweis(id, v.frage, new URL(url).host)); assert.equal(await v.lies(), 'ok'); return v; }
+async function rein(id) { const v = await offen(); v.sende(ausweis(id, v.frage, new URL(url).host)); assert.equal(await v.lies(), 'ok'); assert.equal(await v.lies(), 'kann mehr'); return v; }
 
 test('zeigt jedem nur, was er sehen darf', async () => {
   const a = await rein(A), b = await rein(B);
@@ -28,6 +28,23 @@ test('zeigt jedem nur, was er sehen darf', async () => {
   a.sende('sehe'); assert.equal(await b.lies(), `weg ${A}`); assert.equal(await a.lies(), `weg ${B}`);
   a.sende(`sehe ${B}`); await a.lies(); await b.lies(); a.ws.close(); assert.equal(await b.lies(), `weg ${A}`);
   b.ws.close(); c.ws.close();
+});
+
+test('Kopf und Rücken: nur an Clients, die es kennen, und nur, was sie sehen dürfen', async () => {
+  const a = await rein(A), b = await rein(B), alt = await rein(C); // alt: ein Client bis 1.10, er schickt nie „mehr“
+  a.sende('an eis 2 - 2 - 2'); a.sende('mehr krone 2 katana 1'); a.sende(`sehe ${B} ${C}`); b.sende('mehr - 2 - 2'); b.sende(`sehe ${A}`); alt.sende('an - 2 papier 2 - 2'); alt.sende(`sehe ${A}`);
+  assert.equal(await b.lies(), `von ${A} eis - - - 0`); assert.equal(await b.lies(), `auch ${A} krone -`); await b.nichts();
+  assert.equal(await alt.lies(), `von ${A} eis - - - 0`); await alt.nichts();
+  assert.deepEqual([await a.lies(), await a.lies()], [`von ${B} - - - - 0`, `von ${C} - papier - - 0`]); await a.nichts(); // b trägt dort nichts, das muss niemand sagen
+  a.sende(`sehe ${B}* ${C}`); assert.equal(await b.lies(), `von ${A} eis - - - 0`); assert.equal(await b.lies(), `auch ${A} krone katana`);
+  a.sende(`sehe ${B} ${C}`); await b.lies(); assert.equal(await b.lies(), `auch ${A} krone -`); // kein Freund mehr
+  a.sende('mehr - 2 - 2'); assert.equal(await b.lies(), `auch ${A} - -`); await alt.nichts();
+  a.sende('emote Winken'); assert.match(await b.lies(), /^von /); await b.nichts(); await alt.lies();
+  a.sende('mehr - 2 gitarre 0'); assert.equal(await b.lies(), `auch ${A} - -`);
+  a.sende('mehr hutmitbart 2 gitarre 2'); assert.equal(await b.lies(), `auch ${A} hutmitbart gitarre`);
+  alt.sende('mehr - 2 - 2'); assert.equal(await alt.lies(), `auch ${A} hutmitbart gitarre`); await a.nichts(); // erst jetzt dazugekommen: erfährt den Stand
+  b.sende('sehe'); assert.equal(await a.lies(), `weg ${B}`); await b.lies(); b.sende(`sehe ${A}`); assert.match(await b.lies(), /^von /); assert.equal(await b.lies(), `auch ${A} hutmitbart gitarre`);
+  a.ws.close(); b.ws.close(); alt.ws.close();
 });
 
 test('später dazu: das laufende Emote mit seiner Zeit', async () => {
@@ -48,11 +65,11 @@ test('falsche Ausweise kommen nicht rein', async () => {
 test('dasselbe Konto zweimal: das neue gilt', async () => { const a = await rein(A), b = await rein(A); assert.equal(await a.zu, 4001); await b.nichts(); b.ws.close(); });
 
 test('Unsinn und Fluten trennen', async () => {
-  for (const t of ['an a b', 'an galaxie 3 - 0 - 0', 'emote <b>', 'sehe xyz', 'sehe ' + Array(41).fill(A).join(' '), 'hallo']) { const a = await rein(A); a.sende(t); assert.equal(await a.zu, 4000, t.slice(0, 30)); }
+  for (const t of ['an a b', 'an galaxie 3 - 0 - 0', 'an - 2 - 2 - 2 - 2 - 2', 'mehr krone 2', 'mehr <b> 2 - 2', 'mehr - 3 - 0', 'emote <b>', 'sehe xyz', 'sehe ' + Array(41).fill(A).join(' '), 'hallo']) { const a = await rein(A); a.sende(t); assert.equal(await a.zu, 4000, t.slice(0, 30)); }
   const a = await rein(A); for (let i = 0; i < 60; i++) a.sende('emote -'); assert.equal(await a.zu, 4008);
 });
 
-test('40 Spieler passen in den Anhang', async () => { const a = await rein(A); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); a.sende('an kirschbluete 2 schmetterling 2 pinguin 2'); a.sende('emote Hampelmann'); await a.nichts(); assert.equal(a.ws.readyState, 1); a.ws.close(); });
+test('40 Spieler passen in den Anhang', async () => { const a = await rein(A); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); a.sende('an kirschbluete 2 schmetterling 2 pinguin 2'); a.sende('mehr abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2'); a.sende('emote Hampelmann'); await a.nichts(); assert.equal(a.ws.readyState, 1); a.ws.close(); });
 
 test('Tab-Liste: wer Flint hat, erfahren nur zwei, die sich gegenseitig darin haben', async () => {
   const k = x => x.slice(0, 10), a = await rein(A), b = await rein(B), c = await rein(C);
@@ -62,7 +79,7 @@ test('Tab-Liste: wer Flint hat, erfahren nur zwei, die sich gegenseitig darin ha
   b.sende('liste ' + k(B) + k(C)); assert.deepEqual([await b.lies(), await b.lies()], ['mit ' + k(C), 'ohne ' + k(A)]); assert.equal(await a.lies(), 'ohne ' + k(B)); assert.equal(await c.lies(), 'mit ' + k(B));
   c.ws.close(); assert.equal(await a.lies(), 'ohne ' + k(C)); assert.equal(await b.lies(), 'ohne ' + k(C));
   for (const t of ['liste abc', 'liste', 'liste ' + 'a'.repeat(3010), 'liste ' + 'X'.repeat(10)]) { const v = await rein(C); v.sende(t); assert.equal(await v.zu, 4000, t.slice(0, 20)); }
-  const voll = crypto.randomBytes(1500).toString('hex'); a.sende('liste ' + voll); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); await a.nichts(); assert.equal(a.ws.readyState, 1);
+  const voll = crypto.randomBytes(1500).toString('hex'); a.sende('an abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2'); a.sende('mehr abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2'); a.sende('liste ' + voll); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); await a.nichts(); assert.equal(a.ws.readyState, 1);
   a.ws.close(); b.ws.close();
 });
 
