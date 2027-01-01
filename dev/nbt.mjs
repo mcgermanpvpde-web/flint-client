@@ -19,7 +19,7 @@ export function write(file, { name, root }) {
 }
 const w = process.argv[2], dats = fs.readdirSync(w, { recursive: true }).map(String).filter(f => f.endsWith('.dat')).map(f => path.join(w, f));
 const show = (v, d = 0) => { for (const [k, [t, x]] of v) { console.log(' '.repeat(d) + k + ':' + t + (t == 10 ? '' : ' = ' + (t == 9 ? `[${x.l.length}x${x.e}]` : String(x).slice(0, 60)))); if (t == 10 && d < 6) show(x, d + 1); } };
-const M = o => new Map(Object.entries(o)), ding = { chestplate: process.env.BRUST, helmet: process.env.HELM }, armor = ['helmet', 'chestplate', 'leggings', 'boots'].filter(a => !process.env.NACKT || ding[a]), TAG = process.env.TAG, slots = ['head', 'chest', 'legs', 'feet'];
+const M = o => new Map(Object.entries(o)), ding = { chestplate: process.env.BRUST, helmet: process.env.HELM }, alle = ['helmet', 'chestplate', 'leggings', 'boots'], armor = alle.filter(a => !process.env.NACKT || ding[a]), TAG = process.env.TAG, slots = ['head', 'chest', 'legs', 'feet'];
 for (const f of dats) {
   let d; try { d = read(f); } catch { continue; }
   if (process.argv[3] == 'show') { if (/level|clock|weather|player/i.test(f)) { console.log('==', f); show(d.root); } continue; }
@@ -35,7 +35,7 @@ for (const f of dats) {
       m.set('Health', [m.get('Health')[0], 5]); m.delete('HealF'); if (!m.has('HealF') && !v) m.set('HealF', [5, 5]);
       const item = (id, n, dmg, slot) => neu ? M({ ...(slot != null ? { Slot: [1, slot] } : {}), id: [8, 'minecraft:' + id], count: [3, n], ...(dmg ? { components: [10, M({ 'minecraft:damage': [3, dmg] })] } : {}) }) : M({ Slot: [1, slot], id: [8, 'minecraft:' + id], Count: [1, n], Damage: [2, v ? 0 : dmg], ...(v && dmg ? { tag: [10, M({ Damage: [3, dmg] })] } : {}) });
       const inv = [item('dirt', 40, 0, 0), item('dirt', 24, 0, 9)];
-      if (m.has('equipment') || v >= 4325) m.set('equipment', [10, M(Object.fromEntries(armor.map((a, i) => [slots[i], [10, item(ding[a] || 'iron_' + a, 1, 20 * (i + 1))]])))]); else armor.forEach((a, i) => inv.push(item(ding[a] || 'iron_' + a, 1, 20 * (i + 1), 103 - i)));
+      if (m.has('equipment') || v >= 4325) m.set('equipment', [10, M(Object.fromEntries(armor.map(a => [slots[alle.indexOf(a)], [10, item(ding[a] || 'iron_' + a, 1, 20 * (alle.indexOf(a) + 1))]])))]); else armor.forEach(a => inv.push(item(ding[a] || 'iron_' + a, 1, 20 * (alle.indexOf(a) + 1), 103 - alle.indexOf(a))));
       m.set('Inventory', [9, { e: 10, l: inv }]); m.set('SelectedItemSlot', [3, 0]); m.set('foodLevel', [3, 10]);
       m.set(v >= 3578 ? 'active_effects' : 'ActiveEffects', [9, { e: 10, l: [v >= 3578 ? M({ id: [8, 'minecraft:speed'], amplifier: [1, 1], duration: [3, 6000], show_icon: [1, 1] }) : M({ Id: [1, 1], Amplifier: [1, 1], Duration: [3, 6000] })] }]);
     } };
