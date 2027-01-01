@@ -1,2 +1,2 @@
-1.7.0
-Eigene Emotes mit Rad auf Taste B
+1.8.0
+Umhänge, Flügel, Haustiere und Skins ohne Neustart wechseln, Emotes sehen alle mit Flint
