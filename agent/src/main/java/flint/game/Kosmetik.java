@@ -427,7 +427,13 @@ final class Kosmetik {
                 }
             }
         }
-        double top = height(t) * (t.flies ? .6 : .68) / 16 + .18, x = cam[0] - at[0], y = cam[1] - at[1] - top - .1, z = cam[2] - at[2], l = Math.max(1e-4, Math.sqrt(x * x + y * y + z * z)), f = Math.max(1e-4, Math.sqrt(x * x + z * z));
+        double top = height(t) * (t.flies ? .6 : .68) / 16 + .18, x = cam[0] - at[0], y = cam[1] - at[1] - top - .1, z = cam[2] - at[2], l = Math.max(1e-4, Math.sqrt(x * x + y * y + z * z));
+        Object yaw = g.field(g.player, "yaw"), pitch = g.field(g.player, "pitch");
+        if (yaw instanceof Float && pitch instanceof Float) { // gleichlaufend mit dem Bildschirm wie Minecrafts Namen, sonst steht er am Rand schief. Schaut die Kamera woanders hin, bleibt es beim Platz der Kamera.
+            double b = Math.toRadians((Float) yaw), c = Math.toRadians((Float) pitch), lx = Math.sin(b) * Math.cos(c), ly = Math.sin(c), lz = -Math.cos(b) * Math.cos(c), along = (x * lx + y * ly + z * lz) / l;
+            if (Math.abs(along) > .4) { l = Math.signum(along); x = lx; y = ly; z = lz; }
+        }
+        double f = Math.max(1e-4, Math.sqrt(x * x + z * z)) * Math.signum(l);
         float fx = (float) (x / l), fy = (float) (y / l), fz = (float) (z / l), rx = (float) (z / f), rz = (float) (-x / f), s = .02f;
         d.add(sign, mul(move(m, 0, (float) top, 0), new float[] {rx * s, 0, rz * s, 0, fy * rz * s, (fz * rx - fx * rz) * s, -fy * rx * s, 0, fx * s, fy * s, fz * s, 0, 0, 0, 0, 1}));
     }
