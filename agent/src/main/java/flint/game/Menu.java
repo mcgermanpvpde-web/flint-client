@@ -13,7 +13,7 @@ final class Menu {
     private static final int TAB = 0, CARD = 1, ROW = 2, BUTTON = 3, COLOR = 4, SEARCH = 5, BACK = 6; // Arten von Flächen
     private static final int HUD = 8, SETTINGS = 9;
     private static final String[] TABS = {"Start", "Welt", "Sicht", "Kampf", "Bewegung", "Zeit", "Leistung", "Server", "HUD", "Optionen"};
-    private static final String[] INFO = {"Tippe einfach los, um ein Modul zu suchen", "Wo du bist und wie du zurückfindest", "Sehen, was sonst verborgen bleibt", "Alles Wichtige, wenn es ernst wird", "Laufen und Schleichen ohne Krampf im Finger", "Uhren für das Spiel und für dich", "Wie schnell dein Spiel läuft", "Verbindung und Mitspieler", "Wo und wie groß die Anzeigen sind", "Farbe und Tasten"};
+    private static final String[] INFO = {"Tippe einfach los, um ein Modul zu suchen", "Wo du bist und wie du zurückfindest", "Sehen, was sonst verborgen bleibt", "Alles Wichtige, wenn es ernst wird", "Laufen und Schleichen ohne Krampf im Finger", "Uhren für das Spiel und für dich", "Wie schnell dein Spiel läuft", "Verbindung und Mitspieler", "Größe, Platz und Hintergrund der Anzeigen", "Farbe und Tasten"};
     private static final String[] ICONS = {
         "....#.... ...###... ..#####.. .#######. ######### .#######. .##...##. .##...##. .##...##.", "..#####.. .##.#.##. ##..#..## ######### #...#...# ######### ##..#..## .##.#.##. ..#####..",
         "......... ..#####.. .#.....#. #..###..# #..###..# #..###..# .#.....#. ..#####..", ".......## ......### .....###. ....###.. .#.###... .####.... ..##..... .#.##.... #........",
@@ -176,7 +176,7 @@ final class Menu {
             return;
         }
         List<Module> show = new ArrayList<>();
-        for (Module x : m.all) if (find.isEmpty() ? tab == 0 || x.tab == tab : (x.name + " " + x.desc + " " + TABS[x.tab]).toLowerCase().contains(find)) show.add(x);
+        for (Module x : m.all) if (find.isEmpty() ? tab == 0 || x.tab == tab : (x.name + " " + x.desc + " " + TABS[x.tab] + (x.hud() ? " größe hintergrund farbe" : "")).toLowerCase().contains(find)) show.add(x);
         if (tab < HUD || !find.isEmpty()) {
             listH = (show.size() + 2) / 3 * STEP - STEP + CARDH;
             l = new Canvas(LW, listH);
@@ -215,7 +215,8 @@ final class Menu {
         if (x == m.coords) button(c, i++, "Biom", "Zeigt unter den Koordinaten das Biom", m.biome ? "An" : "Aus", () -> m.biome = !m.biome);
         if (x == m.bright) stepper(c, i++, "Helligkeit", "15 ist taghell, 2 nur etwas heller als sonst", "" + m.gamma, d -> m.gamma = Math.max(2, Math.min(15, m.gamma + d)));
         if (x == m.danger) stepper(c, i++, "Warnen ab", "So viele Herzen hast du dann noch", m.hearts == 1 ? "1 Herz" : m.hearts + " Herzen", d -> m.hearts = Math.max(1, Math.min(9, m.hearts + d)));
-        if (x.hud() || x == m.cross) {
+        i = viewRows(c, i, x);
+        if (x.hud() || x == m.cross || x == m.bild.hit) {
             colors(c, i, "Nur für dieses Modul", x.rgb, n -> x.rgb = n);
             boolean own = x.rgb < 0;
             add(BUTTON, 114, i * 25 + 3, 62, 16, "Farbe wie HUD", "Nimmt die Farbe aus den Optionen", own, () -> x.rgb = -1);
@@ -225,6 +226,19 @@ final class Menu {
         stepper(c, i++, "Größe", "Gegenüber der allgemeinen HUD-Größe", x.size == 0 ? "Normal" : (x.size > 0 ? "+" : "") + x.size, d -> x.size = Math.max(1 - m.pixel(), Math.min(8, x.size + d)));
         button(c, i++, "Hintergrund", "Dunkle Fläche hinter dem Text", x.box < 0 ? "Wie HUD" : x.box == 1 ? "An" : "Aus", () -> x.box = x.box == 1 ? -1 : x.box + 1);
         button(c, i++, "Position", "Zurück an den Startplatz", "Zurücksetzen", () -> { x.x = -1; x.to = null; });
+        return i;
+    }
+
+    private int viewRows(Canvas c, int i, Module x) {
+        Bild b = m.bild;
+        if (x == b.fire) stepper(c, i++, "Höhe", "So hoch reichen die Flammen, 100 % wäre wie in Minecraft", b.fireHeight + " %", d -> b.fireHeight = Math.max(10, Math.min(90, b.fireHeight + 10 * d)));
+        if (x == b.shield) stepper(c, i++, "Höhe", "100 % wäre wie in Minecraft", b.shieldHeight + " %", d -> b.shieldHeight = Math.max(10, Math.min(90, b.shieldHeight + 10 * d)));
+        if (x == b.hit) stepper(c, i++, "Stärke", "Wie stark die Farbe deckt, in Minecraft sind es 30 %", b.hitPower + " %", d -> b.hitPower = Math.max(10, Math.min(100, b.hitPower + 10 * d)));
+        if (x == b.board) {
+            stepper(c, i++, "Größe", "100 % ist wie in Minecraft", b.boardSize + " %", d -> b.boardSize = Math.max(50, Math.min(150, b.boardSize + 10 * d)));
+            button(c, i++, "Hintergrund", "Dunkle Fläche hinter dem Scoreboard", b.boardBox ? "An" : "Aus", () -> b.boardBox = !b.boardBox);
+            button(c, i++, "Zahlen", "Die roten Zahlen am rechten Rand", b.boardNumbers ? "An" : "Aus", () -> b.boardNumbers = !b.boardNumbers);
+        }
         return i;
     }
 
@@ -247,7 +261,7 @@ final class Menu {
     private void hudRows(Canvas c) {
         button(c, 0, "Anordnen", "Elemente verschieben, sie rasten aneinander ein", "Starten", () -> edit(true));
         stepper(c, 1, "Größe", "Einzelne Elemente änderst du beim Anordnen per Mausrad", m.hudSize == 0 ? "Auto" : m.hudSize + "x", d -> m.hudSize = Math.max(0, Math.min(8, m.hudSize + d)));
-        button(c, 2, "Hintergrund", "Dunkle Fläche hinter den Texten", m.background ? "An" : "Aus", () -> m.background = !m.background);
+        button(c, 2, "Hintergrund", "Gilt für alle. Einzeln geht es per Rechtsklick auf ein Modul", m.background ? "An" : "Aus", () -> { m.background = !m.background; if (!m.background) for (Module x : m.all) if (x.box == 1) x.box = -1; });
         button(c, 3, "Positionen", "Alle Elemente zurück an ihren Startplatz", "Zurücksetzen", () -> { for (Module x : m.all) { x.x = -1; x.size = 0; x.to = null; } });
     }
 

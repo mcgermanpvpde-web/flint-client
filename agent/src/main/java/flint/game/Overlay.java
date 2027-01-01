@@ -104,6 +104,7 @@ public final class Overlay implements Client {
             gl.begin();
             try {
                 kosmetik.skin(gl);
+                mods.bild.paint(gl);
                 leute.drawTab(gl);
                 if (menu.open && !menu.edit) menu.shade(gl);
                 if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit, chat && !menu.open ? 14 * gui() : 0); if (mods.cross.on && !menu.open) crosshair(); }

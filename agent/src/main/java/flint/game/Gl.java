@@ -14,7 +14,8 @@ final class Gl {
     private final IntBuffer box = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asIntBuffer(), mask = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asIntBuffer(), scissor = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asIntBuffer();
     private final boolean[] caps = new boolean[CAPS.length];
     private final int[] unpack = new int[4];
-    private final boolean core, samplers;
+    final boolean core;
+    private final boolean samplers;
     private final int program, vao, uRect, uColor, uColor2, uShape;
     private int oldProgram, oldVao, oldArray, oldUnit, oldTex, oldSampler, oldFbo, oldPbo, srcRgb, dstRgb, srcA, dstA, eqRgb, eqA;
     private ByteBuffer pixels = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder());
@@ -131,6 +132,27 @@ final class Gl {
         b.asIntBuffer().put(argb);
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, w, h, 0x80E1, 0x8367, b);
         return true;
+    }
+
+    /** Liest die Pixel einer fremden Textur (ARGB), null = andere Größe. Nur zwischen begin() und end() aufrufen. */
+    int[] read(int id, int w, int h) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        if (GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1000) != w || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1001) != h) return null;
+        int pbo = GL11.glGetInteger(0x88ED); int[] r = new int[w * h];
+        GL15.glBindBuffer(0x88EB, 0); // PIXEL_PACK_BUFFER
+        ByteBuffer b = ByteBuffer.allocateDirect(r.length * 4).order(ByteOrder.nativeOrder());
+        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, 0x80E1, 0x8367, b);
+        GL15.glBindBuffer(0x88EB, pbo);
+        b.asIntBuffer().get(r);
+        return r;
+    }
+
+    /** Ersetzt die oberen h Zeilen einer fremden Textur (ARGB). Nur zwischen begin() und end() aufrufen. */
+    void write(int id, int[] argb, int w, int h) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        ByteBuffer b = ByteBuffer.allocateDirect(argb.length * 4).order(ByteOrder.nativeOrder());
+        b.asIntBuffer().put(argb);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, w, h, 0x80E1, 0x8367, b);
     }
 
     /** Zeichnet ab hier nur noch in diesem Ausschnitt, w = 0 hebt das auf. */
