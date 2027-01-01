@@ -147,7 +147,7 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
             new ClassReader(bytes).accept(c, 0);
             boolean cape = CAPE.contains(name), found = false;
             for (MethodNode m : c.methods) {
-                if ((m.access & (ACC_BRIDGE | ACC_SYNTHETIC | ACC_STATIC | ACC_ABSTRACT)) != 0 || !m.desc.endsWith(")V")) continue;
+                if ((m.access & (ACC_BRIDGE | ACC_SYNTHETIC | ACC_STATIC | ACC_ABSTRACT)) != 0 || !m.desc.endsWith(")V") || m.name.indexOf('$') >= 0) continue; // $: von Mixins anderer Mods eingefügt, sonst käme der Haken je Bild mehrmals
                 Type[] a = Type.getArgumentTypes(m.desc);
                 InsnList in = new InsnList();
                 if (cape) {

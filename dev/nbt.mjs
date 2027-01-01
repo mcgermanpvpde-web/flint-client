@@ -1,4 +1,4 @@
-// Testwelt vorbereiten: Nacht, Regen, wenig Leben, Rüstung, Tränke.  node dev/nbt.mjs <weltordner> [show]   TAG=1: mittags ohne Regen, NACKT=1: ohne Rüstung, sonst HELM=item oder BRUST=item (z. B. elytra)
+// Testwelt vorbereiten: Nacht, Regen, wenig Leben, Rüstung, Tränke.  node dev/nbt.mjs <weltordner> [show]   TAG=1: mittags ohne Regen, NACKT=1: ohne Rüstung. HELM=item und BRUST=item ersetzen das Stück oder ziehen es als einziges an (z. B. elytra)
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 export function read(file) {
   const raw = fs.readFileSync(file), b = raw[0] == 0x1f ? zlib.gunzipSync(raw) : raw; let i = 0;
@@ -19,7 +19,7 @@ export function write(file, { name, root }) {
 }
 const w = process.argv[2], dats = fs.readdirSync(w, { recursive: true }).map(String).filter(f => f.endsWith('.dat')).map(f => path.join(w, f));
 const show = (v, d = 0) => { for (const [k, [t, x]] of v) { console.log(' '.repeat(d) + k + ':' + t + (t == 10 ? '' : ' = ' + (t == 9 ? `[${x.l.length}x${x.e}]` : String(x).slice(0, 60)))); if (t == 10 && d < 6) show(x, d + 1); } };
-const M = o => new Map(Object.entries(o)), armor = process.env.NACKT ? [] : ['helmet', 'chestplate', 'leggings', 'boots'], ding = { chestplate: process.env.BRUST, helmet: process.env.HELM }, TAG = process.env.TAG, slots = ['head', 'chest', 'legs', 'feet'];
+const M = o => new Map(Object.entries(o)), ding = { chestplate: process.env.BRUST, helmet: process.env.HELM }, armor = ['helmet', 'chestplate', 'leggings', 'boots'].filter(a => !process.env.NACKT || ding[a]), TAG = process.env.TAG, slots = ['head', 'chest', 'legs', 'feet'];
 for (const f of dats) {
   let d; try { d = read(f); } catch { continue; }
   if (process.argv[3] == 'show') { if (/level|clock|weather|player/i.test(f)) { console.log('==', f); show(d.root); } continue; }
