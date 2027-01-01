@@ -32,6 +32,7 @@ public sealed partial class Core
 {
     const string Modrinth = "https://api.modrinth.com/v2";
     const string CurseForgeApi = "https://api.curseforge.com";
+    const string FabricApi = "P7dR8mSH";
     /// <summary>Nur zum Testen gegen einen eigenen Server. Dorthin wird nie der echte Schlüssel geschickt.</summary>
     public static string CurseForge = CurseForgeApi;
 
@@ -53,6 +54,7 @@ public sealed partial class Core
         ("krypton", "", ""), ("badoptimizations", "", ""), ("dynamic-fps", "", ""), ("ksyxis", "", ""), ("clumps", "", ""), ("iris|oculus", "", ""), ("modmenu", "", ""), ("cubes-without-borders", "", ""),
         ("phosphor", "", "1.16.5"), ("starlight|starlight-forge", "1.17", "1.19.4"), ("scalablelux", "1.21", ""), // immer nur eine Licht-Engine
         ("lazydfu", "", "1.19.3"), // danach in Minecraft selbst behoben
+        ("emotecraft", "", ""), // Emotes mit Taste B. Steht hinten, damit bei einem Konflikt dieser Mod wegfällt und kein Performance-Mod
     ];
 
     string ModList(string key) => Path.Combine(InstanceDir(key), "flint-mods.json");
@@ -166,7 +168,7 @@ public sealed partial class Core
                 Mod? dep;
                 if (id == null) dep = await Latest(source, project!, v, loader, true);
                 else dep = await Json($"{Modrinth}/version/{id}") is var x && x["game_versions"]!.AsArray().Any(g => (string)g! == v.Id) ? FromModrinth(x) : null; // z. B. Iris -> Sodium
-                if (dep == null || have.Contains(dep.Key) || picked.TryGetValue(dep.Key, out var cur) && cur.Id == dep.Id) continue;
+                if (dep == null || have.Contains(dep.Key) || picked.TryGetValue(dep.Key, out var cur) && (cur.Id == dep.Id || dep.Project == FabricApi)) continue; // Fabric API ist abwärtskompatibel, da bleibt die neuere
                 picked[dep.Key] = dep;
                 queue.Add(dep);
             }
