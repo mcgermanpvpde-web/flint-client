@@ -1,5 +1,7 @@
 package flint.game;
 
+import java.util.List;
+
 /** Der Reiter Garderobe: links die eigene Figur zum Drehen, rechts alle Stücke einer Art mit Bild. Was es gibt und wie es aussieht, kommt nur aus Kosmetik. */
 final class Kleiderschrank extends Menu.Seite {
     /** Breite der Figurfläche, Kacheln je Zeile mit Breite, Höhe und Abstand */
@@ -16,6 +18,8 @@ final class Kleiderschrank extends Menu.Seite {
     private Gl owner;
     private Gl.Tex bild;
     private Gl.Tex[][] klein;
+    /** Diese Bilder stimmen noch. Der eigene Umhang kann sich im Launcher ändern, deshalb gelten sie nur, solange das Menü offen ist. */
+    private boolean[][] fertig = new boolean[Kosmetik.ARTEN.length][];
     private int fein;
     private Figur figur;
 
@@ -27,7 +31,7 @@ final class Kleiderschrank extends Menu.Seite {
 
     @Override String tipp() { return "Skin und Minecraft-Umhang wechselst du im Launcher"; }
 
-    @Override int hoechstens() { return (k.zahl(art) + REIHE - 1) / REIHE * (KH + LUECKE) + 12; }
+    @Override int hoechstens() { return (k.count(art) + REIHE - 1) / REIHE * (KH + LUECKE) + 12; }
 
     /** Umhang, Flügel und was auf dem Rücken sitzt, sieht man von hinten. */
     private static boolean hinten(int art) { return art == Kosmetik.UMHANG || art == Kosmetik.FLUEGEL || art == Kosmetik.RUECKEN; }
@@ -46,44 +50,49 @@ final class Kleiderschrank extends Menu.Seite {
         menu.fits(String.join("", Kosmetik.NAMEN), w - 2 * n - 2 * (n - 1));
         menu.add(Menu.BACK, Menu.X + 4, Menu.Y + Menu.LH - 20, BREIT - 8, 16, "Laufen", "Lässt die Figur laufen oder stehen", laeuft, () -> laeuft = !laeuft);
         Menu.label(fest, "Laufen", Menu.X + BREIT / 2, Menu.Y + Menu.LH - 16, laeuft);
-        for (int i = 0; i < k.zahl(art); i++) {
-            int a = art, c = i, kx = i % REIHE * (KB + LUECKE), ky = i / REIHE * (KH + LUECKE); String name = k.name(art, i);
-            menu.add(Menu.TILE, kx, ky, KB, KH, name, "", k.gewaehlt(art) == i, () -> { k.waehle(a, c); ziel = hinten(a) ? 205 : 25; });
+        int nr = 0;
+        for (int i = 0; i < k.count(art); i++) {
+            if (!k.there(art, i)) continue;
+            int a = art, c = i, kx = nr % REIHE * (KB + LUECKE), ky = nr++ / REIHE * (KH + LUECKE); String name = k.label(art, i); boolean an = k.chosen(art) == i;
+            menu.add(Menu.TILE, kx, ky, KB, KH, name, "", an, () -> { k.pick(a, c); if (c > 0 && !o.mods.kosmetik.on) { o.mods.kosmetik.on = true; o.mods.save(); } ziel = hinten(a) ? 205 : 25; });
             if (i == 0) l.icon(KREUZ, kx + KB / 2 - 4, ky + 14, Menu.DIM);
             menu.fits(name, KB - 1);
-            l.center(name, kx + KB / 2, ky + KH - 11, k.gewaehlt(art) == i ? Menu.ACCENT : Menu.TEXT);
+            l.center(Punkteseite.kurz(name, KB - 1), kx + KB / 2, ky + KH - 11, an ? Menu.ACCENT : Menu.TEXT);
         }
-        if (k.zahl(art) == 1) l.text("Hier kommt bald etwas", 0, KH + 8, Menu.DIM);
-        return Math.max(1, hoechstens() - 12 - LUECKE);
+        if (nr == 1) l.text("Hier kommt bald etwas", 0, KH + 8, Menu.DIM);
+        return (nr + REIHE - 1) / REIHE * (KH + LUECKE) - LUECKE;
     }
 
     private void texturen(Gl gl, int u) {
-        int f = Math.min(4, u); // mehr Punkte sieht man nicht, kosten aber Zeit
+        int f = Figur.fein(u);
         if (owner == gl && fein == f) return;
         owner = gl; fein = f; bild = gl.new Tex(); klein = new Gl.Tex[Kosmetik.ARTEN.length][]; figur = new Figur(BREIT * f, (Menu.LH - 24) * f); gemalt = 0;
-        for (int i = 0; i < klein.length; i++) klein[i] = new Gl.Tex[k.zahl(i)];
+        for (int i = 0; i < klein.length; i++) { klein[i] = new Gl.Tex[k.count(i)]; fertig[i] = new boolean[k.count(i)]; }
     }
 
     /** Die kleinen Bilder entstehen erst, wenn man sie sieht, je Bild des Spiels nur wenige. */
     @Override void bilder(Gl gl, float x, float y, int u, float f) {
         texturen(gl, u);
-        if (klein[art].length != k.zahl(art)) klein[art] = new Gl.Tex[k.zahl(art)];
-        long t = System.nanoTime();
+        long t = System.nanoTime(); int nr = 1;
         for (int i = 1; i < klein[art].length; i++) {
-            int a = art, n = i; Gl.Tex b = klein[art][i];
-            if (b == null) {
-                if (System.nanoTime() - t > 3_000_000L) continue;
+            if (!k.there(art, i)) continue;
+            int p = nr++, a = art, n = i; Gl.Tex b = klein[art][i];
+            if (!fertig[art][i]) {
+                if (System.nanoTime() - t > 3_000_000L) { if (b == null) continue; break; }
                 Figur g = new Figur(BILDB * fein, BILDH * fein);
-                g.passend(hinten(a) ? 180 : 28, hinten(a) ? 0 : 12, fein, z -> k.zeige(a, n, Figur.EINS, false, z::flaechen));
-                (b = klein[art][i] = gl.new Tex()).set(g.bild);
+                g.passend(hinten(a) ? 180 : 28, hinten(a) ? 0 : 12, fein, z -> male(z, k.einzeln(a, n), Figur.EINS, Figur.EINS));
+                if (b == null) b = klein[art][i] = gl.new Tex();
+                b.set(g.bild); fertig[art][i] = true;
             }
-            gl.draw(b, x + (i % REIHE * (KB + LUECKE) + (KB - BILDB) / 2) * u, y + (i / REIHE * (KH + LUECKE) + 3) * u, BILDB * u, BILDH * u, f);
+            gl.draw(b, x + (p % REIHE * (KB + LUECKE) + (KB - BILDB) / 2) * u, y + (p / REIHE * (KH + LUECKE) + 3) * u, BILDB * u, BILDH * u, f);
         }
     }
 
+    private static void male(Figur f, List<Kosmetik.Lage> l, float[] rumpf, float[] kopf) { for (Kosmetik.Lage s : l) f.flaechen(s.v, s.rgb, s.n, Figur.mal(s.kopf ? kopf : rumpf, s.m)); }
+
     @Override void maus(boolean an, int x, int y) { zieht = an && x >= Menu.X && x < Menu.X + BREIT && y >= Menu.Y && y < Menu.Y + Menu.LH - 22; griff = o.p.mx; }
 
-    @Override void zu() { zieht = false; }
+    @Override void zu() { zieht = false; for (boolean[] b : fertig) if (b != null) java.util.Arrays.fill(b, false); }
 
     @Override void rest(Gl gl, int x, int y, int u, float f) {
         texturen(gl, u);
@@ -92,24 +101,23 @@ final class Kleiderschrank extends Menu.Seite {
         letzte = t; zeit += dt;
         if (zieht) { drehung += (float) (o.p.mx - griff) / u * 2.2f; griff = o.p.mx; ziel = drehung; }
         else drehung += (((ziel - drehung + 180) % 360 + 360) % 360 - 180) * weich; // der kürzere Weg
-        int tier = k.gewaehlt(Kosmetik.HAUSTIER);
-        platz += ((tier > 0 ? 1 : 0) - platz) * weich; tempo += ((laeuft ? 1 : 0) - tempo) * weich; schritt += dt * (.2f + 1.1f * tempo);
+        boolean tier = o.mods.kosmetik.on && k.chosen(Kosmetik.HAUSTIER) > 0;
+        platz += ((tier ? 1 : 0) - platz) * weich; tempo += ((laeuft ? 1 : 0) - tempo) * weich; schritt += dt * (.2f + 1.1f * tempo);
         float px = x + Menu.X * u, py = y + Menu.Y * u;
         gl.round(px, py, BREIT * u, Menu.LH * u, 5 * u, 0, 0x22FFFFFF, 0x0AFFFFFF, f);
         float mitte = BREIT / 2f + 6 * platz;
-        gross += ((k.gewaehlt(Kosmetik.FLUEGEL) > 0 ? 2.15f : 3 - .25f * platz) - gross) * weich; // mit Flügeln braucht es mehr Platz
+        gross += ((o.mods.kosmetik.on && k.chosen(Kosmetik.FLUEGEL) > 0 ? 2.15f : 3 - .25f * platz) - gross) * weich; // mit Flügeln braucht es mehr Platz
         gl.round(px + (mitte - 20) * u, py + (BODEN - 5) * u, 40 * u, 9 * u, 4.5f * u, 0, 0x50000000, 0x50000000, f); // Schatten am Boden
         if (t - gemalt >= 20_000_000L) {
-            gemalt = t; k.wehe(.4f + 4.2f * tempo, dt > 0 ? dt : .02f);
+            gemalt = t;
             figur.neu(drehung, 9, gross * fein, mitte * fein, BODEN * fein, 24);
             float[][] p = haltung(); float[] rumpf = Figur.lage(1, p, 1), kopf = Figur.lage(0, p, 1);
             figur.koerper(o.skins.skin(gl), p, 1);
-            boolean umhang = k.gewaehlt(Kosmetik.UMHANG) > 0;
-            for (int a = 0; a < Kosmetik.ARTEN.length; a++) if (a != Kosmetik.HAUSTIER && k.gewaehlt(a) > 0) k.zeige(a, k.gewaehlt(a), a == Kosmetik.KOPF ? kopf : rumpf, umhang, figur::flaechen);
-            if (tier > 0) { // bleibt links vorn stehen und dreht sich dort mit
-                boolean fliegt = k.fliegt(tier); float mass = fliegt ? .6f : .68f;
-                float[] m = Figur.mal(Figur.dreh(1, -Figur.rad(drehung)), Figur.schieb(Figur.EINS, -13, fliegt ? 6 + 1.2f * (float) Math.sin(zeit * 2.1) : 24, -11));
-                k.zeige(Kosmetik.HAUSTIER, tier, Figur.skaliere(Figur.mal(m, Figur.dreh(1, Figur.rad(drehung))), mass, mass, mass), false, figur::flaechen);
+            List<Kosmetik.Lage> alles = k.getragen(tier), ohne = tier ? k.getragen(false) : alles;
+            male(figur, ohne, rumpf, kopf);
+            if (tier) { // bleibt links vorn stehen und dreht sich dort mit. Kosmetik stellt es hinten in der Liste auf die andere Seite
+                float[] m = Figur.mal(Figur.dreh(1, -Figur.rad(drehung)), Figur.mal(Figur.schieb(Figur.EINS, -13, 0, -11), Figur.schieb(Figur.dreh(1, Figur.rad(drehung)), -15, 0, 3)));
+                male(figur, alles.subList(ohne.size(), alles.size()), m, m);
             }
             bild.set(figur.bild);
         }

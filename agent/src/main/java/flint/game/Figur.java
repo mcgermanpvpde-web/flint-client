@@ -30,6 +30,9 @@ final class Figur {
 
     Figur(int w, int h) { bild = new Canvas(w, h); this.w = bild.w; this.h = bild.h; tiefe = new float[bild.px.length]; }
 
+    /** So viele Bildpunkte je Schriftpixel lohnen sich bei dieser Vergrößerung. Auf 4K wird gröber gerechnet, sonst kostet es zu viel Zeit. */
+    static int fein(int u) { return u < 6 ? u : u % 2 == 0 ? u / 2 : u % 3 == 0 ? u / 3 : 5; }
+
     /**
      * Fängt ein neues Bild an. drehung: 0 zeigt die Figur von vorn, 180 von hinten, neigung &gt; 0 schaut von oben, beides in Grad.
      * mass = Bildpunkte je Einheit. Der Punkt (0, hoehe, 0) des Modells landet bei (x, y).

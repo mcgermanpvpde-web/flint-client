@@ -139,46 +139,53 @@ final class Kosmetik {
         skinSeen = t;
     }
 
-    // ---- Für die Figur im Menü und die Bilder der Stücke: einziger Zugang für Kleiderschrank ----
+    // ---- Für die Figur im Menü und die Bilder der Stücke ----
 
-    /** Nimmt Flächen entgegen: je 15 Zahlen sind vier Ecken und die Richtung nach außen, dazu Farben, und eine Matrix ins Spielermodell (16 = ein Block). */
-    interface Zeichner { void flaechen(float[] v, int[] rgb, int n, float[] m); }
+    int count(int kind) { return all.get(kind).size(); }
 
-    private Wearer puppe;
+    String label(int kind, int i) { return all.get(kind).get(i).name; }
 
-    int zahl(int kind) { return all.get(kind).size(); }
+    int chosen(int kind) { return chosen[kind]; }
 
-    String name(int kind, int i) { return all.get(kind).get(i).name; }
+    /** false: gibt es gerade nicht, dann hat es auch keine Kachel */
+    boolean there(int kind, int i) { return true; }
 
-    String kennung(int kind, int i) { return all.get(kind).get(i).id; }
+    /** Zieht es an und merkt es sich. */
+    void pick(int kind, int i) { if (i == chosen[kind]) return; if (kind == HAUSTIER) me.pet = null; chosen[kind] = i; save(); }
 
-    int gewaehlt(int kind) { return chosen[kind]; }
+    /** Flächen mit ihrer Lage an der Figur: v hat je 15 Zahlen, vier Ecken und die Richtung nach außen, m legt sie ins Spielermodell. kopf: dreht sich mit dem Kopf */
+    static final class Lage { final float[] v, m; final int[] rgb; final int n; final boolean kopf; Lage(Mesh s, float[] m) { v = s.v; rgb = s.rgb; n = s.n; this.m = m; kopf = false; } Lage(Lage l, float[] vor) { v = l.v; rgb = l.rgb; n = l.n; kopf = l.kopf; m = mul(vor, l.m); } }
 
-    void waehle(int kind, int i) { if (kind == HAUSTIER && i != chosen[kind]) me.pet = null; chosen[kind] = i; save(); }
+    /** Alles, was man trägt. Das Haustier kommt zuletzt und steht neben der Figur. */
+    List<Lage> getragen(boolean tier) {
+        List<Lage> r = new ArrayList<>();
+        if (!o.mods.kosmetik.on) return r;
+        zeige(r, me, UMHANG, chosen[UMHANG], false); zeige(r, me, FLUEGEL, chosen[FLUEGEL], chosen[UMHANG] > 0);
+        if (tier) for (Lage l : einzeln(HAUSTIER, chosen[HAUSTIER])) r.add(new Lage(l, move(Figur.EINS, 15, fliegt(chosen[HAUSTIER]) ? -12 : 0, -3)));
+        return r;
+    }
 
-    /** Lässt den Umhang der Figur wehen, tempo in Blöcken pro Sekunde. */
-    void wehe(float tempo, float dt) { if (puppe == null) puppe = new Wearer(); puppe.back = tempo; puppe.phase += tempo * dt * 3; puppe.sway(dt); }
+    private boolean fliegt(int i) { return all.get(HAUSTIER).get(i).flies; }
 
-    /** Zeichnet das Stück i einer Art. rumpf ist die Lage des Rumpfs, umhang: es hängt ein Umhang davor, dann sitzen Flügel weiter hinten. */
-    void zeige(int kind, int i, float[] rumpf, boolean umhang, Zeichner z) {
+    /** Ein einzelnes Stück an seinem Platz, ein Tier mit den Füßen auf y = 24 */
+    List<Lage> einzeln(int kind, int i) { List<Lage> r = new ArrayList<>(); Wearer w = new Wearer(); Arrays.fill(w.bend, 7); zeige(r, w, kind, i, false); return r; }
+
+    private void zeige(List<Lage> r, Wearer w, int kind, int i, boolean umhang) {
         Thing t = all.get(kind).get(i);
         if (i == 0) return;
-        if (kind == UMHANG) { if (puppe == null) wehe(0, .05f); Mesh c = puppe.cloth(t); z.flaechen(c.v, c.rgb, c.n, move(rumpf, 0, 0, 2.1f)); }
+        if (kind == UMHANG) r.add(new Lage(w.cloth(t), move(Figur.EINS, 0, 0, 2.1f)));
         else if (kind == FLUEGEL) for (int s = -1; s <= 1; s += 2) {
             float open = 30 + 9 * sin(clock * .4f);
-            z.flaechen(t.mesh.v, t.mesh.rgb, t.mesh.n, mul(mul(mul(move(rumpf, s * .6f, 2.5f, umhang ? 3.6f : 2.5f), turn(1, rad(-s * open))), turn(2, rad(-s * 7))), new float[] {s * .95f, 0, 0, 0, 0, .95f, 0, 0, 0, 0, .95f, 0, 0, 0, 0, 1}));
+            r.add(new Lage(t.mesh, mul(mul(mul(move(Figur.EINS, s * .6f, 2.5f, umhang ? 3.6f : 2.5f), turn(1, rad(-s * open))), turn(2, rad(-s * 7))), new float[] {s * .95f, 0, 0, 0, 0, .95f, 0, 0, 0, 0, .95f, 0, 0, 0, 0, 1})));
         }
-        else if (kind == HAUSTIER) for (Part p : t.parts) { // steht hier im Nullpunkt, y zeigt bei Tieren nach oben
-            boolean wing = p.name.startsWith("fluegel"), left = p.name.endsWith("L"); float x = 0, y = 0, a = 0;
+        else if (kind == HAUSTIER) for (Part p : t.parts) {
+            boolean wing = p.name.startsWith("fluegel"), left = p.name.endsWith("L"); float x = 0, y = 0, a = 0, g = t.flies ? .6f : .68f;
             if (p.name.equals("kopf")) { x = 2 * sin(clock * .3f); y = 9 * sin(clock * .13f); }
             else if (p.name.equals("schwanz")) { x = 4 * sin(clock * .3f); y = 14 * sin(clock * .45f); }
             else if (wing) a = (left ? 1 : -1) * (!t.flies ? 8 : t.id.equals("biene") ? 28 * sin(clock * 9) : t.id.equals("geist") ? 14 * sin(clock * .7f) : 8 + 32 * sin(clock * 1.5f));
-            z.flaechen(p.mesh.v, p.mesh.rgb, p.mesh.n, move(mul(mul(mul(move(mul(rumpf, new float[] {1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}), p.x, p.y, p.z), turn(2, rad(a))), turn(1, rad(y))), turn(0, rad(x))), -p.x, -p.y, -p.z));
+            r.add(new Lage(p.mesh, move(mul(mul(mul(move(mul(move(Figur.EINS, 0, 24, 0), new float[] {g, 0, 0, 0, 0, -g, 0, 0, 0, 0, g, 0, 0, 0, 0, 1}), p.x, p.y, p.z), turn(2, rad(a))), turn(1, rad(y))), turn(0, rad(x))), -p.x, -p.y, -p.z)));
         }
     }
-
-    /** Ein Tier, das fliegt, schwebt neben der Schulter. */
-    boolean fliegt(int i) { return all.get(HAUSTIER).get(i).flies; }
 
     private boolean elytra(Object who) { return String.valueOf(g.item(who, "CHEST")).toLowerCase(java.util.Locale.ROOT).contains("elytra"); }
 

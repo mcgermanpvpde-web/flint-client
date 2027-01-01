@@ -309,7 +309,7 @@ final class Emotes {
         previewAt = t;
         int s = scale(), cx = o.w() / 2, cy = o.h() / 2, made = 0;
         Figur.Skin now = o.skins.skin(gl);
-        if (now != skin || s != fine) { skin = now; fine = s; big = new Figur(FW * s, FH * s); small = new Gl.Tex[ALL.length]; painted = 0; }
+        if (now != skin || Figur.fein(s) != fine) { skin = now; fine = Figur.fein(s); big = new Figur(FW * fine, FH * fine); small = new Gl.Tex[ALL.length]; painted = 0; }
         gl.round(0, 0, o.w(), o.h(), 0, 0, 0x50000000, 0x50000000, fade);
         for (int i = 0; i < ALL.length; i++) {
             hot[i] += ((i == hover ? 1 : 0) - hot[i]) * k;
@@ -318,7 +318,7 @@ final class Emotes {
             gl.round(x, y, TW * s, TH * s, 6 * s, 0, 0xF2242120, 0xF6131211, fade);
             gl.round(x, y, TW * s, TH * s, 6 * s, 0, 0xFFFFA24D, 0xFFF2762E, fade * hot[i]);
             gl.round(x, y, TW * s, TH * s, 6 * s, Math.max(1, s / 2f), 0x40FFFFFF, 0x12FFFFFF, fade);
-            if (small[i] == null && made++ < 2) (small[i] = gl.new Tex()).set(small(skin, i, s).bild);
+            if (small[i] == null && made++ < 2) (small[i] = gl.new Tex()).set(small(skin, i, fine).bild);
             if (small[i] != null) gl.draw(small[i], x + (TW - KW) / 2 * s, y + (TH - 11 - KH) * s, KW * s, KH * s, fade);
             gl.draw(names[i], x, y + (TH - 10) * s, TW * s, 9 * s, fade);
         }
@@ -332,7 +332,7 @@ final class Emotes {
             painted = t;
             float[][] p = e == null ? still(t / 1e9) : pose(e, e.secs > 0 ? Math.min(e.secs, previewTime) : previewTime);
             float w = e == null ? 1 : Math.min(1, previewTime / IN);
-            big.neu(28, 12, 1.72f * s, FW * s / 2f, FH * s / 2f, 8 + p[ROOT][4] * w * .6f); // die Kamera geht beim Springen und Sitzen etwas mit
+            big.neu(28, 12, 1.72f * fine, FW * fine / 2f, FH * fine / 2f, 8 + p[ROOT][4] * w * .6f); // die Kamera geht beim Springen und Sitzen etwas mit
             big.koerper(skin, p, w);
             figure.set(big.bild);
         }
