@@ -11,6 +11,8 @@ public final class Hooks {
     public static boolean own;
     /** fog: Nebel lässt sich in dieser Version abschalten. noFog: gerade abgeschaltet. */
     public static boolean fog, noFog;
+    /** Das Spielermodell ist angepasst, Emotes gehen. */
+    public static boolean poses;
     private static boolean cut;
     static String config;
     static JarFile core;
@@ -58,6 +60,14 @@ public final class Hooks {
         Client c = client();
         if (c != null) try { return c.event(sdlEvent, kind); } catch (Throwable t) { die(t); }
         return false;
+    }
+
+    public static void poseBegin(Object model, Object who) { pose(model, who, true); }
+
+    public static void poseEnd(Object model, Object who) { pose(model, who, false); }
+
+    private static void pose(Object model, Object who, boolean begin) {
+        if (poses && client != null && !dead) try { client.pose(model, who, begin); } catch (Throwable t) { poses = false; System.err.println("[Flint] Emotes abgeschaltet:"); t.printStackTrace(); }
     }
 
     /** 0 als Anfang hat nur der Himmel, ohne dessen Verlauf gäbe es am Horizont eine harte Kante. */

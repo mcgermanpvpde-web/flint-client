@@ -10,6 +10,7 @@ public final class Overlay implements Client {
     final Game game = new Game();
     final Modules mods;
     final Menu menu;
+    final Emotes emotes;
     private final boolean[] down = new boolean[512], mouse = new boolean[8];
     private Gl gl;
     private Thread glThread;
@@ -30,6 +31,7 @@ public final class Overlay implements Client {
 
     public Overlay(String platform, String config) throws Exception {
         p = (Platform) Class.forName("flint.game." + platform, true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
+        emotes = new Emotes(this);
         mods = new Modules(this, game, config);
         menu = new Menu(this);
         if (System.getProperty("flint.dev") != null) dev = (Runnable) Class.forName("flint.game.Dev", true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
@@ -65,7 +67,7 @@ public final class Overlay implements Client {
 
     int h() { return p.h; }
 
-    boolean open() { return menu.open; }
+    boolean open() { return menu.open || emotes.open; }
 
     boolean down(int key) { return key >= 0 && key < 512 && down[key]; }
 
@@ -87,16 +89,18 @@ public final class Overlay implements Client {
         if (p.w <= 0 || p.h <= 0) return;
         game.update();
         mods.tick();
+        emotes.tick();
         boolean chat = game.found() ? game.chat : typing, screen = !menu.open && !chat && (game.found() ? game.screen != null : VANILLA && !grabbed);
         if (gl == null && FORGE && !(p instanceof Glfw || p instanceof Sdl) && Thread.currentThread().getId() != 1) screen = false; // der Ladebildschirm von Forge bis 1.12 zeichnet in einem eigenen Thread, der bekäme sonst das Overlay
         boolean hud = (game.found() ? game.world && (game.screen == null || chat) && !game.hidden : grabbed || chat) || menu.open && (game.world || menu.edit);
-        if (hud || menu.open || screen) {
+        if (hud || open() || screen) {
             if (gl == null) { gl = new Gl(p); glThread = Thread.currentThread(); }
             gl.begin();
             try {
                 if (menu.open && !menu.edit) menu.shade(gl);
                 if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit, chat && !menu.open ? 14 * gui() : 0); if (mods.cross.on && !menu.open) crosshair(); }
                 if (menu.open) menu.draw(gl);
+                if (emotes.open) emotes.draw(gl);
                 if (screen) brand();
             } finally { gl.end(); }
         }
@@ -131,6 +135,13 @@ public final class Overlay implements Client {
         else { mods.save(); if (regrab) grab(true); }
     }
 
+    void toggleWheel(boolean open) {
+        if (open == emotes.open || menu.open) return;
+        emotes.open = open;
+        if (open) { emotes.opened(); regrab = grabbed; if (grabbed) grab(false); }
+        else if (regrab) grab(true);
+    }
+
     private void grab(boolean on) {
         Hooks.own = true;
         try { p.grab(window, on); } finally { Hooks.own = false; }
@@ -146,6 +157,12 @@ public final class Overlay implements Client {
             if (!menu.key(k, ch) && action == 1 && (k == RSHIFT || k == ESC)) { if (menu.edit) menu.edit(false); else toggleMenu(false); }
             return true;
         }
+        if (emotes.open) {
+            if (k == mods.emoteKey && action == 0) emotes.released();
+            else if (action == 1 && (k == mods.emoteKey || k == ESC)) toggleWheel(false);
+            return action != 0;
+        }
+        if (action == 1 && k == mods.emoteKey && grabbed && mods.emotes.on && emotes.available() && game.world && game.screen == null) { toggleWheel(true); return true; }
         if (action == 1 && k == RSHIFT && grabbed) { toggleMenu(true); return true; } // nur im Spiel, nicht beim Tippen im Chat
         if (action == 1 && grabbed) mods.key(k);
         return false;
@@ -154,18 +171,21 @@ public final class Overlay implements Client {
     boolean button(int b, boolean on) {
         if (b >= 0 && b < 8) { mouse[b] = on; click[b] |= on && grabbed; }
         if (menu.open) { menu.button(b, on); return on; }
+        if (emotes.open) { if (on) { if (b == 0) emotes.choose(); else toggleWheel(false); } return on; }
+        if (on) emotes.stop();
         if (on && grabbed) mods.click(b);
         return false;
     }
 
     boolean scroll(double d) {
         if (menu.open) { menu.scroll(d); return true; }
+        if (emotes.open) return true;
         if (mods.zooming()) { mods.zoomWheel(d); return true; }
         return false;
     }
 
     boolean move(double x, double y) {
-        if (!menu.open) return false;
+        if (!open()) return false;
         p.mx = x; p.my = y;
         return true;
     }
@@ -176,16 +196,18 @@ public final class Overlay implements Client {
         return r;
     }
 
-    @Override public boolean blocked() { return menu.open; }
+    @Override public boolean blocked() { return open(); }
 
     @Override public boolean cursor(long win, boolean grab) {
         if (grabbed != grab) typing = !grab && (lastKey == 'T' || lastKey == '/'); // shortcut: nur die Standardtasten für den Chat, wer sie ändert, braucht einen Mod-Loader
         grabbed = grab;
         if (grab) java.util.Arrays.fill(mouse, false); // das Loslassen nach dem Klick auf "Welt erstellen" geht beim Laden verloren
-        if (!menu.open) return false;
+        if (!open()) return false;
         regrab = grab; // das Spiel schaltet um, während das Menü offen ist: merken und beim Schließen nachholen
         return true;
     }
+
+    @Override public void pose(Object model, Object who, boolean begin) { emotes.pose(model, who, begin); }
 
     @Override public boolean event(Object sdlEvent, int kind) { return p.event(sdlEvent, kind); }
 }

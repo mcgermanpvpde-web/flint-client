@@ -14,4 +14,7 @@ public interface Client {
 
     /** kind: 0 = SDL-Event, 1 = LWJGL-2-Tastatur, 2 = LWJGL-2-Maus. true = Event verschlucken. */
     boolean event(Object sdlEvent, int kind);
+
+    /** Anfang und Ende von setupAnim: Hier bekommt ein Spielermodell seine Haltung. */
+    void pose(Object model, Object who, boolean begin);
 }

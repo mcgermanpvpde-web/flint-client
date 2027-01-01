@@ -33,9 +33,9 @@ final class Modules {
     private static final int W = 87, A = 65, S = 83, D = 68, SPACE = 32;
 
     final List<Module> all = new ArrayList<>();
-    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords;
+    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes;
     /** hudSize 0 = automatisch nach Fensterhöhe */
-    int accent = 0, zoomKey = 67, watchKey = 74, hudSize = 0;
+    int accent = 0, zoomKey = 67, watchKey = 74, emoteKey = 66, hudSize = 0;
     /** Fullbright: Helligkeit wie im Spiel gerechnet, dort ist 1 das Höchste. Lebenswarnung: ab so vielen Herzen */
     int gamma = 15, hearts = 3;
     float zoomFactor = 4;
@@ -105,6 +105,7 @@ final class Modules {
         rain = mod(SICHT, "rain", "Kein Regen", "Blendet Regen und Schnee nur für dich aus", false, g::hasRain);
         fog = mod(SICHT, "nofog", "NoFog", "Kein Nebel, auch nicht in Wasser und Lava", false, () -> Hooks.fog && g.has("effects", true));
         danger = mod(KAMPF, "danger", "Lebenswarnung", "Roter Rand, wenn du wenig Leben hast", true, () -> g.health() != null);
+        emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();
     }
@@ -455,7 +456,7 @@ final class Modules {
         try (InputStream in = Files.newInputStream(file)) { p.load(in); } catch (IOException | IllegalArgumentException e) { return; } // erster Start oder defekt: Standardwerte
         try {
             accent = Math.floorMod(Integer.parseInt(p.getProperty("accent", "0")), COLORS.length);
-            zoomKey = Integer.parseInt(p.getProperty("zoomKey", "67")); watchKey = Integer.parseInt(p.getProperty("watchKey", "74"));
+            zoomKey = Integer.parseInt(p.getProperty("zoomKey", "67")); watchKey = Integer.parseInt(p.getProperty("watchKey", "74")); emoteKey = Integer.parseInt(p.getProperty("emoteKey", "66"));
             hudSize = (int) clamp(p.getProperty("hudSize", "0"), 0, 8); zoomFactor = clamp(p.getProperty("zoomFactor", "4"), 2, 10);
             background = !"false".equals(p.getProperty("background")); biome = !"false".equals(p.getProperty("biome"));
             gamma = (int) clamp(p.getProperty("fullbrightGamma", "15"), 2, 15); hearts = (int) clamp(p.getProperty("dangerHearts", "3"), 1, 9);
@@ -478,7 +479,7 @@ final class Modules {
 
     void save() {
         Properties p = new Properties();
-        p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
+        p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("emoteKey", "" + emoteKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
         p.setProperty("gamma", "" + savedGamma); p.setProperty("biome", "" + biome); p.setProperty("fullbrightGamma", "" + gamma); p.setProperty("dangerHearts", "" + hearts);
         for (Module m : all) { p.setProperty(m.id, "" + m.on); p.setProperty(m.id + ".key", "" + m.key); p.setProperty(m.id + ".rgb", "" + m.rgb); p.setProperty(m.id + ".box", "" + m.box); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
         try {

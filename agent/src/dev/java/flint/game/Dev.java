@@ -64,6 +64,8 @@ final class Dev implements Runnable {
                 if (p == null) { out("FEHLT " + String.join(" ", c)); break; }
                 Input.point(o, p[0] / o.w(), p[1] / o.h()); if (!c[0].equals("zeige")) { int b = c[0].equals("rechts") ? 1 : 0; o.button(b, true); o.button(b, false); } wait = System.currentTimeMillis() + 150; break; // das Menü baut sich im nächsten Bild neu auf
             }
+            case "emote": o.emotes.play(Integer.parseInt(c[1])); break;
+            case "emotes": out("emotes geht=" + o.emotes.available() + " rad=" + o.emotes.open + " läuft=" + o.emotes.playing() + " " + o.emotes.state()); break;
             case "passt": out("zu breit: " + o.menu.tooWide()); break;
             case "press": Input.key(o, Integer.parseInt(c[1]), c[2].equals("1")); break; // geht den echten Weg durch die Haken
             case "mouse": Input.point(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break;

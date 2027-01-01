@@ -59,6 +59,12 @@ final class Game {
         "inventorySize|getContainerSize|method_5439|method_2388|func_70302_i_,m_6643_", "inventorySlot|getItem|method_5438|method_2381|func_70301_a,m_8020_",
         "item|getItem|method_7909|method_3421|func_77973_b,m_41720_", "count|getCount|method_7947|method_13652|func_190916_E,m_41613_", "countField|||field_4376|field_77994_a",
         "players|getOnlinePlayers|method_2880|method_9656|func_175106_d,m_105142_",
+        "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
+        "head|head|field_3398|field_1473|field_78116_c,f_102808_", "hat|hat|field_3394|field_1474|field_178720_f,field_78114_d,f_102809_", "body|body|field_3391|field_1475|field_78115_e,f_102810_",
+        "rightArm|rightArm|field_3401|field_10556,field_1476|field_178723_h,field_78112_f,f_102811_", "leftArm|leftArm|field_27433,field_3390|field_10557,field_1477|field_178724_i,field_78113_g,f_102812_",
+        "rightLeg|rightLeg|field_3392|field_10558,field_1478|field_178721_j,field_78123_h,f_102813_", "leftLeg|leftLeg|field_3397|field_10559,field_1479|field_178722_k,field_78124_i,f_102814_",
+        "px|x|field_3657|field_1597|field_78800_c,f_104200_", "py|y|field_3656|field_1598|field_78797_d,f_104201_", "pz|z|field_3655|field_1599|field_78798_e,f_104202_",
+        "xRot|xRot|field_3654|field_1600|field_78795_f,f_104203_", "yRot|yRot|field_3675|field_1601|field_78796_g,f_104204_", "zRot|zRot|field_3674|field_1602|field_78808_h,f_104205_",
     };
     private static final Object NONE = new Object();
     private static final java.util.regex.Pattern BIOME = java.util.regex.Pattern.compile("biome(?: / |\\.)[a-z0-9_-]+[:.]([a-z0-9_/.-]+)");
@@ -228,7 +234,7 @@ final class Game {
         try { return m == null ? null : m.invoke(o, args); } catch (ReflectiveOperationException e) { return null; }
     }
 
-    private void set(Object o, String key, Object v) {
+    void set(Object o, String key, Object v) {
         try { ((Field) member(o.getClass(), key, false)).set(o, v); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
     }
 

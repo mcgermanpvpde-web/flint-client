@@ -9,7 +9,9 @@ ItemStack.getMaxDamage() ItemStack.getDamageValue() MobEffectInstance.getDuratio
 ClientPacketListener.getPlayerInfo() PlayerInfo.getLatency() ServerData.ip
 BlockPos LightLayer LevelReader.getBiome() BlockAndBiomeGetter.getBiome() BiomeManager.NoiseBiomeSource.getBiome() LevelAccessor.getBiomeName() Level.getBiomeName() Biome.getDescriptionId() BlockAndTintGetter.getBrightness() BlockAndBiomeGetter.getBrightness() LevelReader.getBrightness()
 LivingEntity.getHealth() Player.getFoodData() FoodData.getSaturationLevel() FoodData.getFoodLevel() Level.getDayTime() Level.getGameTime() LevelAccessor.dayTime() Level.rainLevel Level.oRainLevel
-CommonLevelAccessor.getBiomeName() Container.getItem() Container.getContainerSize() Player.getInventory() Player.inventory Inventory.getItem() Inventory.getContainerSize() ItemStack.getItem() ItemStack.getCount() ClientPacketListener.getOnlinePlayers()`.split(/\s+/);
+CommonLevelAccessor.getBiomeName() Container.getItem() Container.getContainerSize() Player.getInventory() Player.inventory Inventory.getItem() Inventory.getContainerSize() ItemStack.getItem() ItemStack.getCount() ClientPacketListener.getOnlinePlayers()
+HumanoidModel PlayerModel HumanoidModel.setupAnim() PlayerModel.setupAnim() EntityModel.setupAnim() Model.setupAnim() HumanoidModel.head HumanoidModel.hat HumanoidModel.body HumanoidModel.rightArm HumanoidModel.leftArm HumanoidModel.rightLeg HumanoidModel.leftLeg ModelPart.x ModelPart.y ModelPart.z ModelPart.xRot ModelPart.yRot ModelPart.zRot
+Entity.getId() PlayerRenderState.id AvatarRenderState.id Options.cameraType Options.thirdPersonView`.split(/\s+/);
 const cached = async (n, url) => { const f = path.join(C, n); if (!fs.existsSync(f)) { const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url); fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); } return fs.readFileSync(f); };
 function unzip(b, name) { // liest einen Eintrag über das Zentralverzeichnis
   let e = b.length - 22; while (b.readUInt32LE(e) != 0x06054b50) e--; let p = b.readUInt32LE(e + 16);

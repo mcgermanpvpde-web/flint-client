@@ -54,7 +54,6 @@ public sealed partial class Core
         ("krypton", "", ""), ("badoptimizations", "", ""), ("dynamic-fps", "", ""), ("ksyxis", "", ""), ("clumps", "", ""), ("iris|oculus", "", ""), ("modmenu", "", ""), ("cubes-without-borders", "", ""),
         ("phosphor", "", "1.16.5"), ("starlight|starlight-forge", "1.17", "1.19.4"), ("scalablelux", "1.21", ""), // immer nur eine Licht-Engine
         ("lazydfu", "", "1.19.3"), // danach in Minecraft selbst behoben
-        ("emotecraft", "", ""), // Emotes mit Taste B. Steht hinten, damit bei einem Konflikt dieser Mod wegfällt und kein Performance-Mod
     ];
 
     string ModList(string key) => Path.Combine(InstanceDir(key), "flint-mods.json");

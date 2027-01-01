@@ -23,6 +23,11 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
         "net/minecraft/client/renderer/FogParameters", "net/minecraft/class_9958", // 1.21.2 bis 1.21.5
         "net/minecraft/client/renderer/fog/FogRenderer", "net/minecraft/class_758"); // ab 1.21.6
 
+    /** Das Modell aller menschlichen Figuren und die Methode, die ihm die Haltung gibt. Ohne Mod-Loader erst ab 26.1 zu erkennen. */
+    private static final List<String> MODEL = Arrays.asList("net/minecraft/client/model/HumanoidModel", "net/minecraft/class_572", "net/minecraft/class_440", // Mojang, Fabric, Legacy Fabric
+        "net/minecraft/client/model/ModelBiped", "net/minecraft/client/renderer/entity/model/BipedModel"); // Forge bis 1.12, bis 1.16
+    private static final List<String> SETUP = Arrays.asList("setupAnim", "method_17087", "method_1173", "func_78087_a", "func_212844_a_", "func_225597_a_", "m_6973_");
+
     public static void install(String config, JarFile core, Instrumentation inst) {
         Hooks.config = config;
         Hooks.core = core;
@@ -31,6 +36,7 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
 
     @Override public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain pd, byte[] bytes) {
         if (name != null && FOG.contains(name)) return fog(name, bytes);
+        if (name != null && MODEL.contains(name)) return model(name, bytes);
         if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
         String platform = name.equals("org/lwjgl/glfw/GLFW") ? "Glfw" : name.equals("org/lwjgl/sdl/SDLVideo") ? "Sdl" : name.equals("org/lwjgl/opengl/Display") ? "Lwjgl2" : null;
         if (platform == null && !name.equals(GRAPHICS) && !name.equals("org/lwjgl/sdl/SDLEvents") && !name.equals("org/lwjgl/sdl/SDLMouse") && !name.equals("org/lwjgl/input/Keyboard") && !name.equals("org/lwjgl/input/Mouse")) return null;
@@ -86,6 +92,43 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
             return null;
         }
     }
+
+    /** Ruft am Anfang und Ende von setupAnim die Haken auf. Das Spielermodell überträgt seine Haltung erst danach auf Ärmel und Hosenbeine. */
+    private static byte[] model(String name, byte[] bytes) {
+        try {
+            ClassNode c = new ClassNode();
+            new ClassReader(bytes).accept(c, 0);
+            boolean found = false;
+            for (MethodNode m : c.methods.toArray(new MethodNode[0])) {
+                Type[] args = Type.getArgumentTypes(m.desc);
+                int who = 1;
+                for (Type t : args) if (t.getSort() == Type.OBJECT) break; else who++; // davor stehen höchstens floats
+                if (!SETUP.contains(m.name) || (m.access & (ACC_BRIDGE | ACC_SYNTHETIC | ACC_STATIC | ACC_ABSTRACT)) != 0 || who > args.length) continue;
+                MethodNode n = new MethodNode(m.access, m.name, m.desc, m.signature, m.exceptions.toArray(new String[0])); // umhüllt das Original, denn an dessen Ende sind die Variablen nicht mehr sicher da
+                m.name = "flint$" + m.name; m.access = ACC_PRIVATE | ACC_SYNTHETIC; m.signature = null;
+                InsnList in = n.instructions;
+                model(in, who, "poseBegin");
+                in.add(new VarInsnNode(ALOAD, 0));
+                int at = 1;
+                for (Type t : args) { in.add(new VarInsnNode(t.getOpcode(ILOAD), at)); at += t.getSize(); }
+                in.add(new MethodInsnNode(INVOKESPECIAL, c.name, m.name, m.desc, false));
+                model(in, who, "poseEnd");
+                in.add(new InsnNode(RETURN));
+                c.methods.add(n);
+                found = true;
+            }
+            if (!found) return null;
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            c.accept(w);
+            Hooks.poses = true;
+            return w.toByteArray();
+        } catch (Throwable t) {
+            System.err.println("[Flint] " + name + " nicht angepasst: " + t);
+            return null;
+        }
+    }
+
+    private static void model(InsnList in, int who, String hook) { in.add(new VarInsnNode(ALOAD, 0)); in.add(new VarInsnNode(ALOAD, who)); hook(in, hook, "(Ljava/lang/Object;Ljava/lang/Object;)V"); }
 
     private static void fog(InsnList in, int var, String name, String desc) { in.add(new VarInsnNode(FLOAD, var)); hook(in, name, desc); in.add(new VarInsnNode(FSTORE, var)); }
 

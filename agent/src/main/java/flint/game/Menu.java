@@ -28,7 +28,7 @@ final class Menu {
     private String query = "";
     /** Dieses Modul wird gerade eingestellt, null = keins */
     private Module set;
-    /** Wartet auf eine neue Taste: 1 = Zoom, 2 = Stoppuhr, 3 = das Modul aus set */
+    /** Wartet auf eine neue Taste: 1 = Zoom, 2 = Stoppuhr, 3 = das Modul aus set, 4 = Emotes */
     private int bind;
     private boolean dirty;
     private long openedAt, last;
@@ -182,7 +182,7 @@ final class Menu {
             l = new Canvas(LW, listH);
             for (int i = 0; i < show.size(); i++) card(l, show.get(i), i % 3 * 103, i / 3 * STEP);
         } else {
-            listH = 4 * 25;
+            listH = (tab == HUD ? 4 : 5) * 25;
             l = new Canvas(LW, listH);
             if (tab == HUD) hudRows(l); else settings(l);
         }
@@ -210,6 +210,7 @@ final class Menu {
         button(c, i++, "Taste", "Schaltet das Modul im Spiel um. Esc entfernt die Taste", bind == 3 ? "Taste drücken" : name(x.key), () -> bind = 3);
         if (x == m.zoom) i = zoomRows(c, i);
         if (x == m.watch) watchRow(c, i++);
+        if (x == m.emotes) emoteRow(c, i++);
         if (x == m.coords) button(c, i++, "Biom", "Zeigt unter den Koordinaten das Biom", m.biome ? "An" : "Aus", () -> m.biome = !m.biome);
         if (x == m.bright) stepper(c, i++, "Helligkeit", "15 ist taghell, 2 nur etwas heller als sonst", "" + m.gamma, d -> m.gamma = Math.max(2, Math.min(15, m.gamma + d)));
         if (x == m.danger) stepper(c, i++, "Warnen ab", "So viele Herzen hast du dann noch", m.hearts == 1 ? "1 Herz" : m.hearts + " Herzen", d -> m.hearts = Math.max(1, Math.min(9, m.hearts + d)));
@@ -240,6 +241,8 @@ final class Menu {
     private void watchRow(Canvas c, int i) { button(c, i, "Stoppuhr-Taste", "Klicken und dann die neue Taste drücken", bind == 2 ? "Taste drücken" : name(m.watchKey), () -> bind = 2);
     }
 
+    private void emoteRow(Canvas c, int i) { button(c, i, "Emote-Taste", "Klicken und dann die neue Taste drücken", bind == 4 ? "Taste drücken" : name(m.emoteKey), () -> bind = 4); }
+
     private void hudRows(Canvas c) {
         button(c, 0, "Anordnen", "Elemente verschieben, sie rasten aneinander ein", "Starten", () -> edit(true));
         stepper(c, 1, "Größe", "Einzelne Elemente änderst du beim Anordnen per Mausrad", m.hudSize == 0 ? "Auto" : m.hudSize + "x", d -> m.hudSize = Math.max(0, Math.min(8, m.hudSize + d)));
@@ -249,7 +252,9 @@ final class Menu {
 
     private void settings(Canvas c) {
         colors(c, 0, "Gilt für HUD und Fadenkreuz", m.accent, n -> m.accent = n);
-        watchRow(c, zoomRows(c, 1));
+        int i = zoomRows(c, 1);
+        watchRow(c, i++);
+        emoteRow(c, i);
     }
 
     private void row(Canvas c, int i, String title) { add(ROW, 0, i * 25, LW, 22, title, "", false, null); c.text(title, 9, i * 25 + 7, 0xFFFFFF); }
@@ -336,7 +341,7 @@ final class Menu {
     /** true = Taste wurde verbraucht, als neue Belegung oder zum Suchen. */
     boolean key(int k, int ch) {
         if (bind != 0) {
-            if (k > 0 && k != 256 && k != 344) { if (bind == 1) m.zoomKey = k; else if (bind == 2) m.watchKey = k; else set.key = k; }
+            if (k > 0 && k != 256 && k != 344) { if (bind == 1) m.zoomKey = k; else if (bind == 2) m.watchKey = k; else if (bind == 4) m.emoteKey = k; else set.key = k; }
             else if (k == 256 && bind == 3) set.key = 0;
             bind = 0;
         }
