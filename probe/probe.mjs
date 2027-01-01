@@ -1,0 +1,10 @@
+import { dienst, flint } from '../dev/konto.mjs'; import { spawn, execFileSync } from 'node:child_process'; import { readFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
+const exe = 'dist/FlintClient.exe', D = process.env.RUNNER_TEMP + '\\flint', T = 'http://textures.minecraft.net/texture/';
+const s = { bilder: { a: readFileSync('probe/a.png'), c: readFileSync('probe/c.png') }, kleider: { skins: [{ id: '1', state: 'ACTIVE', url: T + 'a', variant: 'CLASSIC' }], capes: [{ id: 'k1', state: 'INACTIVE', url: T + 'c', alias: 'Probe' }] } };
+const { merk, url, srv } = await dienst(s);
+console.log(await flint(exe, ['--anmeldung', url, '--konto', '--data', D]));
+mkdirSync(D + '\\skins', { recursive: true }); copyFileSync('probe/b.png', D + '\\skins\\0000000000000001-schmal.png'); mkdirSync('bilder', { recursive: true });
+const c = spawn(exe, ['--anmeldung', url, '--data', D], { stdio: 'inherit' });
+await new Promise(r => spawn('pwsh', ['-File', 'probe/klick.ps1', D], { stdio: 'inherit' }).on('exit', r));
+console.log(merk.anfragen.slice(-12), JSON.stringify(s.kleider)); for (const f of ['kosmetik.txt', 'skin-0123456789abcdef0123456789abcdef.png', 'skin-schmal']) console.log(f, existsSync(D + '\\' + f) && (f.endsWith('txt') ? readFileSync(D + '\\' + f, 'utf8') : 'da'));
+c.kill(); srv.close(); setTimeout(() => process.exit(0), 1000);
