@@ -10,7 +10,7 @@ final class Emotes {
     private static final int HEAD = 0, BODY = 1, RA = 2, LA = 3, RL = 4, LL = 5, WAIST = 6, ROOT = 7;
     private static final String[] PARTS = {"head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"}, AXES = {"xRot", "yRot", "zRot", "px", "py", "pz"};
     /** Drehpunkte der Körperteile, 16 Einheiten sind ein Block. y zeigt nach unten, vorn ist -z, die rechte Hand hat negatives x. */
-    private static final float[][] PIVOT = {{0, 0, 0}, {0, 0, 0}, {-5, 2, 0}, {5, 2, 0}, {-1.9f, 12, 0}, {1.9f, 12, 0}};
+    static final float[][] PIVOT = {{0, 0, 0}, {0, 0, 0}, {-5, 2, 0}, {5, 2, 0}, {-1.9f, 12, 0}, {1.9f, 12, 0}};
     private static final float HIP = 12, IN = .18f, OUT = .25f;
 
     /** Setzt je Teil Drehung x, y, z in Grad und Verschiebung x, y, z. t läuft in Sekunden. */
@@ -41,7 +41,7 @@ final class Emotes {
         Emote(String name, float secs, boolean look, Move move) { this.name = name; this.secs = secs; this.look = look; this.move = move; }
     }
 
-    private static final Emote[] ALL = {
+    static final Emote[] ALL = {
         new Emote("Winken", 2.8f, true, (t, p) -> {
             float up = k(t, 0, 0, .35, 1, 2.3, 1, 2.8, 0);
             set(p[RA], 0, 0, up * (150 + 22 * sin(t * 2.2f))); set(p[LA], 0, 0, -4 * up); set(p[HEAD], 0, 0, -8 * up); set(p[WAIST], 0, 0, -3 * up);
@@ -120,7 +120,11 @@ final class Emotes {
     private final Map<Object, float[][]> changed = new IdentityHashMap<>();
     private Gl owner;
     private Gl.Tex figure, title;
-    private Gl.Tex[] names;
+    private Gl.Tex[] names, small;
+    private Figur.Skin skin;
+    private Figur big;
+    private int fine;
+    private long painted;
     private String titleShown;
 
     Emotes(Overlay o) { this.o = o; g = o.game; }
@@ -225,10 +229,10 @@ final class Emotes {
     /** Springt alle 0.6 Sekunden zur nächsten Stellung, die Bewegung selbst dauert nur kurz. */
     private static float step(float t, float[] v) { int i = (int) (t / .6f); float f = Math.min(1, t % .6f / .14f); return v[(i + v.length - 1) % v.length] * (1 - f) + v[i % v.length] * f; }
 
-    private static float[][] pose(Emote e, float t) { float[][] p = new float[8][6]; e.move.at(t, p); return p; }
+    static float[][] pose(Emote e, float t) { float[][] p = new float[8][6]; e.move.at(t, p); return p; }
 
     /** Ergebnis out: Drehung im Bogenmaß und Drehpunkt für Minecraft. old ist, was das Spiel selbst gesetzt hat, w blendet dazwischen über. */
-    private static void place(int i, float[] old, float[][] p, float w, boolean look, float[] out) {
+    static void place(int i, float[] old, float[][] p, float w, boolean look, float[] out) {
         double rad = Math.PI / 180;
         double[] r = new double[3], at = new double[3];
         for (int a = 0; a < 3; a++) { r[a] = old[a] * (i == HEAD && look ? 1 : 1 - w) + p[i][a] * rad * w; at[a] = old[a + 3] + p[i][a + 3] * w; }
@@ -260,10 +264,12 @@ final class Emotes {
 
     // ---- Auswahlrad ----
 
-    /** Maße in Schriftpixeln: halbe Achsen des Rads, Größe eines Felds, Radius der Mitte */
-    private static final int RX = 132, RY = 88, TW = 62, TH = 17, MID = 46, FW = 76, FH = 72;
+    /** Maße in Schriftpixeln: halbe Achsen des Rads, Größe eines Felds, Radius der Mitte, Bild der Figur dort und in den Feldern */
+    private static final int RX = 134, RY = 88, TW = 62, TH = 30, MID = 50, FW = 92, FH = 92, KW = 44, KH = 24;
 
-    void opened() { openedAt = System.nanoTime(); openX = o.p.mx; openY = o.p.my; hover = -1; preview = null; java.util.Arrays.fill(hot, 0); }
+    private static final float[] MOMENT = {1, .5f, .3f, 1.3f, 1.3f, .3f, .3f, .3f, .6f, 1, 1, 1};
+
+    void opened() { o.skins.neu(); openedAt = System.nanoTime(); openX = o.p.mx; openY = o.p.my; hover = -1; preview = null; java.util.Arrays.fill(hot, 0); }
 
     private int scale() { return Math.max(1, Math.min(o.w() / (2 * RX + TW + 8), o.h() / (2 * RY + TH + 30))); }
 
@@ -278,16 +284,32 @@ final class Emotes {
     /** Taste losgelassen. Wer sie gehalten und die Maus bewegt hat, wählt damit aus. */
     void released() { point(); if (hover >= 0 && System.nanoTime() - openedAt > 250_000_000L && Math.hypot(o.p.mx - openX, o.p.my - openY) > 8) choose(); }
 
+    /** Steht da und atmet */
+    static float[][] still(double t) {
+        float[][] p = new float[8][6]; float a = (float) Math.sin(t * 1.6);
+        p[HEAD][0] = 1.5f * a; p[HEAD][1] = 5 * (float) Math.sin(t * .7); p[2][0] = 2 * a; p[3][0] = -2 * a; p[2][2] = 3 + 1.2f * a; p[3][2] = -p[2][2];
+        return p;
+    }
+
+    /** Standbild für ein Feld: ein Augenblick, an dem man das Emote erkennt */
+    static Figur small(Figur.Skin skin, int i, int s) {
+        Figur f = new Figur(KW * s, KH * s);
+        f.passend(28, 12, 0, z -> z.koerper(skin, pose(ALL[i], MOMENT[i]), 1));
+        return f;
+    }
+
     void draw(Gl gl) {
         if (owner != gl) {
-            owner = gl; figure = gl.new Tex(); title = gl.new Tex(); titleShown = null; names = new Gl.Tex[ALL.length];
+            owner = gl; figure = gl.new Tex(); title = gl.new Tex(); titleShown = null; skin = null; names = new Gl.Tex[ALL.length];
             for (int i = 0; i < ALL.length; i++) { Canvas c = new Canvas(TW, 9); c.center(ALL[i].name, TW / 2, 0, 0xFFFFFF); (names[i] = gl.new Tex()).set(c); }
         }
         point();
         long t = System.nanoTime();
         float dt = Math.min(.1f, (t - previewAt) / 1e9f), fade = Math.min(1, (t - openedAt) / 120e6f), k = 1 - (float) Math.exp(-dt * 20);
         previewAt = t;
-        int s = scale(), cx = o.w() / 2, cy = o.h() / 2;
+        int s = scale(), cx = o.w() / 2, cy = o.h() / 2, made = 0;
+        Figur.Skin now = o.skins.skin(gl);
+        if (now != skin || s != fine) { skin = now; fine = s; big = new Figur(FW * s, FH * s); small = new Gl.Tex[ALL.length]; painted = 0; }
         gl.round(0, 0, o.w(), o.h(), 0, 0, 0x50000000, 0x50000000, fade);
         for (int i = 0; i < ALL.length; i++) {
             hot[i] += ((i == hover ? 1 : 0) - hot[i]) * k;
@@ -296,7 +318,9 @@ final class Emotes {
             gl.round(x, y, TW * s, TH * s, 6 * s, 0, 0xF2242120, 0xF6131211, fade);
             gl.round(x, y, TW * s, TH * s, 6 * s, 0, 0xFFFFA24D, 0xFFF2762E, fade * hot[i]);
             gl.round(x, y, TW * s, TH * s, 6 * s, Math.max(1, s / 2f), 0x40FFFFFF, 0x12FFFFFF, fade);
-            gl.draw(names[i], x, y + 5 * s, TW * s, 9 * s, fade);
+            if (small[i] == null && made++ < 2) (small[i] = gl.new Tex()).set(small(skin, i, s).bild);
+            if (small[i] != null) gl.draw(small[i], x + (TW - KW) / 2 * s, y + (TH - 11 - KH) * s, KW * s, KH * s, fade);
+            gl.draw(names[i], x, y + (TH - 10) * s, TW * s, 9 * s, fade);
         }
         gl.round(cx - MID * s, cy - MID * s, 2 * MID * s, 2 * MID * s, MID * s, 0, 0xF2242120, 0xF6131211, fade);
         gl.round(cx - MID * s, cy - MID * s, 2 * MID * s, 2 * MID * s, MID * s, Math.max(1, s / 2f), 0x80FFA24D, 0x30F2762E, fade);
@@ -304,49 +328,17 @@ final class Emotes {
         if (e != preview) { preview = e; previewTime = 0; }
         previewTime += dt;
         if (e != null && e.secs > 0 && previewTime > e.secs + .4f) previewTime = 0;
-        figure.set(figure(e == null ? new float[8][6] : pose(e, e.secs > 0 ? Math.min(e.secs, previewTime) : previewTime), e == null ? 1 : Math.min(1, previewTime / IN)));
-        gl.draw(figure, cx - FW * s / 2f, cy - FH * s / 2f - 3 * s, FW * s, FH * s, fade);
+        if (t - painted >= 25_000_000L) { // flüssig genug und kostet so nur jedes zweite Bild etwas
+            painted = t;
+            float[][] p = e == null ? still(t / 1e9) : pose(e, e.secs > 0 ? Math.min(e.secs, previewTime) : previewTime);
+            float w = e == null ? 1 : Math.min(1, previewTime / IN);
+            big.neu(28, 12, 1.72f * s, FW * s / 2f, FH * s / 2f, 8 + p[ROOT][4] * w * .6f); // die Kamera geht beim Springen und Sitzen etwas mit
+            big.koerper(skin, p, w);
+            figure.set(big.bild);
+        }
+        gl.draw(figure, cx - FW * s / 2f, cy - FH * s / 2f, FW * s, FH * s, fade);
         String text = e != null ? "Klicken zum Starten" : me.now != null ? "Mitte: Aufhören" : "Wähle ein Emote";
         if (!text.equals(titleShown)) { titleShown = text; Canvas c = new Canvas(120, 9); c.center(text, 60, 0, 0xFFFFFF); title.set(c); }
         gl.draw(title, cx - 60 * s, cy - (RY + TH / 2 + 15) * s, 120 * s, 9 * s, fade);
-    }
-
-    /** Je Teil: Ecke zum Drehpunkt, Größe, Farbe */
-    private static final int[][] BOXES = {{-4, -8, -4, 8, 8, 8, 0xE0AC7E}, {-4, 0, -2, 8, 12, 4, 0xF2762E}, {-3, -2, -2, 4, 12, 4, 0xFFA24D}, {-1, -2, -2, 4, 12, 4, 0xFFA24D}, {-2, 0, -2, 4, 12, 4, 0x5A534C}, {-2, 0, -2, 4, 12, 4, 0x4A443E}};
-
-    /** Kleine Figur zur Vorschau, schräg von vorn. Die Quader werden Punkt für Punkt auf die Fläche gesetzt, der vorderste gewinnt. */
-    static Canvas figure(float[][] pose, float w) {
-        Canvas c = new Canvas(FW, FH);
-        float[] depth = new float[c.px.length], v = new float[6];
-        java.util.Arrays.fill(depth, 1e9f);
-        double[] cam = mul(rot(0, .22), rot(1, .5));
-        for (int i = 0; i < 6; i++) {
-            float[] old = {0, 0, 0, PIVOT[i][0], PIVOT[i][1], PIVOT[i][2]};
-            place(i, old, pose, w, true, v);
-            double[] m = mul(mul(rot(2, v[2]), rot(1, v[1])), rot(0, v[0])), q = mul(cam, m), at = turn(cam, v[3], v[4] - 8, v[5]);
-            int[] b = BOXES[i];
-            for (int side = 0; side < 6; side++) {
-                int a = side / 2, a1 = (a + 1) % 3, a2 = (a + 2) % 3;
-                double sign = side % 2 * 2 - 1, nx = q[a] * sign, ny = q[3 + a] * sign, nz = q[6 + a] * sign;
-                if (nz >= 0) continue; // zeigt weg
-                double light = Math.max(.45, Math.min(1.1, .62 - .38 * ny - .25 * nz - .15 * nx));
-                double[] u = new double[3];
-                u[a] = b[a] + side % 2 * b[3 + a];
-                for (double d = .2; d < b[3 + a1]; d += .4) for (double e = .2; e < b[3 + a2]; e += .4) {
-                    u[a1] = b[a1] + d; u[a2] = b[a2] + e;
-                    double[] r = turn(q, u[0], u[1], u[2]);
-                    int x = (int) Math.floor(FW / 2d + (r[0] + at[0]) * 1.35), y = (int) Math.floor(FH / 2d + (r[1] + at[1]) * 1.35);
-                    if (x < 0 || y < 0 || x >= FW || y >= FH) continue;
-                    float z = (float) (r[2] + at[2]);
-                    if (z >= depth[y * FW + x]) continue;
-                    depth[y * FW + x] = z;
-                    boolean face = i == HEAD && side == 4, eye = face && u[1] > -4.4 && u[1] < -3 && Math.abs(Math.abs(u[0]) - 2) < .9, hair = i == HEAD && (u[1] < -6 || side == 5);
-                    int rgb = eye ? 0x2A1304 : hair ? 0x6B3F22 : b[6], o = 0xFF;
-                    for (int s = 16; s >= 0; s -= 8) o = o << 8 | (int) Math.min(255, (rgb >> s & 255) * light);
-                    c.px[y * FW + x] = o;
-                }
-            }
-        }
-        return c;
     }
 }

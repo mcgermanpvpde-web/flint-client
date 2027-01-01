@@ -151,6 +151,23 @@ final class Gl {
         return true;
     }
 
+    /** Liest die Punkte einer fremden Textur (ARGB), mass bekommt Breite und Höhe. null = zu groß oder leer. Nur zwischen begin() und end() aufrufen. */
+    int[] read(int id, int[] mass) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        int w = mass[0] = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1000), h = mass[1] = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1001);
+        if (w < 1 || h < 1 || w > 1024 || h > 1024) return null;
+        int pbo = GL11.glGetInteger(0x88ED); int[] old = new int[4];
+        GL15.glBindBuffer(0x88EB, 0);
+        for (int i = 0; i < 4; i++) { old[i] = GL11.glGetInteger(0x0D02 + i); GL11.glPixelStorei(0x0D02 + i, i == 3 ? 4 : 0); } // PACK_ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, ALIGNMENT
+        ByteBuffer b = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());
+        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, 0x80E1, 0x8367, b);
+        for (int i = 0; i < 4; i++) GL11.glPixelStorei(0x0D02 + i, old[i]);
+        GL15.glBindBuffer(0x88EB, pbo);
+        int[] r = new int[w * h];
+        b.asIntBuffer().get(r);
+        return r;
+    }
+
     /** Zeichnet ab hier nur noch in diesem Ausschnitt, w = 0 hebt das auf. */
     void clip(int x, int y, int w, int h) {
         if (w == 0) { GL11.glDisable(GL11.GL_SCISSOR_TEST); return; }

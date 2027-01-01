@@ -14,6 +14,7 @@ public final class Overlay implements Client {
     final Kosmetik kosmetik;
     final Leute leute;
     final Wegpunkte punkte;
+    final Skinleser skins;
     private final boolean[] down = new boolean[512], mouse = new boolean[8];
     Gl gl;
     private Thread glThread;
@@ -38,6 +39,7 @@ public final class Overlay implements Client {
         kosmetik = new Kosmetik(this, config);
         leute = new Leute(this, config);
         punkte = new Wegpunkte(this, config);
+        skins = new Skinleser(this, config);
         mods = new Modules(this, game, config);
         menu = new Menu(this);
         if (System.getProperty("flint.dev") != null) dev = (Runnable) Class.forName("flint.game.Dev", true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);

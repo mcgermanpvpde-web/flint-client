@@ -169,10 +169,20 @@ final class Game {
     }
 
     /** OpenGL-Nummer der eigenen Skin-Textur oder 0. Mitgelieferte Skins (Steve, Alex …) bleiben außen vor, die teilen sich mehrere Spieler. */
-    int skinTexture() {
+    int skinTexture() { return skinTexture(false); }
+
+    /** Schmale Arme? null = nicht herauszufinden */
+    Boolean slim() {
+        Object m = call(player, "modelName");
+        if (m == null) m = call(call(player, "getSkin"), "skinModel");
+        return m == null ? null : m.toString().equalsIgnoreCase("slim");
+    }
+
+    /** jeder: auch einen mitgelieferten, nur zum Ansehen */
+    int skinTexture(boolean jeder) {
         Object at = call(player, "skinLocation");
         if (at == null) { Object s = call(player, "getSkin"); at = field(s, "skinBody"); Object p = call(at, "texturePath"); if (p != null) at = p; }
-        if (at == null || !at.toString().contains("skins/") && System.getProperty("flint.dev") == null) return 0;
+        if (at == null || !jeder && !at.toString().contains("skins/") && System.getProperty("flint.dev") == null) return 0;
         Object t = call(call(mc, "textures"), "getTexture", at), id = call(t, "textureId");
         if (id == null) id = call(call(t, "gpuTexture"), "glId");
         return id instanceof Integer ? (Integer) id : 0;
