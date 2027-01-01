@@ -11,6 +11,7 @@ BlockPos LightLayer LevelReader.getBiome() BlockAndBiomeGetter.getBiome() BiomeM
 LivingEntity.getHealth() Player.getFoodData() FoodData.getSaturationLevel() FoodData.getFoodLevel() Level.getDayTime() Level.getGameTime() LevelAccessor.dayTime() Level.rainLevel Level.oRainLevel
 CommonLevelAccessor.getBiomeName() Container.getItem() Container.getContainerSize() Player.getInventory() Player.inventory Inventory.getItem() Inventory.getContainerSize() ItemStack.getItem() ItemStack.getCount() ClientPacketListener.getOnlinePlayers()
 HumanoidModel PlayerModel HumanoidModel.setupAnim() PlayerModel.setupAnim() EntityModel.setupAnim() Model.setupAnim() HumanoidModel.head HumanoidModel.hat HumanoidModel.body HumanoidModel.rightArm HumanoidModel.leftArm HumanoidModel.rightLeg HumanoidModel.leftLeg ModelPart.x ModelPart.y ModelPart.z ModelPart.xRot ModelPart.yRot ModelPart.zRot
+GameRenderer.overlayTexture OverlayTexture.texture GuiGraphics.pose() PoseStack.pushPose() PoseStack.popPose() PoseStack.translate() PoseStack.scale()
 Entity.getId() PlayerRenderState.id AvatarRenderState.id Options.cameraType Options.thirdPersonView`.split(/\s+/);
 const cached = async (n, url) => { const f = path.join(C, n); if (!fs.existsSync(f)) { const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url); fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); } return fs.readFileSync(f); };
 function unzip(b, name) { // liest einen Eintrag über das Zentralverzeichnis
