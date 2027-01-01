@@ -45,7 +45,7 @@ final class Wegpunkte {
     String welt, dim;
     Punkt weg;
     private long seen = -1, nextLook, nextWorld, noteAt;
-    private boolean dead, broken;
+    private boolean dead, broken, halb;
     private Object wer, wo;
     private double[] zuletzt, tatort;
     private long wegBis;
@@ -157,7 +157,11 @@ final class Wegpunkte {
         if (g.level != level || n >= nextWorld) { level = g.level; nextWorld = n + 500; welt = g.welt(); dim = g.dimension(); }
         Float hp = welt == null || dim == null || !o.mods.points.on && !o.mods.death.on ? null : g.health();
         // Wer sofort wiederbelebt wird, hat nie null Herzen: dann steht in derselben Welt plötzlich eine neue Figur, und zwar woanders.
-        if (wer != null && g.player != wer && g.level == wo && !dead && hp != null) { tatort = zuletzt; wegBis = n + 1000; }
+        if (g.level != wo) halb = g.player == wer; // mitten im Wechsel der Dimension: die Welt ist schon neu, die Figur kommt noch
+        else if (wer != null && g.player != wer) {
+            if (!halb && !dead && hp != null) { tatort = zuletzt; wegBis = n + 1000; }
+            halb = false;
+        }
         wer = g.player; wo = g.level;
         if (hp != null) { if (hp <= 0 && !dead) gestorben(g.position()); dead = hp <= 0; }
         double[] at = dead || hp == null ? null : g.position();
