@@ -5,7 +5,7 @@ const s = { bilder: { a: readFileSync('probe/a.png'), c: readFileSync('probe/c.p
 const { merk, url, srv } = await dienst(s);
 console.log(await flint(exe, ['--anmeldung', url, '--konto', '--data', D]));
 mkdirSync(D + '\\skins', { recursive: true }); copyFileSync('probe/b.png', D + '\\skins\\' + createHash('sha256').update(readFileSync('probe/b.png')).digest('hex').slice(0, 16) + '-schmal.png'); mkdirSync('bilder', { recursive: true });
-const c = spawn(exe, ['--anmeldung', url, '--data', D], { stdio: 'inherit' });
+const c = spawn(exe, ['--anmeldung', url, '--data', D, '--vermittler', 'wss://test'], { stdio: 'inherit' });
 await new Promise(r => spawn('pwsh', ['-File', 'probe/klick.ps1', D], { stdio: 'inherit' }).on('exit', r));
-console.log(merk.anfragen.slice(-12), JSON.stringify(s.kleider)); for (const f of ['kosmetik.txt', 'skin-0123456789abcdef0123456789abcdef.png', 'skin-schmal']) console.log(f, existsSync(D + '\\' + f) && (f.endsWith('txt') ? readFileSync(D + '\\' + f, 'utf8') : 'da'));
+console.log(merk.anfragen.slice(-12), JSON.stringify(s.kleider)); for (const f of ['kosmetik.txt', 'teilen.txt', 'skin-0123456789abcdef0123456789abcdef.png', 'skin-schmal']) console.log(f, existsSync(D + '\\' + f) && (f.endsWith('txt') ? readFileSync(D + '\\' + f, 'utf8') : 'da'));
 c.kill(); srv.close(); setTimeout(() => process.exit(0), 1000);

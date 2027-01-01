@@ -13,5 +13,8 @@ for ($i = 0; $i -lt 90 -and -not (Test-Path "$D/texturen/steve.png"); $i++) { St
 Foto start; Wähle Garderobe; Foto garderobe; Wähle Galaxie; Wähle 'Phönix'; Foto hinten; Wähle Fuchs; Foto fuchs
 $t = $f.FindAll($S::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Pane)))
 foreach ($x in $t) { $p = $null; if ($x.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$p) -and $p.Current.VerticallyScrollable) { $p.SetScrollPercent(-1, 55); Start-Sleep 1; Foto mitte; $p.SetScrollPercent(-1, 100); Start-Sleep 1; Foto unten; $p.SetScrollPercent(-1, 0) } }
-Wähle Anziehen; Foto angezogen; Wähle Probe; Foto umhang; Wähle Engel; Wähle Minidrache; Wähle 'Von hinten zeigen'; Wähle Start; Foto start2; Wähle Garderobe
+Wähle 'umhang: Alle mit Flint'; Wähle 'haustier: Freunde'
+function Schreibe($t) { $e = Finde 'Name des Freundes'; $p = $null; if ($e -and $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { $p.SetValue($t) }; Wähle 'Hinzufügen' }
+Schreibe 'x'; Schreibe 'Otto_12'; Schreibe 'otto_12'; Schreibe 'Lena'
+foreach ($x in $t) { $p = $null; if ($x.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$p) -and $p.Current.VerticallyScrollable) { $p.SetScrollPercent(-1, 45); Start-Sleep 1; Foto wer; $p.SetScrollPercent(-1, 100); Start-Sleep 1; Foto freunde } }
 [W]::MoveWindow($h, 60, 40, 1040, 640, $true) | Out-Null; Start-Sleep 3; Foto klein
