@@ -56,6 +56,7 @@ static class Program
         }
         foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
         wrong.AddRange(Serverliste.Prüfe().Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
+        wrong.AddRange(core.PrüfeUpdates(v).Select(f => (f, "", false)));
         Directory.Delete(mc, true);
         using var o = new StreamWriter(System.Console.OpenStandardOutput());
         o.WriteLine(wrong.Count == 0 ? "ALLES OK" : "FALSCH: " + string.Join("; ", wrong));

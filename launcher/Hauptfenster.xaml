@@ -308,7 +308,7 @@
               <RadioButton Style="{StaticResource Punkt}" Uid="logs" Tag="≡" Content="Protokolle" Checked="BereichGewählt"/>
           </StackPanel></ScrollViewer>
           <DockPanel DockPanel.Dock="Top" Margin="0,14,12,8">
-            <Button x:Name="Neu" DockPanel.Dock="Right" Content="Alle aktualisieren" Click="Aktualisieren" Margin="8,0,0,0"/>
+            <Button x:Name="Neu" DockPanel.Dock="Right" Content="Neu einrichten" Click="Aktualisieren" ToolTip="Holt den Mod-Loader und alle Mods neu. Hilft, wenn etwas fehlt oder kaputt ist." Margin="8,0,0,0"/>
             <Button x:Name="ModOrdner" DockPanel.Dock="Right" Content="Ordner" Click="OrdnerÖffnen" Margin="8,0,0,0"/>
             <StackPanel x:Name="Anbieterwahl" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,0,-6">
               <RadioButton x:Name="TProfil" Style="{StaticResource Wahl}" GroupName="tab" IsChecked="True" Content="Installiert" Checked="Reiter"/>
@@ -317,6 +317,10 @@
             </StackPanel>
             <Border x:Name="ModSucheFeld" Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ModSucheHinweis" Style="{StaticResource Hinweis}"/><TextBox x:Name="ModSuche" AutomationProperties.Name="Suchen" TextChanged="ModFiltern"/></Grid></Border>
           </DockPanel>
+          <Border x:Name="Updateleiste" DockPanel.Dock="Top" Background="#14FFFFFF" BorderBrush="#90FFB45C" BorderThickness="1" CornerRadius="16" Padding="14,6,6,6" Margin="0,2,12,6" Visibility="Collapsed"><DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0"><Button x:Name="Rückgängig" Content="Rückgängig" Click="ZurückNehmen" ToolTip="Holt die Dateien vor dem letzten Update zurück"/><Button x:Name="AlleUpdates" Style="{StaticResource Haupt}" Content="Alle aktualisieren" Click="AlleAktualisieren" Margin="8,0,0,0"/></StackPanel>
+            <l:Pixel Text="↑" Foreground="{StaticResource Glut}" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBlock x:Name="UpdateText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel></Border>
           <ScrollViewer x:Name="ModBereich" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,16">
             <TextBlock x:Name="ModHinweis" Style="{StaticResource Rückmeldung}" Margin="2,8,0,8"/>
             <Button x:Name="Hinzufügen" Style="{StaticResource Haupt}" HorizontalAlignment="Left" Margin="0,6,0,0" Click="HinzufügenGeklickt" Visibility="Collapsed"/>

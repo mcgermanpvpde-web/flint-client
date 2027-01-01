@@ -86,7 +86,8 @@ public partial class Hauptfenster : Window
     /// <summary>Bereich der Profilseite, siehe Core.Inhalte</summary>
     string bereich = "flint";
     string gruppe = "";
-    readonly Dictionary<string, Dictionary<(Source, string), Mod>> updates = [];
+    /// <summary>Je Profil und Ordner: zu welcher Datei es etwas Neueres gibt</summary>
+    Dictionary<string, Dictionary<string, Mod>> updates = []; DateTime gefragt;
 
     bool Installiert => P != null && core.Installed(P.Id);
     Source? Anbieter => TModrinth.IsChecked == true ? Source.Modrinth : TCurse.IsChecked == true ? Source.CurseForge : null;
@@ -575,7 +576,7 @@ public partial class Hauptfenster : Window
         ModOrdner.Visibility = b != "flint" && anbieter == null ? Visibility.Visible : Visibility.Collapsed;
         ModSucheHinweis.Text = anbieter == null ? "Suchen" : $"Suchen für {p.V.Id}" + (b == "mods" ? $" mit {LoaderName(p.Loader)}" : "");
         var gesperrt = anbieter == Source.CurseForge && !core.HasCurseKey && !ohneLoader;
-        Mehr.Visibility = Hinzufügen.Visibility = Visibility.Collapsed;
+        Mehr.Visibility = Hinzufügen.Visibility = Visibility.Collapsed; ZeigeUpdates(p, false);
         ModHinweis.Text = ohneLoader ? "Dieses Profil hat keinen Mod-Loader, deshalb laufen darin keine Mods." + (p.V.Loaders.Length > 1 ? " Oben beim Namen kannst du einen auswählen." : "") : gesperrt ? OhneSchlüssel : "";
         if (anbieter != null || ohneLoader) Kacheln.ItemsSource = null;
         if (anbieter == null || ohneLoader || gesperrt) ModListe.ItemsSource = null;
@@ -588,7 +589,7 @@ public partial class Hauptfenster : Window
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or AggregateException) { if (lauf == suchlauf) ModHinweis.Text = "Der Ordner lässt sich gerade nicht lesen: " + e.Message; return; }
         if (lauf != suchlauf) return; // inzwischen etwas anderes gewählt
         var liste = alles.Where(x => x.X.Name.Contains(ModSuche.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-        void Fülle() { var neu = updates.GetValueOrDefault(p.Id); Kacheln.ItemsSource = liste.Select(x => new Kachel(x.X, x.Bild, x.X.Mod is { } m ? neu?.GetValueOrDefault(m.Key) : null)).ToList(); }
+        void Fülle() { var neu = updates.GetValueOrDefault(p.Id + "/" + Updateordner(b)); Kacheln.ItemsSource = liste.Select(x => new Kachel(x.X, x.Bild, neu?.GetValueOrDefault(Core.OhneAus(x.X.Pfad)))).ToList(); ZeigeUpdates(p, true); }
         Fülle();
         if (alles.Count == 0 && art != null && core.Installed(p.Id)) { Hinzufügen.Content = art switch { Art.Mods => "Mods hinzufügen", Art.Resourcepacks => "Texturen hinzufügen", _ => "Shader hinzufügen" }; Hinzufügen.Visibility = Visibility.Visible; }
         if (liste.Count == 0) ModHinweis.Text = alles.Count > 0 ? "Dazu gibt es hier nichts." : !core.Installed(p.Id) ? beschäftigt ? "Das Profil wird gerade eingerichtet …" : "Dieses Profil ist noch nicht installiert." : b switch
@@ -600,9 +601,10 @@ public partial class Hauptfenster : Window
             "datapacks" => "Noch keine Datenpakete. Sie gehören immer zu einer Welt: Lege sie dort in den Ordner „datapacks“.",
             "saves" => "Noch keine Welten.", "screenshots" => "Noch keine Screenshots. Im Spiel machst du sie mit F2.", _ => "Noch keine Protokolle. Sie entstehen beim Spielen.",
         };
-        if (b is not ("mods" or "flint") || updates.ContainsKey(p.Id) || beschäftigt || alles.Count == 0) return;
-        updates[p.Id] = await core.Updates(p);
-        if (lauf == suchlauf && updates.TryGetValue(p.Id, out var u) && u.Count > 0) Fülle();
+        if (DateTime.UtcNow - gefragt > TimeSpan.FromHours(1)) { updates = []; gefragt = DateTime.UtcNow; }
+        if (Updateordner(b) is not { Length: > 0 } ordner || updates.ContainsKey(p.Id + "/" + ordner) || beschäftigt) return;
+        var merk = updates; var u = merk[p.Id + "/" + ordner] = await core.Updates(p, ordner); // hat sich inzwischen etwas geändert, ist updates schon ein neues
+        if (lauf == suchlauf && u.Count > 0) Fülle();
     }
 
     async Task ZeigeTreffer(Profil p, Source a, Art art, int lauf, bool weiter)
@@ -662,8 +664,6 @@ public partial class Hauptfenster : Window
         if (await Arbeite(async () => { if (x.Mod is { } m) await core.RemoveMod(p, m, Fortschritt); else Core.Wirf(x); })) Meldung.Text = $"{x.Name} ist entfernt.";
     }
 
-    void EinenAktualisieren(object s, RoutedEventArgs e) => Tausche(X(s), ((Kachel)((Button)s).Tag).Neuer!);
-
     async void Tausche(Inhalt x, Mod neu)
     {
         var p = P!; var hinweis = "";
@@ -720,12 +720,12 @@ public partial class Hauptfenster : Window
         Aktiv(false);
         try { await tun(); return true; }
         catch (Exception e) { Meldung.Text = "Das hat nicht geklappt: " + e.Message; return false; }
-        finally { updates.Clear(); LiesProfile(); Aktiv(true); if (PListe.IsVisible) ZeigeProfile(); if (PProfil.IsVisible) { ZeigeKopf(); ZeigeInhalt(); } }
+        finally { updates = []; LiesProfile(); Aktiv(true); if (PListe.IsVisible) ZeigeProfile(); if (PProfil.IsVisible) { ZeigeKopf(); ZeigeInhalt(); } }
     }
 
     IProgress<string> Fortschritt => new Progress<string>(t => { if (beschäftigt) Meldung.Text = t; }); // späte Meldungen nach dem Ende verwerfen
 
-    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.Install(p, ram, Fortschritt))) Meldung.Text = hinweis != "" ? hinweis : $"Alle Mods in {p.Name} sind auf dem neuesten Stand."; }
+    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.MitSicherung(p, [], () => core.Install(p, ram, Fortschritt)))) Meldung.Text = hinweis != "" ? hinweis : $"Mod-Loader und Mods in {p.Name} sind neu eingerichtet."; }
 
     /// <summary>Ein laufender Launcher überschreibt seine Profildatei beim Beenden. Dann bitten wir ihn zu schließen und versuchen es danach noch einmal.</summary>
     bool LauncherZu(Action nochmal)
