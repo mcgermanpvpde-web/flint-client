@@ -180,7 +180,7 @@ public partial class Hauptfenster : Window
         foreach (var x in new[] { PListe, PProfil }) Sichtbar(x, nr == 1 && ansicht == x);
         var dialog = nr == 1 && ansicht == Dialog;
         VersionsRaum.Height = Math.Clamp(ActualHeight - 400, 200, 350); PaketRaum.Height = VersionsRaum.Height + 30;
-        Sichtbar(POptionen, nr == 2); Sichtbar(PGarderobe, nr == 3); Sichtbar(Umdrehen, nr == 3); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
+        Sichtbar(POptionen, nr == 2); Sichtbar(PGarderobe, nr == 3); Sichtbar(Drehknopf, nr == 3); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
         Lava.Visibility = PProfil.Visibility == Visibility.Visible && !liste ? Visibility.Hidden : Visibility.Visible; // dort sitzt der Knopf oben beim Namen
         Bühne.Streifen = nr == 3 ? ActualWidth < 1200 ? 330 : 400 : 262; // in der Garderobe brauchen Flügel und Haustier Platz
         Blatt.Margin = new(nr == 1 && ActualWidth < 1200 ? 0 : Bühne.Streifen, 74, 0, 86);
