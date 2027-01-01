@@ -1,6 +1,8 @@
 """Zeichnet Umhänge, Flügel und Haustiere und schreibt sie nach agent/src/main/resources/flint/kosmetik.txt. Launcher und Spiel lesen dieselbe Datei.
 Aufruf: python -I dev/kosmetik.py [vorschau.png]"""
-import math, os, sys
+import base64, json, math, os, struct, sys, zlib
+
+HIER = os.path.dirname(os.path.abspath(__file__))
 
 def zufall(x, y, s=0):
     h = (x * 374761393 + y * 668265263 + s * 1274126177) & 0xffffffff
@@ -22,37 +24,45 @@ def bild(zeilen, farben, grund):
     """Muster aus Buchstaben, Punkt = Grundfarbe"""
     return lambda x, y: farben.get(zeilen[y][x]) and f(farben[zeilen[y][x]]) or grund(x, y)
 
-# ---- Umhänge: 10 breit, 16 hoch ----
+# ---- Umhänge: 10 breit, 16 hoch. t läuft in BILDER Schritten von 0 bis 1 und dann wieder von vorn, am Ende muss also alles wie am Anfang aussehen ----
 
-def flamme(x, y):
-    hoch = [6, 9, 7, 11, 13, 12, 9, 11, 7, 5][x]; d = y - (16 - hoch)
+BILDER = 16
+
+def welle(t, versatz=0): return math.sin(2 * math.pi * (t + versatz))
+
+def flamme(x, y, t):
+    hoch = [6, 9, 7, 11, 13, 12, 9, 11, 7, 5][x] + 1.3 * welle(t, x * .37) + .9 * welle(2 * t, x * .61); d = y - (16 - hoch)
+    if d < 0 and x % 3 == 1 and y == int(12 - 14 * ((t + x * .29) % 1)): return f('ff8a3a') # Funken steigen auf
     if d < 0: return misch(f('1d1715'), f('2b201c'), y / 15 + zufall(x, y) * .2)
     return verlauf([(0, f('a82a12')), (.3, f('f2622e')), (.65, f('ffa24d')), (1, f('ffe08a'))], d / hoch)
 
-def nacht(x, y):
+def nacht(x, y, t):
     if (x - 6.5) ** 2 + (y - 3.5) ** 2 < 5.5 and (x - 7.7) ** 2 + (y - 2.7) ** 2 > 3.6: return f('fff1c2')
     if y > 11 + 1.6 * math.sin(x * .9): return f('0a0f1f')
-    return f('dfe8ff') if zufall(x, y, 4) > .93 else misch(f('101a3a'), f('34427c'), y / 13)
+    himmel = misch(f('101a3a'), f('34427c'), y / 13)
+    return misch(himmel, f('dfe8ff'), .6 + .4 * welle(t, zufall(x, y, 5))) if zufall(x, y, 4) > .93 else himmel
 
-def galaxie(x, y):
-    a = math.atan2(y - 7.5, (x - 4.5) * 1.3); r = math.hypot(y - 7.5, (x - 4.5) * 1.3)
+def galaxie(x, y, t):
+    a = math.atan2(y - 7.5, (x - 4.5) * 1.3) - math.pi * t; r = math.hypot(y - 7.5, (x - 4.5) * 1.3)
     if r < 1.3: return f('fff3e0')
-    arm = (.5 + .5 * math.cos(2 * a - r * .9)) * max(0, 1 - r / 10)
-    if zufall(x, y, 9) > .94: return f('ffffff')
-    return verlauf([(0, f('140a2e')), (.35, f('4a1f8a')), (.65, f('b04ad0')), (1, f('ff9fe0'))], arm + zufall(x, y) * .12)
+    arm = (.5 + .5 * math.cos(2 * a - r * .9)) * max(0, 1 - r / 10); farbe = verlauf([(0, f('140a2e')), (.35, f('4a1f8a')), (.65, f('b04ad0')), (1, f('ff9fe0'))], arm + zufall(x, y) * .12)
+    return misch(farbe, f('ffffff'), .65 + .35 * welle(t, zufall(x, y, 3))) if zufall(x, y, 9) > .94 else farbe
 
-def ozean(x, y):
-    w = y + 1.3 * math.sin(x * .75 + y * .25); z = w % 4
+def ozean(x, y, t):
+    w = y + 1.3 * math.sin(x * .75 + y * .25) - 4 * t; z = w % 4
     return f('e9fbff') if z < .8 and y > 1 else misch(verlauf([(0, f('5fd4e8')), (.5, f('1f86c4')), (1, f('0c2f6b'))], y / 15), f('ffffff'), .12 * (z < 1.8))
 
-def lava(x, y):
-    riss = abs(math.sin(x * .62 + math.sin(y * .5) * 1.5) + .5 * math.sin(y * .75 + x * .3))
-    if riss < .2: return f('ffe27a')
-    if riss < .48: return f('ff8a1f')
-    return f('8c2410') if riss < .68 else misch(f('1c1416'), f('3a2a2c'), zufall(x, y))
+def lava(x, y, t):
+    riss = abs(math.sin(x * .62 + math.sin(y * .5) * 1.5 + .35 * welle(t)) + .5 * math.sin(y * .75 + x * .3 - 2 * math.pi * t)); glut = .05 * welle(t, y * .04)
+    if riss < .2 + glut: return f('ffe27a')
+    if riss < .48 + glut: return f('ff8a1f')
+    return f('8c2410') if riss < .68 + glut else misch(f('1c1416'), f('3a2a2c'), zufall(x, y))
 
-KIRSCHE = ['..........', '.r......b.', 'rpr....bb.', '.r.b..bb..', '...bbbb...', '....bb.r..', '.r..b.rpr.', 'rpr.bb.r..', '.r.bb.....', '..bb......', '..b..r....', '..b.rpr...', '..b..r..w.', '........w.', '.w........', '....w.....']
-kirsche = bild(KIRSCHE, dict(r='ffffff', p='ff6fa5', b='6b4030', w='ffe3ee'), lambda x, y: misch(f('ffb3cf'), f('f38ab4'), y / 15))
+KIRSCHE = ['..........', '.r......b.', 'rpr....bb.', '.r.b..bb..', '...bbbb...', '....bb.r..', '.r..b.rpr.', 'rpr.bb.r..', '.r.bb.....', '..bb......', '..b..r....', '..b.rpr...', '..b..r....', '..........', '..........', '..........']
+def kirsche(x, y, t):
+    for n, (sx, sy) in enumerate(((1, 3), (4, 12), (6, 7), (8, 0), (9, 10))): # Blütenblätter fallen
+        if y == int(sy + 16 * t) % 16 and x == round(sx + .9 * welle(t, n * .3)) % 10: return f('fff4f9')
+    return bild(KIRSCHE, dict(r='ffffff', p='ff6fa5', b='6b4030'), lambda x, y: misch(f('ffb3cf'), f('f38ab4'), y / 15))(x, y)
 
 def eis(x, y):
     k = (x + y) % 7, (x - y) % 5
@@ -66,7 +76,8 @@ krone = bild(KRONE, dict(g='d9a520', y='ffd75e', r='3fa7ff', w='f4f0e8', k='2a25
 OTTER = ['..........', '.h......h.', '.hhhhhhhh.', 'hhhhhhhhhh', 'hkhhhhhhkh', 'hkhhwwhhkh', 'hhwwnnwwhh', 'hwwwnnwwwh', '.wwwwwwww.', '..hwwwwh..', '..........', 'b..b...b..', 'bbbbb.bbbb', 'bcbbbbbcbb', 'bbbcbbbbbb', 'bbbbbbcbbb']
 otter = bild(OTTER, dict(h='8a5a38', k='1c120c', w='ecd2ae', n='2b1a12', b='3fa0cf', c='8fd6f0'), lambda x, y: misch(f('f7c978'), f('f08f5a'), y / 11))
 
-UMHÄNGE = [('flamme', 'Flamme', flamme), ('nacht', 'Mondnacht', nacht), ('galaxie', 'Galaxie', galaxie), ('ozean', 'Ozean', ozean), ('lava', 'Lava', lava), ('kirsche', 'Kirschblüte', kirsche), ('eis', 'Eis', eis), ('regenbogen', 'Regenbogen', regenbogen), ('krone', 'König', krone), ('otter', 'Otter', otter)]
+# Zahl am Ende: Bilder in der Sekunde. Ohne Zahl bleibt das Muster ruhig, der Stoff weht trotzdem.
+UMHÄNGE = [('flamme', 'Flamme', flamme, 9), ('nacht', 'Mondnacht', nacht, 6), ('galaxie', 'Galaxie', galaxie, 5), ('ozean', 'Ozean', ozean, 7), ('lava', 'Lava', lava, 5), ('kirsche', 'Kirschblüte', kirsche, 5), ('eis', 'Eis', eis), ('regenbogen', 'Regenbogen', regenbogen), ('krone', 'König', krone), ('otter', 'Otter', otter)]
 
 # ---- Flügel: 16 breit, 18 hoch, x = 0 am Rücken, zeigt nach außen ----
 
@@ -139,20 +150,72 @@ TIERE = [
         ('fluegelR', (-1, 8, -1), [(-7, 8, -2.5, 6, .3, 3.6, 'e6f6ff')]), ('fluegelL', (1, 8, -1), [(1, 8, -2.5, 6, .3, 3.6, 'e6f6ff')])]),
 ]
 
+# ---- Der Otter: das Blockbench-Modell von Nocsy und Joshua aus launcher/otter.json, Punkt für Punkt ----
+
+def png(daten):
+    """Liest ein PNG mit 8 Bit RGBA ohne Zeilensprung: (x, y) -> Farbe oder None"""
+    i, roh = 8, b''
+    while i < len(daten):
+        n, art = struct.unpack('>I4s', daten[i:i + 8]); stück = daten[i + 8:i + 8 + n]; i += 12 + n
+        if art == b'IHDR': b, h, *rest = struct.unpack('>IIBBBBB', stück); assert rest == [8, 6, 0, 0, 0]
+        elif art == b'IDAT': roh += stück
+    roh, zeilen, davor = zlib.decompress(roh), [], bytes(4 * b)
+    for y in range(h):
+        wie, z = roh[y * (4 * b + 1)], bytearray(roh[y * (4 * b + 1) + 1:(y + 1) * (4 * b + 1)])
+        for k in range(4 * b):
+            l, o, lo = z[k - 4] if k > 3 else 0, davor[k], davor[k - 4] if k > 3 else 0
+            z[k] = z[k] + [0, l, o, (l + o) // 2, min((l, o, lo), key=lambda c: abs(l + o - lo - c))][wie] & 255
+        zeilen.append(z); davor = z
+    return lambda x, y: tuple(zeilen[y][4 * x:4 * x + 3]) if zeilen[y][4 * x + 3] > 127 else None
+
+# Ecke links oben, nach rechts, nach unten, je als Anteil des Quaders. Wie Szene.Seiten im Launcher.
+SEITEN = dict(south=((0, 1, 1), (1, 0, 0), (0, -1, 0)), north=((1, 1, 0), (-1, 0, 0), (0, -1, 0)), east=((1, 1, 1), (0, 0, -1), (0, -1, 0)), west=((0, 1, 0), (0, 0, 1), (0, -1, 0)), up=((0, 1, 0), (1, 0, 0), (0, 0, 1)), down=((0, 0, 1), (1, 0, 0), (0, 0, -1)))
+
+def blockbench(datei, namen):
+    """Teile wie bei TIERE, aber statt Quadern Flächen: (Ecke, ein Punkt nach rechts, ein Punkt nach unten, Zeilen mit Farben)"""
+    with open(datei, encoding='utf-8') as d: j = json.load(d)
+    farbe = png(base64.b64decode(j['textures'][0]['source'].split(',')[1])); quader = {e['uuid']: e for e in j['elements']}; teile = {}
+    def dreh(p, um, w, ort):
+        p = [a - b * ort for a, b in zip(p, um)]
+        for i in range(3):
+            a, b, s, c = (i + 1) % 3, (i + 2) % 3, math.sin(math.radians(w[i])), math.cos(math.radians(w[i])); p[a], p[b] = p[a] * c - p[b] * s, p[a] * s + p[b] * c
+        return [a + b * ort for a, b in zip(p, um)]
+    def gehe(n, teil, eltern):
+        e = quader[n] if isinstance(n, str) else n; kette = ([(e['origin'], e['rotation'])] if 'rotation' in e else []) + eltern
+        if e is n:
+            if n['name'] == 'hitbox': return
+            if n['name'] in namen: teil = namen[n['name']]; teile[teil] = (teil, tuple(n['origin']), [])
+            for kind in n['children']: gehe(kind, teil, kette)
+            return
+        dick = e.get('inflate', 0); von = [v - dick for v in e['from']]; g = [b + dick - v for b, v in zip(e['to'], von)]
+        for seite, (o, u, v) in SEITEN.items():
+            flach = [max(a, .02) for a in g] # Blätter ohne Dicke: Vorder- und Rückseite dürfen nicht aufeinander liegen
+            if (fläche := e['faces'][seite]).get('texture') is None or any(g[i] == 0 for i in range(3) if u[i] or v[i]): continue
+            x0, y0, x1, y1 = map(round, fläche['uv']); b, h = abs(x1 - x0), abs(y1 - y0); assert b and h and 'rotation' not in fläche
+            p, rechts, runter = ([a * m / t for a, m in zip(k, flach)] for k, t in ((o, 1), (u, b), (v, h))); p = [a + w for a, w in zip(p, von)]
+            for um, w in kette: p, rechts, runter = dreh(p, um, w, 1), dreh(rechts, um, w, 0), dreh(runter, um, w, 0)
+            zeilen = [[farbe(x0 + x if x1 > x0 else x0 - 1 - x, y0 + y if y1 > y0 else y0 - 1 - y) for x in range(b)] for y in range(h)]
+            if any(map(any, zeilen)): teile[teil][2].append((p, rechts, runter, zeilen))
+    for n in j['outliner']: gehe(n, None, [])
+    return list(teile.values())
+
+OTTERTEILE = dict(body='rumpf', h_head='kopf', tail='schwanz', front_leg_left='beinVR', front_leg_right='beinVL', back_leg_left='beinHR', back_leg_right='beinHL') # im Modell ist links bei -x, bei Flint rechts
+
 def main():
     hex_ = lambda c: '-' if c is None else '%02x%02x%02x' % c; z = ['# Erzeugt von dev/kosmetik.py, dort ändern']
-    for art, liste, b, h in (('umhang', UMHÄNGE, 10, 16), ('fluegel', FLÜGEL, 16, 18)):
-        for id_, name, male in liste: z += ['', f'{art} {id_} {name}'] + [' '.join(hex_(male(x, y)) for x in range(b)) for y in range(h)]
-    n = lambda v: ('%.3f' % v).rstrip('0').rstrip('.')
-    for id_, name, gang, teile in TIERE:
+    for id_, name, male, *tempo in UMHÄNGE: z += ['', f'umhang {id_} {name} {(tempo or [1])[0]}'] + [' '.join(hex_(male(x, y, *wann)) for x in range(10)) for wann in ([(n / BILDER,) for n in range(BILDER)] if tempo else [()]) for y in range(16)]
+    for id_, name, male in FLÜGEL: z += ['', f'fluegel {id_} {name}'] + [' '.join(hex_(male(x, y)) for x in range(16)) for y in range(18)]
+    n = lambda v: ('%.3f' % (round(v, 3) + 0.)).rstrip('0').rstrip('.')
+    for id_, name, gang, teile in [('otter', 'Otter', 'laeuft', blockbench(os.path.join(HIER, '..', 'launcher', 'otter.json'), OTTERTEILE))] + TIERE:
         z += ['', f'haustier {id_} {name} {gang}']
-        for teil, punkt, quader in teile: z += [f'teil {teil} ' + ' '.join(map(n, punkt))] + ['quader ' + ' '.join(map(n, q[:6])) + ' ' + q[6] for q in quader]
-    ziel = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'agent', 'src', 'main', 'resources', 'flint', 'kosmetik.txt')
+        for teil, punkt, formen in teile: z += [f'teil {teil} ' + ' '.join(map(n, punkt))] + [
+            'quader ' + ' '.join(map(n, q[:6])) + ' ' + q[6] if len(q) == 7 else 'flaeche ' + ' '.join(n(v) for w in q[:3] for v in w) + f' {len(q[3][0])} ' + ' '.join(hex_(c) for r in q[3] for c in r) for q in formen]
+    ziel = os.path.join(HIER, '..', 'agent', 'src', 'main', 'resources', 'flint', 'kosmetik.txt')
     with open(ziel, 'w', encoding='utf-8', newline='\n') as d: d.write('\n'.join(z) + '\n')
     if len(sys.argv) > 1:
         from PIL import Image
         g = 12; b = Image.new('RGB', (11 * 10 * g, (17 + 19) * g + 10), (48, 52, 56))
-        for i, (_, _, m) in enumerate(UMHÄNGE): [b.paste(m(x, y), ((i * 11 + x) * g, y * g, (i * 11 + x + 1) * g, (y + 1) * g)) for x in range(10) for y in range(16)]
+        for i, (_, _, m, *t) in enumerate(UMHÄNGE): [b.paste(m(x, y, *[0] * len(t)), ((i * 11 + x) * g, y * g, (i * 11 + x + 1) * g, (y + 1) * g)) for x in range(10) for y in range(16)]
         for i, (_, _, m) in enumerate(FLÜGEL): [b.paste(m(x, y), ((i * 18 + x) * g, (17 + y) * g, (i * 18 + x + 1) * g, (18 + y) * g)) for x in range(16) for y in range(18) if m(x, y)]
         b.save(sys.argv[1])
 

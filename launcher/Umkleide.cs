@@ -27,7 +27,7 @@ public partial class Hauptfenster
     {
         Stück? Hat(string art) => Stück.Alle.Find(s => s.Art == art && s.Id == wahl[art]);
         var vomKonto = kleidung?.Umhänge.Find(u => u.An) is { } u && umhänge.TryGetValue(u.Bild, out var f) ? f : null;
-        Bühne.ZeigeKleider(Hat("umhang")?.Zeilen ?? vomKonto, Hat("fluegel"), Hat("haustier"));
+        var meiner = Hat("umhang"); Bühne.ZeigeKleider(meiner?.Zeilen ?? vomKonto, meiner?.Tempo ?? 0, Hat("fluegel"), Hat("haustier"));
         if (!läuft) Bühne.Bewege(0);
     }
 

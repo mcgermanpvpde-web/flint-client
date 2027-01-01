@@ -24,9 +24,10 @@ public sealed class Szene : Grid
     readonly PointLight glut = new(Colors.Orange, Feuer + new Vector3D(.5, 1.5, 2.4)) { Range = 12, ConstantAttenuation = .6, LinearAttenuation = .12, QuadraticAttenuation = .05 };
     readonly ImageBrush flamme = Pinsel(), portal = Pinsel();
     readonly Model3DGroup figur = new(), kleider = new(), tier = new();
-    readonly AxisAngleRotation3D dreh = new(new(0, 1, 0), 24), weht = new(new(1, 0, 0), 0), flugR = new(new(0, 1, 0), 0), flugL = new(new(0, 1, 0), 0), tierKopf = new(new(0, 1, 0), 0), tierSchwanz = new(new(0, 1, 0), 0), tierR = new(new(0, 0, 1), 0), tierL = new(new(0, 0, 1), 0);
+    readonly AxisAngleRotation3D dreh = new(new(0, 1, 0), 24), flugR = new(new(0, 1, 0), 0), flugL = new(new(0, 1, 0), 0), tierKopf = new(new(0, 1, 0), 0), tierSchwanz = new(new(0, 1, 0), 0), tierR = new(new(0, 0, 1), 0), tierL = new(new(0, 0, 1), 0);
     readonly TranslateTransform3D tierOrt = new();
     Stück? haustier;
+    Umhang? umhang;
     /// <summary>Die Figur zeigt ihren Rücken, dort sitzen Umhang und Flügel.</summary>
     public bool Hinten;
     /// <summary>So viel Platz bleibt links neben der großen Glasfläche.</summary>
@@ -96,11 +97,13 @@ public sealed class Szene : Grid
         armR.Angle = Math.Sin(zeit * 1.2) * 3; armL.Angle = -armR.Angle;
         dreh.Angle += ((Hinten && seite == 4 ? 200 : 24) - dreh.Angle) * nah; if (Hinten && seite == 4) kopfY.Angle = Math.Clamp(-kopfY.Angle, -30, 30);
         double S(double tempo) => Math.Sin(zeit * tempo * 2 * Math.PI);
-        weht.Angle = 7 + 2 * S(.32); flugR.Angle = 34 + 11 * S(.42); flugL.Angle = -flugR.Angle; // wie in Kosmetik.java
-        if (haustier is not { } t) return;
-        tierKopf.Angle = 12 * S(.13); tierSchwanz.Angle = 14 * S(.45);
-        tierR.Angle = -(t.Id == "biene" ? 28 * S(9) : t.Id == "geist" ? 14 * S(.7) : t.Fliegt ? 8 + 32 * S(1.5) : 8 + 3 * S(.5)); tierL.Angle = -tierR.Angle;
-        tierOrt.OffsetX = Spieler.X + .78; tierOrt.OffsetY = Spieler.Y + (t.Fliegt ? .75 + .07 * S(.33) : 0); tierOrt.OffsetZ = Spieler.Z + .75;
+        umhang?.Wehe(zeit); flugR.Angle = 34 + 11 * S(.42); flugL.Angle = -flugR.Angle; // wie in Kosmetik.java
+        if (haustier is { } t)
+        {
+            tierKopf.Angle = 12 * S(.13); tierSchwanz.Angle = 14 * S(.45);
+            tierR.Angle = -(t.Id == "biene" ? 28 * S(9) : t.Id == "geist" ? 14 * S(.7) : t.Fliegt ? 8 + 32 * S(1.5) : 8 + 3 * S(.5)); tierL.Angle = -tierR.Angle;
+            tierOrt.OffsetX = Spieler.X + .78; tierOrt.OffsetY = Spieler.Y + (t.Fliegt ? .75 + .07 * S(.33) : 0); tierOrt.OffsetZ = Spieler.Z + .75;
+        }
         flamme.ImageSource = flammen[(int)(zeit * 10) % flammen.Length]; portal.ImageSource = wirbel[(int)(zeit * 20) % wirbel.Length];
         var hell = .92 + .08 * Math.Sin(zeit * 11) * Math.Sin(zeit * 7.3);
         glut.Color = Color.FromRgb((byte)(255 * hell), (byte)(138 * hell), (byte)(56 * hell));
@@ -251,13 +254,13 @@ public sealed class Szene : Grid
         T(-4 - arm, 12, -2, arm, 12, 4, 40, 32, rechts, .25); T(4, 12, -2, arm, 12, 4, 48, 48, links, .25);
     }
 
-    /// <summary>Zieht der Figur Umhang und Flügel an und stellt das Haustier daneben. umhang: 16 Zeilen mit 10 Farben, von Flint oder vom Konto.</summary>
-    public void ZeigeKleider(List<int[]>? umhang, Stück? flügel, Stück? t)
+    /// <summary>Zieht der Figur Umhang und Flügel an und stellt das Haustier daneben. umhang: je Bild 16 Zeilen mit 10 Farben, von Flint oder vom Konto.</summary>
+    public void ZeigeKleider(List<int[]>? stoff, double tempo, Stück? flügel, Stück? t)
     {
         kleider.Children.Clear(); tier.Children.Clear(); haustier = t;
-        if (umhang != null) kleider.Children.Add(Schneider.Gewebe(umhang, true, new Transform3DGroup { Children = { new RotateTransform3D(weht), new TranslateTransform3D(0, 0, 2.1) } }));
+        umhang = stoff == null ? null : new(stoff, tempo); if (umhang != null) kleider.Children.Add(umhang.Modell);
         if (flügel != null) foreach (var s in new[] { 1, -1 })
-            kleider.Children.Add(Schneider.Gewebe(flügel.Zeilen, false, new Transform3DGroup { Children = { new ScaleTransform3D(.95 * s, .95, .95), new RotateTransform3D(new AxisAngleRotation3D(new(0, 0, 1), -7 * s)), new RotateTransform3D(s > 0 ? flugL : flugR), new TranslateTransform3D(s * .6, 2.5, umhang != null ? 3.6 : 2.5) } }));
+            kleider.Children.Add(Schneider.Gewebe(flügel.Zeilen, new Transform3DGroup { Children = { new ScaleTransform3D(.95 * s, .95, .95), new RotateTransform3D(new AxisAngleRotation3D(new(0, 0, 1), -7 * s)), new RotateTransform3D(s > 0 ? flugL : flugR), new TranslateTransform3D(s * .6, 2.5, umhang != null ? 3.6 : 2.5) } }));
         if (t != null) tier.Children.Add(Schneider.Tier(t, n => n switch { "kopf" => new RotateTransform3D(tierKopf), "schwanz" => new RotateTransform3D(tierSchwanz), "fluegelR" => new RotateTransform3D(tierR), "fluegelL" => new RotateTransform3D(tierL), _ => null }));
     }
 

@@ -16,9 +16,11 @@ public sealed class Stück
     public static readonly string[] Arten = ["umhang", "fluegel", "haustier"];
     public string Art = "", Id = "", Name = "";
     public bool Fliegt;
-    /// <summary>Umhang und Flügel: Farben zeilenweise, -1 = leer</summary>
+    /// <summary>Umhang: Bilder in der Sekunde</summary>
+    public double Tempo;
+    /// <summary>Umhang und Flügel: Farben zeilenweise, -1 = leer. Beim Umhang folgt nach je 16 Zeilen das nächste Bild.</summary>
     public List<int[]> Zeilen = [];
-    public List<(string Name, Point3D Punkt, List<(double[] Maß, int Farbe)> Quader)> Teile = [];
+    public List<(string Name, Point3D Punkt, List<(double[] Maß, int Farbe)> Quader, List<(Point3D E, Vector3D U, Vector3D V, int Farbe)> Flächen)> Teile = [];
 
     static List<Stück>? alle;
     public static List<Stück> Alle => alle ??= Lies();
@@ -31,9 +33,14 @@ public sealed class Stück
         {
             if (zeile == "" || zeile[0] == '#') continue;
             var w = zeile.Split(' ');
-            if (Arten.Contains(w[0])) r.Add(new() { Art = w[0], Id = w[1], Name = w[2], Fliegt = w.Length > 3 && w[3] == "fliegt" });
-            else if (w[0] == "teil") r[^1].Teile.Add((w[1], new(Z(w[2]), Z(w[3]), Z(w[4])), []));
+            if (Arten.Contains(w[0])) r.Add(new() { Art = w[0], Id = w[1], Name = w[2], Fliegt = w.Length > 3 && w[3] == "fliegt", Tempo = w[0] == "umhang" ? Z(w[3]) : 0 });
+            else if (w[0] == "teil") r[^1].Teile.Add((w[1], new(Z(w[2]), Z(w[3]), Z(w[4])), [], []));
             else if (w[0] == "quader") r[^1].Teile[^1].Quader.Add(([.. w[1..7].Select(Z)], F(w[7])));
+            else if (w[0] == "flaeche")
+            {
+                Vector3D V(int i) => new(Z(w[i]), Z(w[i + 1]), Z(w[i + 2])); var (e, u, v, b) = ((Point3D)V(1), V(4), V(7), int.Parse(w[10]));
+                for (var i = 11; i < w.Length; i++) if (F(w[i]) is >= 0 and var f) r[^1].Teile[^1].Flächen.Add((e + u * ((i - 11) % b) + v * ((i - 11) / b), u, v, f));
+            }
             else r[^1].Zeilen.Add([.. w.Select(F)]);
         }
         return r;
@@ -145,21 +152,26 @@ public static class Schneider
         }
     }
 
-    static int Dunkler(int f, double k) => (int)((f >> 16 & 255) * k) << 16 | (int)((f >> 8 & 255) * k) << 8 | (int)((f & 255) * k);
+    public static int Dunkler(int f, double k) => (int)((f >> 16 & 255) * k) << 16 | (int)((f >> 8 & 255) * k) << 8 | (int)((f & 255) * k);
 
-    /// <summary>Umhang oder ein Flügel in den Koordinaten von Minecrafts Spielermodell: y nach unten, hinten ist +z, siehe grid() in Kosmetik.java.</summary>
-    public static GeometryModel3D Gewebe(List<int[]> zeilen, bool umhang, Transform3D wie)
+    /// <summary>Die Flächen von Umhang oder Flügel in den Koordinaten von Minecrafts Spielermodell: y nach unten, hinten ist +z, siehe grid() in Kosmetik.java. X und Y sagen, welche Farbe gilt, K wie hell.</summary>
+    public static IEnumerable<(Point3D E, Vector3D U, Vector3D V, Vector3D N, int X, int Y, double K)> Flächen(List<int[]> zeilen, bool umhang)
     {
-        var s = new Stoff(); double dick = umhang ? .8 : .6; int b = zeilen[0].Length, h = zeilen.Count;
+        double dick = umhang ? .8 : .6; int b = zeilen[0].Length, h = umhang ? Umhang.Hoch : zeilen.Count; Vector3D X = new(1, 0, 0), Y = new(0, 1, 0), Z = new(0, 0, dick);
         bool Leer(int x, int y) => x < 0 || y < 0 || x >= b || y >= h || zeilen[y][x] < 0;
         for (var y = 0; y < h; y++) for (var x = 0; x < b; x++)
         {
             if (Leer(x, y)) continue;
-            int f = zeilen[y][x], rand = Dunkler(f, .8); double l = umhang ? 4 - x : x, o = umhang ? y : y - 5; Vector3D X = new(1, 0, 0), Y = new(0, 1, 0), Z = new(0, 0, dick); int links = umhang ? x + 1 : x - 1, rechts = umhang ? x - 1 : x + 1;
-            s.Fläche(new(l, o, dick), X, Y, Z, f); s.Fläche(new(l, o, 0), X, Y, -Z, umhang ? Dunkler(f, .55) : f);
-            if (Leer(links, y)) s.Fläche(new(l, o, 0), Y, Z, -X, rand); if (Leer(rechts, y)) s.Fläche(new(l + 1, o, 0), Y, Z, X, rand);
-            if (Leer(x, y - 1)) s.Fläche(new(l, o, 0), X, Z, -Y, rand); if (Leer(x, y + 1)) s.Fläche(new(l, o + 1, 0), X, Z, Y, rand);
+            double l = umhang ? 4 - x : x, o = umhang ? y : y - 5; int links = umhang ? x + 1 : x - 1, rechts = umhang ? x - 1 : x + 1;
+            yield return (new(l, o, dick), X, Y, Z, x, y, 1); yield return (new(l, o, 0), X, Y, -Z, x, y, umhang ? .55 : 1);
+            if (Leer(links, y)) yield return (new(l, o, 0), Y, Z, -X, x, y, .8); if (Leer(rechts, y)) yield return (new(l + 1, o, 0), Y, Z, X, x, y, .8);
+            if (Leer(x, y - 1)) yield return (new(l, o, 0), X, Z, -Y, x, y, .8); if (Leer(x, y + 1)) yield return (new(l, o + 1, 0), X, Z, Y, x, y, .8);
         }
+    }
+
+    public static GeometryModel3D Gewebe(List<int[]> zeilen, Transform3D wie)
+    {
+        var s = new Stoff(); foreach (var (e, u, v, n, x, y, k) in Flächen(zeilen, false)) s.Fläche(e, u, v, n, Dunkler(zeilen[y][x], k));
         return s.Fertig(wie);
     }
 
@@ -167,9 +179,10 @@ public static class Schneider
     public static Model3DGroup Tier(Stück t, Func<string, Transform3D?>? bewegt = null)
     {
         var g = new Model3DGroup { Transform = new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 180)) };
-        foreach (var (name, punkt, quader) in t.Teile)
+        foreach (var (name, punkt, quader, flächen) in t.Teile)
         {
             var s = new Stoff(); foreach (var (m, f) in quader) s.Quader((Point3D)(new Point3D(m[0], m[1], m[2]) - punkt), new(m[3], m[4], m[5]), f);
+            foreach (var (e, u, v, f) in flächen) s.Fläche(e - (Vector3D)punkt, u, v, Vector3D.CrossProduct(v, u), f);
             g.Children.Add(s.Fertig(new Transform3DGroup { Children = { bewegt?.Invoke(name) ?? Transform3D.Identity, new TranslateTransform3D((Vector3D)punkt) } }));
         }
         return g;
@@ -178,7 +191,7 @@ public static class Schneider
     /// <summary>Kleines Bild eines Stücks für die Auswahl</summary>
     public static ImageSource Bildchen(Stück s)
     {
-        if (s.Art == "haustier") return Foto(Tier(s), s.Fliegt && s.Teile.Any(t => t.Name == "fluegelR") ? 20 : 17, new(0, s.Teile.Max(t => t.Quader.Max(q => q.Maß[1] + q.Maß[4])) / 2, 0), 28);
+        if (s.Art == "haustier") return Foto(Tier(s), s.Fliegt && s.Teile.Any(t => t.Name == "fluegelR") ? 20 : 17, new(0, s.Teile.SelectMany(t => t.Quader.Select(q => q.Maß[1] + q.Maß[4]).Concat(t.Flächen.Select(f => f.E.Y))).Max() / 2, 0), 28);
         if (s.Art == "umhang") return Szene.Größer(Szene.Male(10, 16, (x, y) => 255 << 24 | s.Zeilen[y][x]));
         int b = s.Zeilen[0].Length; return Szene.Größer(Szene.Male(2 * b + 2, s.Zeilen.Count, (x, y) => { var i = x < b ? b - 1 - x : x - b - 2; return i < 0 || s.Zeilen[y][i] < 0 ? 0 : 255 << 24 | s.Zeilen[y][i]; }));
     }
@@ -202,5 +215,43 @@ public static class Schneider
         v.Measure(new(150, 150)); v.Arrange(new(0, 0, 150, 150));
         var b = new RenderTargetBitmap(150, 150, 96, 96, PixelFormats.Pbgra32); b.Render(v); b.Freeze();
         return b;
+    }
+}
+
+/// <summary>Ein Umhang, der im Wind weht und dessen Muster sich bewegt, gerechnet wie cloth() in Kosmetik.java.</summary>
+public sealed class Umhang
+{
+    public const int Hoch = 16;
+    public readonly GeometryModel3D Modell;
+    readonly MeshGeometry3D netz; readonly Point3D[] ruhe; readonly Vector3D[] richtung; readonly PointCollection[] bilder; readonly double tempo;
+
+    /// <summary>zeilen: je Bild 16 mit 10 Farben</summary>
+    public Umhang(List<int[]> zeilen, double tempo)
+    {
+        this.tempo = tempo; int n = zeilen.Count / Hoch; var hell = new[] { 1, .55, .8 }; var f = new Szene.Flächen();
+        foreach (var (e, u, v, außen, x, y, k) in Schneider.Flächen(zeilen, true))
+        {
+            var p = new System.Windows.Point((Array.IndexOf(hell, k) * 10 + x + .5) / 30, (y + .5) / Hoch / n); var (a, b) = Vector3D.DotProduct(Vector3D.CrossProduct(v, u), außen) < 0 ? (v, u) : (u, v);
+            f.Fläche(e, a, b, [p, p, p, p]);
+        }
+        netz = f.Fertig().Clone(); ruhe = [.. netz.Positions]; richtung = [.. netz.Normals];
+        bilder = [.. Enumerable.Range(0, n).Select(i => { var c = new PointCollection(netz.TextureCoordinates.Select(p => new System.Windows.Point(p.X, p.Y + (double)i / n))); c.Freeze(); return c; })];
+        var stoff = new DiffuseMaterial(Szene.Pinsel(Szene.Größer(Szene.Male(30, zeilen.Count, (x, y) => 255 << 24 | Schneider.Dunkler(zeilen[y][x % 10], hell[x / 10])))));
+        Modell = new(netz, stoff) { Transform = new TranslateTransform3D(0, 0, 2.1) }; Wehe(0);
+    }
+
+    public void Wehe(double zeit)
+    {
+        static double S(double t) => Math.Sin(t * 2 * Math.PI);
+        var w = Enumerable.Range(0, Hoch).Select(i => Math.Max(0, 7 + 2 * S(zeit * .32) + 4d * i / Hoch * S(zeit * .45 - i * .055)) * Math.PI / 180).ToArray();
+        double[] y = new double[Hoch + 1], z = new double[Hoch + 1], sin = new double[Hoch + 1], cos = new double[Hoch + 1];
+        for (var i = 0; i <= Hoch; i++)
+        {
+            if (i > 0) { y[i] = y[i - 1] + Math.Cos(w[i - 1]); z[i] = z[i - 1] + Math.Sin(w[i - 1]); }
+            (sin[i], cos[i]) = Math.SinCos((w[Math.Max(0, i - 1)] + w[Math.Min(Hoch - 1, i)]) / 2);
+        }
+        netz.Positions = new(ruhe.Select(p => { var i = (int)p.Y; return new Point3D(p.X, y[i] - p.Z * sin[i], z[i] + p.Z * cos[i]); }));
+        netz.Normals = new(richtung.Select((n, k) => { var i = (int)ruhe[k].Y; return new Vector3D(n.X, n.Y * cos[i] - n.Z * sin[i], n.Y * sin[i] + n.Z * cos[i]); }));
+        netz.TextureCoordinates = bilder[(int)(zeit * tempo) % bilder.Length];
     }
 }

@@ -36,7 +36,7 @@ final class Kosmetik {
 
     private static final class Part { String name; float x, y, z; final Mesh mesh = new Mesh(); }
 
-    static final class Thing { String id, name; boolean flies; Mesh mesh; final List<Part> parts = new ArrayList<>(); }
+    static final class Thing { String id, name; boolean flies; Mesh mesh; /** Umhang: Farben je Bild und Bilder in der Sekunde */ int[][] frames; float rate; final List<Part> parts = new ArrayList<>(); }
 
     /** Je Art: Platz 0 ist "nichts" */
     private final List<List<Thing>> all = new ArrayList<>();
@@ -57,10 +57,11 @@ final class Kosmetik {
             for (String l; (l = r.readLine()) != null; ) {
                 String[] s = l.split(" ");
                 int kind = Arrays.asList(ARTEN).indexOf(s[0]);
-                if (kind >= 0) { t = new Thing(); t.id = s[1]; t.name = s[2]; t.flies = s.length > 3 && s[3].equals("fliegt"); all.get(kind).add(t); rows = kind == HAUSTIER ? null : new ArrayList<>(); }
-                else if (l.isEmpty()) { if (rows != null) t.mesh = grid(rows, t); rows = null; }
+                if (kind >= 0) { t = new Thing(); t.id = s[1]; t.name = s[2]; t.flies = s.length > 3 && s[3].equals("fliegt"); all.get(kind).add(t); if (kind == UMHANG) t.rate = Float.parseFloat(s[3]); rows = kind == HAUSTIER ? null : new ArrayList<>(); }
+                else if (l.isEmpty()) { if (rows != null) weave(rows, t); rows = null; }
                 else if (s[0].equals("teil")) { t.parts.add(p = new Part()); p.name = s[1]; p.x = Float.parseFloat(s[2]); p.y = Float.parseFloat(s[3]); p.z = Float.parseFloat(s[4]); }
                 else if (s[0].equals("quader")) { float[] q = new float[6]; for (int i = 0; i < 6; i++) q[i] = Float.parseFloat(s[i + 1]); box(p, q, Integer.parseInt(s[7], 16)); }
+                else if (s[0].equals("flaeche")) face(p, s);
                 else if (rows != null) rows.add(s);
             }
         }
@@ -162,7 +163,10 @@ final class Kosmetik {
         private final int[] chosen = new int[3];
         private boolean elytra;
         private double[] before;
-        private float back, fall, phase;
+        private float back, fall, phase, beat, wind, wag, flap; // Takte zählen mit: Zeit mal Tempo spränge bei jedem Tempowechsel
+        /** Umhang: Winkel jeder Zeile zur Senkrechten, und das daraus gebogene Netz */
+        private final float[] bend = new float[CAPE];
+        private final Mesh cloth = new Mesh();
         private double[] spot;
         private long nextSpot;
         private final ArrayDeque<double[]> trail = new ArrayDeque<>();
@@ -186,10 +190,35 @@ final class Kosmetik {
             else if (dt > 0) { // die Position springt 20-mal in der Sekunde, geglättet wird daraus Tempo
                 float k = 1 - (float) Math.exp(-dt * 5);
                 back += ((float) (far / dt) - back) * k; fall += ((float) (-dy / dt) - fall) * k; phase += far * 3;
+                sway(dt);
             }
             Thing t = thing(HAUSTIER);
             if (t != null) follow(t, p, dt);
             else pet = null;
+        }
+
+        /** Wellen laufen durch den Stoff nach unten und werden dabei größer. Die unteren Zeilen folgen träger, so schwingt er nach. */
+        private void sway(float dt) {
+            float speed = Math.min(1, back / 6), hang = 6 + speed * 48 + Math.max(-4, Math.min(70, fall * 6)) + 2 * sin(clock * .32f) + speed * 5 * sin(phase * .09f);
+            wind += dt * (.45f + .9f * speed); beat += dt * (.42f + .5f * speed + (Math.abs(fall) > 2 ? 1.1f : 0));
+            for (int i = 0; i < CAPE; i++) bend[i] += (Math.max(0, hang + (4 + 9 * speed) * i / CAPE * sin(wind - i * .055f)) - bend[i]) * (1 - (float) Math.exp(-dt * (16 - i * .7f)));
+        }
+
+        /** Der Umhang, wie er gerade hängt: Jede Ecke wandert mit ihrer Zeile, deshalb reißt nichts auf. */
+        private Mesh cloth(Thing t) {
+            Mesh s = t.mesh; float[] y = new float[CAPE + 1], z = new float[CAPE + 1], sin = new float[CAPE + 1], cos = new float[CAPE + 1];
+            for (int i = 0; i <= CAPE; i++) {
+                if (i > 0) { float a = rad(bend[i - 1]); y[i] = y[i - 1] + (float) Math.cos(a); z[i] = z[i - 1] + (float) Math.sin(a); }
+                float a = rad((bend[Math.max(0, i - 1)] + bend[Math.min(CAPE - 1, i)]) / 2); sin[i] = (float) Math.sin(a); cos[i] = (float) Math.cos(a);
+            }
+            if (cloth.v.length != s.v.length) cloth.v = new float[s.v.length];
+            for (int q = 0; q < s.n * 15; q += 15) {
+                for (int e = q; e < q + 12; e += 3) { int r = (int) s.v[e + 1]; float d = s.v[e + 2]; cloth.v[e] = s.v[e]; cloth.v[e + 1] = y[r] - d * sin[r]; cloth.v[e + 2] = z[r] + d * cos[r]; }
+                int r = (int) s.v[q + 1]; float ny = s.v[q + 13], nz = s.v[q + 14];
+                cloth.v[q + 12] = s.v[q + 12]; cloth.v[q + 13] = ny * cos[r] - nz * sin[r]; cloth.v[q + 14] = ny * sin[r] + nz * cos[r];
+            }
+            cloth.n = s.n; cloth.rgb = t.frames[(int) (clock * t.rate) % t.frames.length];
+            return cloth;
         }
 
         /** Ein Platz mit Boden neben dem Spieler, möglichst rechts vorn, damit man das Tier auch selbst sieht. Muss von hier aus frei erreichbar sein. */
@@ -228,6 +257,7 @@ final class Kosmetik {
             }
             double mx = pet[0] - ox, mz = pet[2] - oz, moved = Math.sqrt(mx * mx + mz * mz), tx = p[0] - pet[0], tz = p[2] - pet[2], near = Math.sqrt(tx * tx + tz * tz);
             petStep += moved * 7; petMoves += (Math.min(1, (float) (moved / Math.max(.001, dt)) / 2.5f) - petMoves) * (1 - (float) Math.exp(-dt * 10));
+            wag += dt * (.45f + .9f * petMoves); flap += dt * (1.5f + petMoves);
             float to = t.flies ? (float) p[3] : petMoves > .15 ? (float) Math.toDegrees(Math.atan2(-mx, mz)) : petYaw;
             if (!t.flies && petMoves <= .15 && Math.abs(wrap((float) Math.toDegrees(Math.atan2(-tx, tz)) - petYaw)) > 70) to = (float) Math.toDegrees(Math.atan2(-tx, tz)); // dreht sich zum Spieler
             petYaw += wrap(to - petYaw) * (1 - (float) Math.exp(-dt * 7));
@@ -254,14 +284,14 @@ final class Kosmetik {
         Wearer w0 = own ? me : m0.wearer; Object entity = own ? g.player : m0.entity;
         Thing cape = w0.thing(UMHANG), wings = w0.thing(FLUEGEL);
         if (cape == null && wings == null || w0.elytra || Boolean.TRUE.equals(g.call(entity, "invisible"))) return false;
-        float back = w0.back, fall = w0.fall, phase = w0.phase;
+        float back = w0.back, fall = w0.fall;
         Draw d = new Draw(pose, out, light, entity);
         float[] m = scale(d.start, 1 / 16f), body = own ? o.emotes.body() : m0.play.body;
         if (body != null) m = mul(mul(mul(move(m, body[3], body[4], body[5]), turn(2, body[2])), turn(1, body[1])), turn(0, body[0]));
-        float speed = Math.min(1, back / 6), wave = sin(clock * .32f) * 2 + speed * 5 * sin(phase * .09f);
-        if (cape != null) d.add(cape.mesh, mul(move(m, 0, 0, 2.1f), turn(0, rad(6 + speed * 48 + Math.max(-4, Math.min(70, fall * 6)) + wave))));
+        float speed = Math.min(1, back / 6);
+        if (cape != null) d.add(w0.cloth(cape), move(m, 0, 0, 2.1f));
         if (wings != null) for (int s = -1; s <= 1; s += 2) {
-            float open = 34 - 14 * speed + (11 + 9 * speed + Math.min(14, Math.abs(fall) * 2)) * sin(clock * (.42f + .5f * speed + (Math.abs(fall) > 2 ? 1.1f : 0)));
+            float open = 34 - 14 * speed + (11 + 9 * speed + Math.min(14, Math.abs(fall) * 2)) * sin(w0.beat);
             float[] w = mul(mul(move(m, s * .6f, 2.5f, cape != null ? 3.6f : 2.5f), turn(1, rad(-s * open))), turn(2, rad(-s * 7)));
             d.add(wings.mesh, mul(w, new float[] {s * .95f, 0, 0, 0, 0, .95f, 0, 0, 0, 0, .95f, 0, 0, 0, 0, 1}));
         }
@@ -293,11 +323,11 @@ final class Kosmetik {
             float x = 0, y = 0, z = 0;
             switch (p.name) {
                 case "kopf": x = lookPitch + 2 * sin(clock * .3f); y = -lookYaw; break;
-                case "schwanz": y = 14 * sin(clock * (.45f + .9f * petMoves)); x = 4 * sin(clock * .3f); break;
+                case "schwanz": y = 14 * sin(w.wag); x = 4 * sin(clock * .3f); break;
                 case "beinVR": case "beinHL": x = t.flies ? 18 + 6 * sin(clock * .6f) : swing * s; break;
                 case "beinVL": case "beinHR": x = t.flies ? 18 - 6 * sin(clock * .6f) : -swing * s; break;
-                case "fluegelR": z = penguin ? -8 - 22 * petMoves * Math.abs(s) : -(t.id.equals("biene") ? 28 * sin(clock * 9) : t.id.equals("geist") ? 14 * sin(clock * .7f) : 8 + 32 * sin(clock * (1.5f + petMoves))); break;
-                case "fluegelL": z = penguin ? 8 + 22 * petMoves * Math.abs(s) : t.id.equals("biene") ? 28 * sin(clock * 9) : t.id.equals("geist") ? 14 * sin(clock * .7f) : 8 + 32 * sin(clock * (1.5f + petMoves)); break;
+                case "fluegelR": z = penguin ? -8 - 22 * petMoves * Math.abs(s) : -(t.id.equals("biene") ? 28 * sin(clock * 9) : t.id.equals("geist") ? 14 * sin(clock * .7f) : 8 + 32 * sin(w.flap)); break;
+                case "fluegelL": z = penguin ? 8 + 22 * petMoves * Math.abs(s) : t.id.equals("biene") ? 28 * sin(clock * 9) : t.id.equals("geist") ? 14 * sin(clock * .7f) : 8 + 32 * sin(w.flap); break;
             }
             d.add(p.mesh, move(mul(mul(mul(move(m, p.x, p.y, p.z), turn(2, rad(z))), turn(1, rad(y))), turn(0, rad(x))), -p.x, -p.y, -p.z));
         }
@@ -468,8 +498,24 @@ final class Kosmetik {
         System.arraycopy(q, 0, m.v, m.n * 15, 15); m.rgb[m.n++] = rgb;
     }
 
+    /** Zeilen eines Umhangs, da folgt nach je 16 das nächste Bild */
+    private static final int CAPE = 16;
+
+    private static void weave(List<String[]> rows, Thing t) {
+        if (t.rate == 0) { t.mesh = grid(rows); return; }
+        t.frames = new int[rows.size() / CAPE][];
+        for (int i = 0; i < t.frames.length; i++) { Mesh m = grid(rows.subList(i * CAPE, (i + 1) * CAPE)); t.frames[i] = m.rgb; if (i == 0) t.mesh = m; } // überall dieselben Flächen, nur die Farben wechseln
+    }
+
+    /** Eine Fläche aus Punkten: Ecke, Schritt nach rechts, Schritt nach unten, Punkte je Zeile, Farben */
+    private static void face(Part p, String[] s) {
+        float[] f = new float[9]; for (int i = 0; i < 9; i++) f[i] = Float.parseFloat(s[i + 1]);
+        int w = Integer.parseInt(s[10]); float nx = f[7] * f[5] - f[8] * f[4], ny = f[8] * f[3] - f[6] * f[5], nz = f[6] * f[4] - f[7] * f[3];
+        for (int i = 11; i < s.length; i++) if (!s[i].equals("-")) { int x = (i - 11) % w, y = (i - 11) / w; quad(p.mesh, f[0] + x * f[3] + y * f[6], f[1] + x * f[4] + y * f[7], f[2] + x * f[5] + y * f[8], f[3], f[4], f[5], f[6], f[7], f[8], nx, ny, nz, Integer.parseInt(s[i], 16)); }
+    }
+
     /** Umhang (10 breit) mittig am Rücken, Spalte 0 von hinten gesehen links. Flügel von x = 0 nach außen, die Schulter liegt fünf Zeilen unter der Oberkante. */
-    private static Mesh grid(List<String[]> rows, Thing t) {
+    private static Mesh grid(List<String[]> rows) {
         Mesh m = new Mesh();
         int w = rows.get(0).length, h = rows.size(); boolean cape = w == 10; float thick = cape ? .8f : .6f;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
