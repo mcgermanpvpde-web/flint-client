@@ -1,2 +1,2 @@
-1.8.0
-Umhänge, Flügel, Haustiere und Skins ohne Neustart wechseln, Emotes sehen alle mit Flint
+1.9.0
+Otter vor Flint-Nutzern in der Tab-Liste, Umhang, Flügel und Haustier sehen alle mit Flint
