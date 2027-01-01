@@ -74,7 +74,7 @@ public sealed class Szene : Grid
     (Point3D Ort, Point3D Blick) Kamera()
     {
         if (seite == 0) return (new(0, 4.3, 15.8), new(.2, 2.75, 0));
-        var (ziel, weit) = seite switch { 1 => (new Point3D(5, 3.4, -4.5), 13d), 2 => (new Point3D(.9, 2.1, 3.1), 8), 3 => (new Point3D(-2.1, 2.2, 4.1), 6.5), _ => (new Point3D(-1.95, 2.05, 4.1), 6.9) };
+        var (ziel, weit) = seite switch { 1 => (new Point3D(5, 3.4, -4.5), 13d), 2 => (new Point3D(.9, 2.1, 3.1), 8), 3 => (new Point3D(-2.1, 2.2, 4.1), 6.5), _ => (new Point3D(-1.95, 1.95, 4.1), 8.8) };
         var x = ziel.X + (1 - (Streifen + 18) / Math.Max(600, ActualWidth)) * Math.Tan(kamera.FieldOfView * Math.PI / 360) * weit;
         return (new(x, ziel.Y + .5, ziel.Z + weit), new(x, ziel.Y - .1, ziel.Z));
     }

@@ -112,9 +112,9 @@
     </Style>
     <!-- Ein Kleidungsstück in der Garderobe: Bild (Tag) und Name -->
     <Style x:Key="Kleidung" TargetType="RadioButton">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-        <Border x:Name="b" Width="98" Background="{StaticResource Hauch}" BorderThickness="2" BorderBrush="Transparent" CornerRadius="16" Padding="6,9,6,7"><StackPanel>
+        <Border x:Name="b" Width="90" Background="{StaticResource Hauch}" BorderThickness="2" BorderBrush="Transparent" CornerRadius="16" Padding="6,9,6,7"><StackPanel>
           <Grid Height="62"><Image x:Name="i" Source="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/><l:Pixel x:Name="leer" Text="-" Größe="3" Opacity=".4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/></Grid>
           <TextBlock Text="{TemplateBinding Content}" FontSize="12.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,7,0,0"/>
         </StackPanel></Border>
@@ -393,7 +393,7 @@
         </StackPanel></ScrollViewer>
       </Grid></l:Glas>
 
-      <Button x:Name="Umdrehen" Content="Von hinten zeigen" Click="UmdrehenGeklickt" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,0,0,98" Visibility="Collapsed"/>
+      <Button x:Name="Umdrehen" Content="Von hinten zeigen" Click="UmdrehenGeklickt" Background="#C0121A2B" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,0,0,98" Visibility="Collapsed"/>
 
       <!-- Neues Profil, Schritt für Schritt. Auch dieses Fenster ist die große Fläche (Platz 7), sie zieht sich zusammen. -->
       <l:Glas x:Name="Dialog" Platz="7" Milch="1" CornerRadius="30" Width="680" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,74,0,86" Visibility="Collapsed"><DockPanel Margin="28,24,24,22">

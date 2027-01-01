@@ -23,7 +23,7 @@ export async function dienst(s) {
       return json({ access_token: 'ms', refresh_token: 'refresh' + ++merk.nr, expires_in: 3600 });
     }
     if (host == 'textures.minecraft.net') { a.writeHead(s.bilder?.[rest.at(-1)] ? 200 : 404); return a.end(s.bilder?.[rest.at(-1)]); }
-    if (b) assert.equal(+q.headers['content-length'], Buffer.byteLength(b)); // nicht jeder Server nimmt Anfragen ohne Länge
+    if (b) assert.equal(+q.headers['content-length'], roh.length); // nicht jeder Server nimmt Anfragen ohne Länge
     const j = b && weg != 'minecraft/profile/skins' && JSON.parse(b), xbl = t => ({ Token: t, DisplayClaims: { xui: [{ uhs: 'wer' }] } });
     if (host == 'user.auth.xboxlive.com') { assert.deepEqual(j, { Properties: { AuthMethod: 'RPS', SiteName: 'user.auth.xboxlive.com', RpsTicket: 'd=ms' }, RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT' }); return json(xbl('xbox')); }
     if (host == 'xsts.auth.xboxlive.com') { assert.deepEqual(j, { Properties: { SandboxId: 'RETAIL', UserTokens: ['xbox'] }, RelyingParty: 'rp://api.minecraftservices.com/', TokenType: 'JWT' }); return s.xerr ? json({ XErr: s.xerr }, 401) : json(xbl('xsts')); }
