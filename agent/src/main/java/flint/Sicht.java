@@ -20,6 +20,8 @@ public final class Sicht implements Opcodes {
     public static boolean fire, shield, hit, board;
     /** So viel tiefer sitzen Feuer und Schild, 0 = wie in Minecraft */
     public static float fireDown, shieldDown;
+    /** Low Fire ist an: Dann gilt nur die Höhe von Flint, nicht zusätzlich die vom Low Fire im NRC Mini */
+    public static boolean fireOwn;
     /** Trefferfarbe: rot, grün, blau, Stärke. null = wie in Minecraft */
     public static float[] hitColor;
     /** Scoreboard: Hintergrund weglassen, Zahlen weglassen */
@@ -163,6 +165,11 @@ public final class Sicht implements Opcodes {
                 if (!(v instanceof Float || wide) || ((Number) v).floatValue() != -.3f) continue;
                 m.instructions.insert(i, call("fire", wide ? "(D)D" : "(F)F")); found = true;
             }
+        }
+        if (found) for (MethodNode m : c.methods) if (m.name.contains("lowFire") && m.desc.endsWith(")V")) { // der NRC Mini schiebt das Feuer selbst 0.3 tiefer, zusammen wäre es weg
+            InsnList skip = new InsnList(); LabelNode go = new LabelNode();
+            skip.add(new FieldInsnNode(GETSTATIC, "flint/Sicht", "fireOwn", "Z")); skip.add(new JumpInsnNode(IFEQ, go)); skip.add(new InsnNode(RETURN)); skip.add(go); skip.add(new FrameNode(F_SAME, 0, null, 0, null));
+            m.instructions.insert(skip);
         }
         return found;
     }

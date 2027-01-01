@@ -10,7 +10,7 @@ import org.lwjgl.opengl.GL11;
 final class Bild implements Sicht.Tafel {
     final Module fire, shield, hit, board;
     /** In Prozent: so hoch reichen Feuer und Schild, 100 = wie in Minecraft. Deckkraft der Trefferfarbe, Minecraft hat 30. Größe des Scoreboards. */
-    int fireHeight = 70, shieldHeight = 60, hitPower = 50, boardSize = 100;
+    int fireHeight = 70, shieldHeight = 70, hitPower = 50, boardSize = 100;
     boolean boardBox, boardNumbers = true;
     private final Modules m;
     private final Game g;
@@ -35,6 +35,7 @@ final class Bild implements Sicht.Tafel {
     /** Einmal pro Frame */
     void tick() {
         if (Sicht.tafel == null) Sicht.tafel = this;
+        Sicht.fireOwn = fire.on;
         Sicht.fireDown = fire.on ? (100 - fireHeight) * .0055f : 0; // vom unteren Bildrand bis zur Flammenspitze sind es 0.55
         Sicht.shieldDown = shield.on ? (100 - shieldHeight) * .01f : 0;
         Sicht.boardPlain = board.on && !boardBox; Sicht.boardBare = board.on && !boardNumbers;
