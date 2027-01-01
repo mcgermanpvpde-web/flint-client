@@ -8,7 +8,6 @@ Website and download: https://germanpvp.de/flint/ (German and English)
 
 - Each profile has its own mods, worlds and settings. Supported loaders are Vanilla, Fabric, Legacy Fabric, Forge and NeoForge.
 - Mods, modpacks, resource packs and shaders can be searched and installed from Modrinth and CurseForge, filtered by game version and loader.
-- NRC Mini by [NoRisk](https://norisk.gg) is downloaded unmodified from their server for profiles it supports. It is their work, not part of Flint, and can be removed per profile. Its menu is on Right Ctrl or in the pause menu.
 - B opens the emote wheel in profiles where [Emotecraft](https://modrinth.com/mod/emotecraft) is available for the game version and loader. It is downloaded unmodified from Modrinth and can be removed per profile.
 - Right Shift opens the in-game menu with 34 modules such as FPS, coordinates and zoom. Right-click a module to change its settings.
 

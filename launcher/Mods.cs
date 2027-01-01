@@ -79,18 +79,11 @@ public sealed partial class Core
             return wechsel ? m with { Aus = true } : m; // die alte Datei passt nicht zur neuen Version
         }));
         var without = File.Exists(Removed(key)) ? File.ReadAllLines(Removed(key)) : [];
-        var presets = !p.Flint || p.Paket ? [] : (await Presets(v, loader)).Concat(await NoRiskOderAlt(key, v, loader)).Where(m => !without.Contains(m.Project)).ToList();
+        var presets = !p.Flint || p.Paket ? [] : (await Presets(v, loader)).Where(m => !without.Contains(m.Project)).ToList();
         if (!ForgeMods.ContainsKey(v.Id) || loader != Loader.Forge) presets = await Resolve(v, loader, presets, [.. own.Select(m => m.Key)]);
         var needed = await Resolve(v, loader, own, [.. presets.Select(m => m.Key)]);
         var hint = await Apply(p, [.. own, .. presets.Select(m => m with { Preset = true }), .. needed], log);
         return wechsel && own.Where(m => m.Aus).Select(m => m.File).ToList() is { Count: > 0 } ohne ? $"Für {v.Id} mit {loader} gibt es {string.Join(", ", ohne)} nicht. Das bleibt ausgeschaltet." : hint;
-    }
-
-    /// <summary>Ist der Server von NoRisk weg, bleibt die vorhandene Datei, und alles andere geht weiter.</summary>
-    async Task<List<Mod>> NoRiskOderAlt(string key, McVersion v, Loader loader)
-    {
-        try { return await Files(Source.NoRisk, "nrc-mini", v, loader); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return [.. Mods(key).Where(m => m.Source == Source.NoRisk && m.Id.EndsWith($"+{ModrinthLoader(loader)}.{v.Id}"))]; }
     }
 
     /// <summary>Stürzen beim Start ab oder bleiben im Ladebild hängen, ohne dass die Mod-Datei es verrät. Gefunden, indem jede Version einmal gestartet wurde.</summary>
@@ -409,7 +402,7 @@ public sealed partial class Core
         return [.. Sorted(files, f => (int)f["releaseType"]!).Select(y => FromCurse(y, project))];
     }
 
-    /// <summary>NRC Mini, der NoRisk Client als einzelner Mod. Kommt unverändert vom Server von NoRisk, so erlaubt es deren Lizenz für kostenlose Modpacks. null: Für diese Version gibt es ihn nicht.</summary>
+    /// <summary>NRC Mini, der NoRisk Client als einzelner Mod. Flint installiert ihn nicht mehr, das hier ist nur noch für Profile, die ihn schon haben: Beim nächsten „Alle aktualisieren“ verschwindet er auch dort. Kommt unverändert vom Server von NoRisk, so erlaubt es deren Lizenz für kostenlose Modpacks. null: Für diese Version gibt es ihn nicht.</summary>
     async Task<Mod?> NoRisk(McVersion v, Loader loader)
     {
         if (loader is not (Loader.Fabric or Loader.Forge or Loader.NeoForge) || loader == Loader.Forge && InRange(v.Id, "1.20", "")) return null; // ab 1.20.1 lädt Forge die Datei nicht, auch ohne Flint
