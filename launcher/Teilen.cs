@@ -33,8 +33,8 @@ public sealed class Teilen
 
 public sealed partial class Core
 {
-    /// <summary>Der Vermittler bei Cloudflare (Ordner vermittler), etwa wss://flint.NAME.workers.dev. Leer: Emotes und Garderobe sieht nur der Spieler selbst, und die Auswahl dafür ist ausgeblendet.</summary>
-    public static string Vermittler = "";
+    /// <summary>Der Vermittler bei Cloudflare (Ordner vermittler). Leer: Emotes und Garderobe sieht nur der Spieler selbst, und die Auswahl dafür ist ausgeblendet.</summary>
+    public static string Vermittler = "wss://flint.mc-germanpvp-de.workers.dev";
 
     /// <summary>Womit sich das Spiel beim Vermittler ausweist: ein Schlüssel, den Mojang für dieses Konto unterschrieben hat und der nach zwei Tagen verfällt. Den Schlüssel des Kontos bekommt der Vermittler nie. null = heute ohne die anderen.</summary>
     public async Task<string?> Ausweis(Konto konto)
