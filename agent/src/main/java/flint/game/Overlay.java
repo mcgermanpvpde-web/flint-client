@@ -13,8 +13,9 @@ public final class Overlay implements Client {
     final Emotes emotes;
     final Kosmetik kosmetik;
     final Leute leute;
+    final Wegpunkte punkte;
     private final boolean[] down = new boolean[512], mouse = new boolean[8];
-    private Gl gl;
+    Gl gl;
     private Thread glThread;
     long window;
     private final boolean[] tap = new boolean[512], click = new boolean[8];
@@ -36,6 +37,7 @@ public final class Overlay implements Client {
         emotes = new Emotes(this);
         kosmetik = new Kosmetik(this, config);
         leute = new Leute(this, config);
+        punkte = new Wegpunkte(this, config);
         mods = new Modules(this, game, config);
         menu = new Menu(this);
         if (System.getProperty("flint.dev") != null) dev = (Runnable) Class.forName("flint.game.Dev", true, Overlay.class.getClassLoader()).getDeclaredConstructor(Overlay.class).newInstance(this);
@@ -93,6 +95,7 @@ public final class Overlay implements Client {
         if (p.w <= 0 || p.h <= 0) return;
         game.update();
         mods.tick();
+        punkte.tick();
         leute.tick();
         emotes.tick();
         kosmetik.tick();
@@ -106,13 +109,14 @@ public final class Overlay implements Client {
                 kosmetik.skin(gl);
                 leute.drawTab(gl);
                 if (menu.open && !menu.edit) menu.shade(gl);
-                if (hud && (!menu.open || menu.edit)) { mods.draw(gl, menu.edit, chat && !menu.open ? 14 * gui() : 0); if (mods.cross.on && !menu.open) crosshair(); }
+                if (hud && (!menu.open || menu.edit)) { if (!menu.open) punkte.draw(gl); mods.draw(gl, menu.edit, chat && !menu.open ? 14 * gui() : 0); if (mods.cross.on && !menu.open) crosshair(); }
                 if (menu.open) menu.draw(gl);
                 if (emotes.open) emotes.draw(gl);
                 if (screen) brand();
             } finally { gl.end(); }
         }
         cost += (System.nanoTime() - t0 - cost) * .02;
+        punkte.blick.fertig();
         if (dev != null) dev.run();
     }
 
@@ -225,7 +229,12 @@ public final class Overlay implements Client {
 
     @Override public void tabRow(int x, int y, Object info) { leute.tabRow(x, y, info); }
 
+    @Override public void view(Object[] args) { if (punkte.zeigt()) punkte.blick.sicht(args); }
+
+    @Override public void projection(Object matrix) { if (punkte.zeigt()) punkte.blick.projektion(matrix); }
+
     @Override public void world(Object pose, Object out, Object viewer, float part) {
+        if (pose == null && Hooks.view && punkte.zeigt()) try { double[] at = game.between(viewer, part); punkte.blick.alt(p, at == null ? game.cameraPosition() : at); } catch (RuntimeException e) { Hooks.noView(e); }
         if (pose != null && viewer != null) out = game.call(game.field(viewer, "renderBuffers"), "bufferSource");
         kosmetik.world(pose, out, pose == null ? game.between(viewer, part) : null);
     }

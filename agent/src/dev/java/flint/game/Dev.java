@@ -21,8 +21,30 @@ final class Dev implements Runnable {
 
     Dev(Overlay o) { this.o = o; }
 
+    private int[] ecken;
+
+    /** Der oberste feste Block neben dem Spieler */
+    private int[] boden(int dx, int dz) {
+        double[] p = o.game.position(); int x = (int) Math.floor(p[0]) + dx, z = (int) Math.floor(p[2]) + dz, y = (int) Math.floor(p[1]) + 4;
+        while (y > p[1] - 20 && !Boolean.FALSE.equals(o.game.free(x + .5, y + .3, z + .5, .2, .3))) y--;
+        return new int[] {x, y, z};
+    }
+
+    /** Liegen die Kanten genau auf dem Block, stimmt die Rechnung von Blick. */
+    private void kanten() {
+        Gl.Tex t = o.gl.new Tex(); Canvas c = new Canvas(1, 1); c.px[0] = 0xFFFFFFFF;
+        o.gl.begin(); t.set(c);
+        for (int e = 0; e < 12; e++) for (int i = 0; i <= 24; i++) {
+            double[] q = new double[3]; int a = e / 4; q[a] = i / 24d; q[(a + 1) % 3] = e & 1; q[(a + 2) % 3] = e >> 1 & 1;
+            double[] p = o.punkte.blick.punkt(ecken[0] + q[0], ecken[1] + q[1], ecken[2] + q[2], o.w(), o.h());
+            if (p != null) o.gl.tint(t, Math.round(p[0]), Math.round(p[1]), 2, 2, 0xFF2020, 1);
+        }
+        o.gl.end(); GL11.glDeleteTextures(t.id);
+    }
+
     @Override public void run() {
         frames++;
+        if (ecken != null && o.gl != null && o.punkte.blick.auge() != null) kanten();
         long now = System.currentTimeMillis();
         try {
             if (!announced) { announced = true; if (!(o.p instanceof Glfw || o.p instanceof Sdl)) java.awt.EventQueue.invokeLater(() -> { for (java.awt.Frame f : java.awt.Frame.getFrames()) f.setLocation(-4000, -4000); }); /* bis 1.5 steckt das Spiel in einem AWT-Fenster */ Input.focus(o); Files.createDirectories(dir); out("ready " + GL11.glGetString(GL11.GL_VERSION)); }
@@ -64,13 +86,23 @@ final class Dev implements Runnable {
                 if (p == null) { out("FEHLT " + String.join(" ", c)); break; }
                 Input.point(o, p[0] / o.w(), p[1] / o.h()); if (!c[0].equals("zeige")) { int b = c[0].equals("rechts") ? 1 : 0; o.button(b, true); o.button(b, false); } wait = System.currentTimeMillis() + 150; break; // das Menü baut sich im nächsten Bild neu auf
             }
+            case "punkt": { Wegpunkte.Punkt p = o.punkte.setze(); if (p == null || c.length < 3) break; int[] b = boden(Integer.parseInt(c[1]), Integer.parseInt(c[2])); o.punkte.aendere(p, q -> { q.x = b[0]; q.y = b[1]; q.z = b[2]; if (c.length > 3) q.name = String.join(" ", java.util.Arrays.copyOfRange(c, 3, c.length)); }); break; } // punkt DX DZ NAME: auf den Bodenblock dort, sonst hier
+            case "ecken": ecken = c.length < 3 ? null : boden(Integer.parseInt(c[1]), Integer.parseInt(c[2])); if (ecken != null) out("ecken " + java.util.Arrays.toString(ecken)); break; // Kanten dieses Bodenblocks
+            case "blick": o.game.set(o.game.player, "yaw", Float.parseFloat(c[1])); o.game.set(o.game.player, "pitch", Float.parseFloat(c[2])); break;
+            case "schau": { // schau DYAW DPITCH: auf den Block von ecken, um so viel daneben
+                double[] at = o.game.position(); double x = ecken[0] + .5 - at[0], y = ecken[1] + 1 - at[1] - 1.62, z = ecken[2] + .5 - at[2];
+                o.game.set(o.game.player, "yaw", (float) Math.toDegrees(Math.atan2(-x, z)) + Float.parseFloat(c[1])); o.game.set(o.game.player, "pitch", (float) Math.toDegrees(-Math.atan2(y, Math.hypot(x, z))) + Float.parseFloat(c[2])); break;
+            }
+            case "punkte": out("punkte " + o.punkte.state() + " datei=" + (Wegpunkte.pruefe().isEmpty() ? "ok" : Wegpunkte.pruefe())); break;
             case "trage": o.kosmetik.choose(Integer.parseInt(c[1]), c.length > 2 ? c[2] : ""); break;
             case "sicht": o.emotes.view(Integer.parseInt(c[1])); break;
+            case "befehl": { Wegpunkte.Punkt t = o.punkte.tod(); Befehl.run(o, String.join(" ", java.util.Arrays.copyOfRange(c, 1, c.length)).replace("%tod", t == null ? "~ ~ ~" : t.x + " " + t.y + " " + t.z)); break; }
             case "garderobe": out("garderobe umhang=" + flint.Hooks.cape + " welt=" + flint.Hooks.world + " " + o.kosmetik.state() + " uuid=" + o.game.uuid()); break;
             case "leute": out("leute " + o.leute.state()); break;
             case "emote": o.emotes.play(Integer.parseInt(c[1])); break;
             case "emotes": out("emotes geht=" + o.emotes.available() + " rad=" + o.emotes.open + " läuft=" + o.emotes.playing() + " " + o.emotes.state()); break;
             case "passt": out("zu breit: " + o.menu.tooWide()); break;
+            case "tippe": for (char z : String.join(" ", java.util.Arrays.copyOfRange(c, 1, c.length)).toCharArray()) o.key(z == '<' ? 259 : z == '>' ? 257 : 0, 1, z == '<' || z == '>' ? 0 : z); break; // < löscht, > ist Enter
             case "press": Input.key(o, Integer.parseInt(c[1]), c[2].equals("1")); break; // geht den echten Weg durch die Haken
             case "mouse": Input.point(o, Double.parseDouble(c[1]), Double.parseDouble(c[2])); break;
             case "tap": { int b = c.length > 1 ? Integer.parseInt(c[1]) : 0; o.button(b, true); o.button(b, false); break; } // tap 1 = Rechtsklick

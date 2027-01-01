@@ -15,7 +15,7 @@ final class Gl {
     private final boolean[] caps = new boolean[CAPS.length];
     private final int[] unpack = new int[4];
     private final boolean core, samplers;
-    private final int program, vao, uRect, uColor, uColor2, uShape;
+    private final int program, vao, uRect, uColor, uColor2, uShape, uSkew;
     private int oldProgram, oldVao, oldArray, oldUnit, oldTex, oldSampler, oldFbo, oldPbo, srcRgb, dstRgb, srcA, dstA, eqRgb, eqA;
     private ByteBuffer pixels = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder());
 
@@ -28,14 +28,14 @@ final class Gl {
         samplers = ver >= 33;
         String head = ver >= 32 ? "#version 150\n#define VIN in\n#define VOUT out\n#define FIN in\n#define TEX texture\nout vec4 color;\n" : "#version 120\n#define VIN attribute\n#define VOUT varying\n#define FIN varying\n#define TEX texture2D\n#define color gl_FragColor\n";
         program = GL20.glCreateProgram();
-        shader(GL20.GL_VERTEX_SHADER, head.replace("out vec4 color;\n", "") + "VIN vec2 pos; VOUT vec2 uv; uniform vec4 rect; void main(){ uv = pos; gl_Position = vec4(rect.xy + pos * rect.zw, 0.0, 1.0); }");
+        shader(GL20.GL_VERTEX_SHADER, head.replace("out vec4 color;\n", "") + "VIN vec2 pos; VOUT vec2 uv; uniform vec4 rect; uniform vec2 skew; void main(){ uv = pos; gl_Position = vec4(rect.xy + pos * rect.zw + vec2(skew.x * pos.y, skew.y * pos.x), 0.0, 1.0); }");
         shader(GL20.GL_FRAGMENT_SHADER, head + "FIN vec2 uv; uniform sampler2D tex; uniform vec4 tint; uniform vec4 tint2; uniform vec4 shape;" // shape = Breite, Höhe, Radius (-1 = Textur), Randbreite (0 = gefüllt)
-            + "void main(){ if (shape.z < 0.0) { color = TEX(tex, uv) * tint; return; }"
+            + "void main(){ if (shape.z < -1.5) { float d = abs(uv.x - 0.5) * 2.0; color = mix(tint, tint2, uv.y) * (pow(1.0 - d, 2.0) * 0.55 + (1.0 - smoothstep(0.22, 0.34, d)) * 0.45); return; } if (shape.z < 0.0) { color = TEX(tex, uv) * tint; return; }"
             + "vec2 d = abs(uv - 0.5) * shape.xy - shape.xy * 0.5 + shape.z; float l = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - shape.z;"
             + "float a = clamp(0.5 - l, 0.0, 1.0); if (shape.w > 0.0) a *= clamp(l + shape.w + 0.5, 0.0, 1.0); color = mix(tint, tint2, uv.y) * a; }");
         GL20.glBindAttribLocation(program, 0, "pos");
         GL20.glLinkProgram(program);
-        uRect = GL20.glGetUniformLocation(program, "rect"); uColor = GL20.glGetUniformLocation(program, "tint"); uColor2 = GL20.glGetUniformLocation(program, "tint2"); uShape = GL20.glGetUniformLocation(program, "shape");
+        uRect = GL20.glGetUniformLocation(program, "rect"); uColor = GL20.glGetUniformLocation(program, "tint"); uColor2 = GL20.glGetUniformLocation(program, "tint2"); uShape = GL20.glGetUniformLocation(program, "shape"); uSkew = GL20.glGetUniformLocation(program, "skew");
         int prevVao = GL11.glGetInteger(0x85B5), prevBuf = GL11.glGetInteger(0x8894);
         vao = GL30.glGenVertexArrays();
         GL30.glBindVertexArray(vao);
@@ -114,6 +114,24 @@ final class Gl {
         color(uColor, top, alpha); color(uColor2, bottom, alpha);
         GL20.glUniform4f(uShape, w, h, r, line);
         quad(x, y, w, h);
+    }
+
+    /** Wie draw, aber Weiß wird zu dieser Farbe. */
+    void tint(Tex t, float x, float y, float w, float h, int rgb, float alpha) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, t.id);
+        color(uColor, 0xFF000000 | rgb, alpha); GL20.glUniform4f(uShape, 0, 0, -1, 0);
+        quad(x, y, w, h);
+    }
+
+    /** Weicher Lichtstrahl von (x0, y0) nach (x1, y1), läuft am zweiten Ende aus. */
+    void strahl(float x0, float y0, float x1, float y1, float breit, int rgb, float alpha) {
+        float dx = x1 - x0, dy = y1 - y0, l = (float) Math.sqrt(dx * dx + dy * dy);
+        if (l < 1) return;
+        float nx = -dy / l * breit, ny = dx / l * breit; // quer zum Strahl
+        color(uColor, 0xFF000000 | rgb, alpha); color(uColor2, rgb, 0);
+        GL20.glUniform4f(uShape, 0, 0, -2, 0); GL20.glUniform2f(uSkew, dx / p.w * 2, -ny / p.h * 2);
+        quad(x0 - nx / 2, y0 - ny / 2, nx, dy);
+        GL20.glUniform2f(uSkew, 0, 0);
     }
 
     private static void color(int uniform, int argb, float alpha) { float a = (argb >>> 24) / 255f * alpha; GL20.glUniform4f(uniform, (argb >> 16 & 255) / 255f * a, (argb >> 8 & 255) / 255f * a, (argb & 255) / 255f * a, a); }

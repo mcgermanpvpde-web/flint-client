@@ -15,6 +15,8 @@ public final class Hooks {
     public static boolean poses;
     /** Umhang und Flügel gehen, Haustiere gehen. */
     public static boolean cape, world;
+    /** Die Matrizen der Welt sind zu haben, Wegpunkte gehen. */
+    public static boolean view;
     /** Die Tab-Liste ist angepasst, der Otter vor den Namen geht. */
     public static boolean tab;
     private static boolean cut, head;
@@ -89,6 +91,12 @@ public final class Hooks {
     private static void world(Object pose, Object out, Object viewer, float part) {
         if (world && client != null && !dead) try { client.world(pose, out, viewer, part); } catch (Throwable t) { world = false; off(t); }
     }
+
+    public static void view(Object[] args) { if (view && client != null && !dead) try { client.view(args); } catch (Throwable t) { noView(t); } }
+
+    public static void projection(Object matrix) { if (view && client != null && !dead) try { client.projection(matrix); } catch (Throwable t) { noView(t); } }
+
+    public static void noView(Throwable t) { view = false; System.err.println("[Flint] Wegpunkte abgeschaltet:"); t.printStackTrace(); }
 
     public static void tab(int width) { head = false; if (tab && client != null && !dead) try { client.tab(width); } catch (Throwable t) { noTab(t); } }
 

@@ -17,6 +17,8 @@ abstract class Platform {
 
     abstract void ints(int pname, IntBuffer out);
 
+    abstract void floats(int pname, java.nio.FloatBuffer out);
+
     Object wrap(String setter, Object callback) { return callback; }
 
     boolean event(Object event, int kind) { return false; }

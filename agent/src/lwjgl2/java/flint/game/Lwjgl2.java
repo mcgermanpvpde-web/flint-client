@@ -28,6 +28,8 @@ final class Lwjgl2 extends Platform {
     // glGetInteger verlangt in LWJGL 2 Platz für 16 Werte.
     @Override void ints(int pname, IntBuffer out) { GL11.glGetInteger(pname, out); }
 
+    @Override void floats(int pname, java.nio.FloatBuffer out) { GL11.glGetFloat(pname, out); }
+
     @Override boolean event(Object event, int kind) {
         char c = kind == 1 ? Keyboard.getEventCharacter() : 0;
         if (kind == 1) return o.key(glfw(Keyboard.getEventKey()), !Keyboard.getEventKeyState() ? 0 : Keyboard.isRepeatEvent() ? 2 : 1, c >= 32 && c < 256 && c != 127 ? c : 0);

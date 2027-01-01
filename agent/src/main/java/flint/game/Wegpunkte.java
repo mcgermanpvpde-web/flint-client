@@ -1,0 +1,350 @@
+package flint.game;
+
+import flint.Hooks;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Wegpunkte: selbst gesetzte Orte und die letzten Tode, je Welt und Dimension. Sie stehen in wegpunkte.txt im Flint-Ordner, alle Instanzen teilen sich die Datei.
+ * Gezeigt werden nur diese eigenen Punkte, nie Spieler oder Blöcke.
+ */
+final class Wegpunkte {
+    static final int WEITESTE = 30_000_000, NAME = 24;
+    private static final int TOD = 5, MOST = 40;
+    private static final String KOPF = "# Flint Wegpunkte: Welt, Dimension, x, y, z, Farbe, an, Art, Zeit, Name";
+
+    static final class Punkt {
+        String welt, dim, name; int x, y, z, rgb; boolean an = true, tod; long zeit;
+        /** Erst wer einmal weit weg war, kann wieder ankommen: gestorben ist man ja genau hier. */
+        private boolean fort;
+        private Gl.Tex tex; private String shown; private long next; private float hell;
+
+        boolean gleich(Punkt p) { return zeit == p.zeit && welt.equals(p.welt) && tod == p.tod; }
+    }
+
+    private final Overlay o;
+    private final Game g;
+    final Blick blick;
+    private final Path file;
+    private List<Punkt> alle = new ArrayList<>();
+    /** Zeilen, die diese Fassung nicht versteht, bleiben stehen */
+    private List<String> fremd = new ArrayList<>();
+    /** Woran man die Welt erkennt, in der man gerade ist, und die Dimension. null = keine */
+    String welt, dim;
+    Punkt weg;
+    private long seen = -1, nextLook, nextWorld, noteAt;
+    private boolean dead, broken;
+    private String note;
+    private Gl owner;
+    private Gl.Tex noteTex, raute;
+    private String noteShown;
+    private Object level;
+    private Punkt ziel;
+
+    Wegpunkte(Overlay o, String dir) { this.o = o; g = o.game; file = Paths.get(dir, "wegpunkte.txt"); blick = new Blick(g); }
+
+    boolean available() { return Hooks.view; }
+
+    // ---- Liste ----
+
+    /** Die Punkte dieser Welt, die eigene Dimension zuerst, neue oben */
+    List<Punkt> hier() {
+        List<Punkt> r = new ArrayList<>();
+        for (Punkt p : alle) if (p.welt.equals(welt)) r.add(p);
+        r.sort((a, b) -> a.dim.equals(dim) != b.dim.equals(dim) ? a.dim.equals(dim) ? -1 : 1 : a.dim.equals(b.dim) ? Long.compare(b.zeit, a.zeit) : a.dim.compareTo(b.dim));
+        return r;
+    }
+
+    Punkt finde(Punkt p) { for (Punkt q : alle) if (q.gleich(p)) return q; return null; }
+
+    /** Setzt einen Punkt, wo man steht. null = geht gerade nicht. */
+    Punkt setze() {
+        double[] at = g.position();
+        if (at == null || welt == null || dim == null) { melde("Hier geht das nicht"); return null; }
+        Punkt p = neu(at, false);
+        look(true);
+        int n = 1;
+        while (gibt("Punkt " + n)) n++;
+        p.name = "Punkt " + n;
+        int[] zahl = new int[Modules.COLORS.length];
+        for (Punkt q : hier()) if (!q.tod) zahl[q.rgb]++;
+        int best = 1;
+        for (int i = 1; i < zahl.length; i++) if (i != TOD && zahl[i] < zahl[best]) best = i;
+        p.rgb = best; // die Farbe, die hier am seltensten vorkommt, Rot gehört den Toden
+        alle.add(p); save(); melde(p.name + " gesetzt");
+        return p;
+    }
+
+    private boolean gibt(String name) { for (Punkt p : alle) if (p.welt.equals(welt) && p.name.equals(name)) return true; return false; }
+
+    private Punkt neu(double[] at, boolean tod) {
+        Punkt p = new Punkt();
+        p.welt = welt; p.dim = dim; p.x = ganz(at[0]); p.y = ganz(at[1] + .01); p.z = ganz(at[2]); p.tod = tod; p.zeit = System.currentTimeMillis(); p.name = ""; p.rgb = tod ? TOD : 0;
+        while (finde(p) != null) p.zeit++;
+        return p;
+    }
+
+    private static int ganz(double d) { return (int) Math.max(-WEITESTE, Math.min(WEITESTE, Math.floor(d))); }
+
+    /** Ändert einen Punkt auf dem neuesten Stand der Datei, ein anderes Spiel kann sie inzwischen geändert haben. */
+    void aendere(Punkt p, java.util.function.Consumer<Punkt> wie) { look(true); Punkt q = finde(p); if (q == null) return; wie.accept(q); q.shown = null; save(); }
+
+    void loesche(Punkt p) { look(true); Punkt q = finde(p); if (q == null) return; alle.remove(q); weg = q; save(); }
+
+    void zurueck() { if (weg == null) return; look(true); if (finde(weg) == null) alle.add(weg); weg = null; save(); }
+
+    /** Der letzte Tod in dieser Welt, den man noch nicht wieder erreicht hat */
+    Punkt tod() { Punkt r = null; for (Punkt p : alle) if (p.tod && p.welt.equals(welt) && (r == null || p.zeit > r.zeit)) r = p; return r; }
+
+    /** Zeile für das Modul Todespunkt */
+    String todText() {
+        Punkt p = tod();
+        return p == null ? null : "Tod: " + p.x + " " + p.y + " " + p.z + " (" + (p.dim.equals(dim) ? weit(p) : ort(p.dim)) + ")";
+    }
+
+    /** Entfernung als Text, leer in einer anderen Dimension */
+    String weit(Punkt p) {
+        double[] at = g.position();
+        if (at == null || !p.dim.equals(dim)) return "";
+        return meter(Math.sqrt(Math.pow(p.x + .5 - at[0], 2) + Math.pow(p.y - at[1], 2) + Math.pow(p.z + .5 - at[2], 2)));
+    }
+
+    private static String meter(double d) { return d < 9999.5 ? Math.round(d) + " m" : String.format(Locale.ROOT, "%.1f km", d / 1000); }
+
+    static String ort(String dim) {
+        if (dim == null) return "?";
+        switch (dim) { case "overworld": return "Oberwelt"; case "nether": return "Nether"; case "end": return "Ende"; }
+        String s = dim.substring(dim.indexOf(':') + 1).replace('_', ' ');
+        return s.isEmpty() ? dim : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** Name dieser Welt für das Menü */
+    String weltName() { return welt == null ? "Diese Welt lässt sich nicht erkennen" : welt.startsWith("server:") ? welt.substring(7) : welt.substring(welt.indexOf('/') + 1); }
+
+    private static final DateTimeFormatter UHR = DateTimeFormatter.ofPattern("HH:mm"), TAG = DateTimeFormatter.ofPattern("d.M.");
+
+    /** "Tod 20:15", an späteren Tagen mit Datum */
+    static String name(Punkt p) {
+        if (!p.tod) return p.name.isEmpty() ? "Ohne Namen" : p.name;
+        if (!p.name.isEmpty()) return p.name;
+        ZonedDateTime t = Instant.ofEpochMilli(p.zeit).atZone(ZoneId.systemDefault());
+        return "Tod " + t.format(t.toLocalDate().equals(LocalDate.now()) ? UHR : TAG);
+    }
+
+    private void melde(String s) { note = s; noteAt = System.currentTimeMillis(); }
+
+    // ---- Ablauf, einmal pro Frame ----
+
+    void tick() {
+        long n = System.currentTimeMillis();
+        look(false);
+        if (!g.world) { welt = dim = null; level = null; dead = false; return; }
+        if (g.level != level || n >= nextWorld) { level = g.level; nextWorld = n + 500; welt = g.welt(); dim = g.dimension(); }
+        Float hp = welt == null || dim == null || !o.mods.points.on && !o.mods.death.on ? null : g.health();
+        if (hp != null) { if (hp <= 0 && !dead) gestorben(); dead = hp <= 0; }
+        double[] at = dead || hp == null ? null : g.position();
+        if (at == null) return;
+        Punkt da = null;
+        for (Punkt p : alle) {
+            if (!p.tod || !p.welt.equals(welt)) continue;
+            double d = p.dim.equals(dim) ? Math.sqrt(Math.pow(p.x + .5 - at[0], 2) + Math.pow(p.y - at[1], 2) + Math.pow(p.z + .5 - at[2], 2)) : 1e9;
+            if (d > 10) p.fort = true; else if (p.fort && d < 2.5) da = p;
+        }
+        if (da != null) { String s = name(da); look(true); Punkt q = finde(da); if (q != null) { alle.remove(q); save(); } melde(s + " erreicht"); }
+    }
+
+    private void gestorben() {
+        double[] at = g.position();
+        if (at == null) return;
+        look(true);
+        alle.add(neu(at, true));
+        kuerze(); save();
+    }
+
+    /** Nur die letzten Tode dieser Welt bleiben. */
+    void kuerze() {
+        List<Punkt> tode = new ArrayList<>();
+        for (Punkt p : hier()) if (p.tod) tode.add(p);
+        tode.sort((a, b) -> Long.compare(b.zeit, a.zeit));
+        for (int i = o.mods.pointDeaths; i < tode.size(); i++) alle.remove(tode.get(i));
+    }
+
+    // ---- Datei: eine Zeile je Punkt, die Felder durch Tabs getrennt ----
+
+    private void look(boolean now) {
+        long n = System.currentTimeMillis();
+        if (!now && n < nextLook) return;
+        nextLook = n + 1000;
+        try {
+            long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
+            if (t == seen && !broken) return;
+            List<Punkt> neu = new ArrayList<>(); List<String> rest = new ArrayList<>();
+            if (t > 0) lies(new String(Files.readAllBytes(file), StandardCharsets.UTF_8), neu, rest);
+            for (Punkt p : neu) { Punkt alt = finde(p); if (alt != null) { p.fort = alt.fort; p.hell = alt.hell; p.tex = alt.tex; } }
+            alle = neu; fremd = rest; seen = t; broken = false;
+        } catch (IOException e) { broken = true; } // ein anderes Spiel schreibt gerade
+    }
+
+    private void save() {
+        if (broken) { melde("Nicht gespeichert, Datei gesperrt"); return; } // sonst gingen die Punkte verloren, die gerade nicht zu lesen sind
+        try {
+            Path tmp = file.resolveSibling("wegpunkte.txt." + System.nanoTime() + ".tmp");
+            Files.write(tmp, schreibe(alle, fremd).getBytes(StandardCharsets.UTF_8));
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            seen = Files.getLastModifiedTime(file).toMillis();
+        } catch (IOException e) { System.err.println("[Flint] Wegpunkte nicht gespeichert: " + e); melde("Nicht gespeichert"); }
+    }
+
+    static String schreibe(List<Punkt> punkte, List<String> rest) {
+        StringBuilder b = new StringBuilder(KOPF).append('\n');
+        for (Punkt p : punkte) b.append(sauber(p.welt)).append('\t').append(sauber(p.dim)).append('\t').append(p.x).append('\t').append(p.y).append('\t').append(p.z).append('\t').append(p.rgb).append('\t').append(p.an ? 1 : 0).append('\t').append(p.tod ? "tod" : "punkt").append('\t').append(p.zeit).append('\t').append(sauber(p.name)).append('\n');
+        for (String s : rest) b.append(s).append('\n');
+        return b.toString();
+    }
+
+    private static String sauber(String s) { StringBuilder b = new StringBuilder(); for (char c : s.toCharArray()) b.append(c < ' ' ? ' ' : c); return b.toString(); }
+
+    static void lies(String text, List<Punkt> punkte, List<String> rest) {
+        for (String l : text.split("\\r?\\n")) {
+            if (l.startsWith("\uFEFF")) l = l.substring(1);
+            if (l.trim().isEmpty() || l.startsWith("#")) continue;
+            String[] s = l.split("\t", -1);
+            try {
+                if (s.length != 10 || !s[7].equals("tod") && !s[7].equals("punkt") || s[0].isEmpty() || s[1].isEmpty()) { rest.add(l); continue; }
+                Punkt p = new Punkt();
+                p.welt = s[0]; p.dim = s[1]; p.x = grenze(s[2]); p.y = grenze(s[3]); p.z = grenze(s[4]); p.rgb = Math.floorMod(Integer.parseInt(s[5]), Modules.COLORS.length);
+                p.an = !s[6].equals("0"); p.tod = s[7].equals("tod"); p.zeit = Long.parseLong(s[8]); p.name = s[9];
+                for (Punkt q : punkte) if (q.gleich(p)) p.zeit++;
+                punkte.add(p);
+            } catch (NumberFormatException e) { rest.add(l); }
+        }
+    }
+
+    private static int grenze(String s) { int i = Integer.parseInt(s); if (Math.abs((long) i) > WEITESTE) throw new NumberFormatException(s); return i; }
+
+    /** Für die Tests: was geschrieben wird, muss genauso wieder herauskommen, auch zwischen kaputten Zeilen. Leer = alles gut. */
+    static String pruefe() {
+        StringBuilder b = new StringBuilder();
+        List<Punkt> l = new ArrayList<>(), n = new ArrayList<>(); List<String> rest = new ArrayList<>();
+        Punkt p = new Punkt(); p.welt = "server:mc.beispiel.de"; p.dim = "overworld"; p.name = "Höhle\tam\nFluß"; p.x = -WEITESTE; p.y = -64; p.z = 7; p.rgb = 3; p.zeit = 5; p.an = false; l.add(p);
+        Punkt q = new Punkt(); q.welt = "welt:1.21.11/Neue Welt"; q.dim = "mod:tiefe"; q.name = ""; q.tod = true; q.zeit = 5; q.rgb = TOD; l.add(q);
+        String s = schreibe(l, rest);
+        lies("\uFEFF" + s.replace("\n", "\r\n") + "kaputt\nserver:a\toverworld\t1\tNaN\t3\t0\t1\tpunkt\t1\tx\nserver:a\toverworld\t99999999999\t1\t3\t0\t1\tpunkt\t1\tx\nserver:a\toverworld\t1\t2\t3\t0\t1\tneu\t1\tx\n\n", n, rest);
+        if (n.size() != 2 || rest.size() != 4) return "Zahl " + n.size() + "/" + rest.size();
+        if (!n.get(0).name.equals("Höhle am Fluß") || n.get(0).x != -WEITESTE || n.get(0).y != -64 || n.get(0).an || n.get(0).rgb != 3) b.append("Punkt 1 ");
+        if (!n.get(1).tod || !n.get(1).name.isEmpty() || !n.get(1).dim.equals("mod:tiefe") || !n.get(1).an) b.append("Punkt 2 ");
+        List<Punkt> m = new ArrayList<>(); List<String> r2 = new ArrayList<>();
+        lies(schreibe(n, rest), m, r2);
+        if (!schreibe(m, r2).equals(schreibe(n, rest))) b.append("zweites Lesen ");
+        lies("", m, r2);
+        return b.toString();
+    }
+
+    // ---- Anzeige ----
+
+    /** Wo der Punkt hier liegt. null = hier nicht zu zeigen. Ein Block im Nether sind acht in der Oberwelt. */
+    private double[] lage(Punkt p) {
+        if (p.dim.equals(dim)) return new double[] {p.x + .5, p.y + .5, p.z + .5};
+        if (!o.mods.pointNether) return null;
+        double f = p.dim.equals("nether") && "overworld".equals(dim) ? 8 : p.dim.equals("overworld") && "nether".equals(dim) ? .125 : 0;
+        return f == 0 ? null : new double[] {(p.x + .5) * f, p.y + .5, (p.z + .5) * f};
+    }
+
+    /** Gibt es etwas zu zeichnen? Dann braucht es die Matrizen. */
+    boolean zeigt() { if (o.mods.points.on && welt != null) for (Punkt p : alle) if (p.an && p.welt.equals(welt)) return true; return false; }
+
+    private static final String[] RAUTE = {"....k....", "...kwk...", "..kwwwk..", ".kwwwwwk.", "kwwwwwwwk", ".kwwwwwk.", "..kwwwk..", "...kwk...", "....k...."};
+
+    void draw(Gl gl) {
+        if (owner != gl) { owner = gl; noteTex = gl.new Tex(); noteShown = null; raute = null; for (Punkt p : alle) { p.tex = null; p.shown = null; } }
+        int s = o.mods.pixel(), w = o.w(), h = o.h();
+        if (zeigt() && blick.bereit()) {
+            List<Object[]> l = new ArrayList<>();
+            for (Punkt p : alle) {
+                double[] at = p.an && p.welt.equals(welt) ? lage(p) : null;
+                if (at != null) l.add(new Object[] {p, at, blick.weit(at[0], at[1], at[2])});
+            }
+            l.sort((a, b) -> Double.compare((Double) b[2], (Double) a[2])); // ferne zuerst
+            if (l.size() > MOST) l = l.subList(l.size() - MOST, l.size());
+            Punkt nah = null; double best = 22 * s;
+            for (Object[] e : l) { double[] at = (double[]) e[1], q = blick.punkt(at[0], at[1], at[2], w, h); if (q != null) { double d = Math.hypot(q[0] - w / 2d, q[1] - h / 2d); if (d <= best) { best = d; nah = (Punkt) e[0]; } } }
+            ziel = nah;
+            for (Object[] e : l) if (o.mods.pointBeam) strahl(gl, (Punkt) e[0], (double[]) e[1], s, w, h);
+            for (Object[] e : l) if (e[0] != ziel) marke(gl, (Punkt) e[0], (double[]) e[1], (Double) e[2], s, w, h);
+            for (Object[] e : l) if (e[0] == ziel) marke(gl, (Punkt) e[0], (double[]) e[1], (Double) e[2], s, w, h);
+        }
+        long alt = System.currentTimeMillis() - noteAt;
+        if (note != null && alt < 2200) {
+            if (!note.equals(noteShown)) { noteShown = note; Canvas c = new Canvas(Canvas.width(note) + 13, 15); c.text(note, 6, 4, 0xFFFFFF); noteTex.set(c); }
+            float f = Math.min(1, (2200 - alt) / 300f);
+            int x = (w - noteTex.w * s) / 2, y = h * 7 / 10;
+            gl.round(x, y, noteTex.w * s, noteTex.h * s, 4 * s, 0, 0xD0242120, 0xD0131211, f); gl.draw(noteTex, x, y, noteTex.w * s, noteTex.h * s, f);
+        }
+    }
+
+    /** Wer davor steht, soll den Ort sehen und nicht das Schild. */
+    private static float blass(double d) { return (float) Math.max(0, Math.min(1, (d - 1.5) / 6.5)); }
+
+    private void strahl(Gl gl, Punkt p, double[] at, int s, int w, int h) {
+        double d = Math.hypot(at[0] - blick.auge()[0], at[2] - blick.auge()[2]);
+        double[] k = blick.strecke(at[0], at[2], at[1] - .5, Math.max(at[1] + 200, 320), w, h);
+        if (k == null) return;
+        float a = .25f + .75f * blass(d), breit = (float) Math.max(3 * s, Math.min(w / 6d, .55 * blick.zoom * h / 2 / Math.max(1, d)));
+        gl.strahl((float) k[0], (float) k[1], (float) k[2], (float) k[3], breit, Modules.COLORS[p.rgb], .6f * a);
+    }
+
+    private void marke(Gl gl, Punkt p, double[] at, double d, int s, int w, int h) {
+        double[] q = blick.punkt(at[0], at[1], at[2], w, h);
+        if (q == null || q[0] < 0 || q[1] < 0 || q[0] >= w || q[1] >= h) { p.hell = 0; return; } // neben dem Bild nichts am Rand ankleben, der Kompass zeigt die Richtung
+        boolean an = p == ziel;
+        p.hell += ((an ? 1 : 0) - p.hell) * .25f;
+        float f = Math.max(an ? .55f : .22f, blass(d)) * (.82f + .18f * p.hell);
+        if (raute == null) {
+            raute = gl.new Tex(); Canvas c = new Canvas(9, 9);
+            for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) { char z = RAUTE[y].charAt(x); if (z != '.') c.rect(x, y, 1, 1, z == 'k' ? 0xC0100C0A : 0xFFFFFFFF); }
+            raute.set(c);
+        }
+        long n = System.currentTimeMillis();
+        String dist = meter(d) + (p.dim.equals(dim) ? "" : " " + ort(p.dim)), key = name(p) + "\n" + dist + (an ? "\n" + p.x + " " + p.y + " " + p.z : "") + "\n" + p.rgb;
+        if (p.tex == null || !key.equals(p.shown) && (n >= p.next || an != (p.shown.split("\n").length == 4))) {
+            p.shown = key; p.next = n + 200;
+            if (p.tex == null) p.tex = gl.new Tex();
+            p.tex.set(schild(name(p), dist, an ? p.x + " " + p.y + " " + p.z : null, Modules.COLORS[p.rgb]));
+        }
+        int u = d > 400 && !an && s > 1 ? s - 1 : s, r = 9 * u; // weit weg etwas kleiner
+        gl.tint(raute, (float) q[0] - r / 2f, (float) q[1] - r / 2f, r, r, Modules.COLORS[p.rgb], f);
+        int tw = p.tex.w * u, th = p.tex.h * u, tx = Math.max(u, Math.min(w - tw - u, (int) Math.round(q[0] - tw / 2d))), ty = (int) Math.round(q[1]) + r / 2 + 2 * u;
+        if (ty + th > h - u) ty = (int) Math.round(q[1]) - r / 2 - 2 * u - th;
+        gl.draw(p.tex, tx, ty, tw, th, f);
+    }
+
+    private static Canvas schild(String name, String dist, String wo, int rgb) {
+        int a = Canvas.width(name), b = Canvas.width(dist), w = a + 5 + b;
+        if (wo != null) w = Math.max(w, Canvas.width(wo));
+        Canvas c = new Canvas(w + 7, wo == null ? 13 : 23);
+        c.rect(0, 0, c.w, c.h, 0x8C100C0A); c.rect(0, 0, c.w, 1, 0xE0000000 | rgb);
+        int x = (c.w - a - 5 - b) / 2;
+        c.text(name, x, 3, 0xFFFFFF); c.text(dist, x + a + 5, 3, 0xC9C1B9);
+        if (wo != null) c.text(wo, (c.w - Canvas.width(wo)) / 2, 13, 0xC9C1B9);
+        return c;
+    }
+
+    /** Für die Tests */
+    String state() {
+        StringBuilder b = new StringBuilder("welt=" + welt + " dim=" + dim + " matrix=" + blick.bereit() + " auge=" + (blick.auge() == null ? null : String.format(Locale.ROOT, "%.2f %.2f %.2f", blick.auge()[0], blick.auge()[1], blick.auge()[2])) + " tot=" + dead);
+        for (Punkt p : hier()) b.append(" | ").append(name(p)).append(' ').append(p.x).append(' ').append(p.y).append(' ').append(p.z).append(' ').append(p.dim).append(p.an ? "" : " aus");
+        return b.toString();
+    }
+}

@@ -30,6 +30,12 @@ public interface Client {
     /** Eine Zeile der Tab-Liste wird gezeichnet, x ist der Anfang des Namens. */
     void tabRow(int x, int y, Object info);
 
+    /** Ab 1.15: Die Welt wird gleich gezeichnet, unter args sind Matrizen und Kamera. */
+    void view(Object[] args);
+
+    /** Ab 26.1: diese Projektion geht an die Grafikkarte. */
+    void projection(Object matrix);
+
     /** Die Welt zeichnet ihre Wesen. Bis 1.14 ohne pose und out, dafür mit dem Betrachter und dem Bruchteil des Ticks. */
     void world(Object pose, Object out, Object viewer, float part);
 }

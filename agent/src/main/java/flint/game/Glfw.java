@@ -29,6 +29,8 @@ final class Glfw extends Platform {
 
     @Override void ints(int pname, IntBuffer out) { GL11.glGetIntegerv(pname, out); }
 
+    @Override void floats(int pname, java.nio.FloatBuffer out) { GL11.glGetFloatv(pname, out); }
+
     private static int typed(int k, int scan) { String n = k == 32 ? " " : GLFW.glfwGetKeyName(k, scan); return n == null ? 0 : n.charAt(0); }
 
     @Override Object wrap(String setter, Object cb) {
