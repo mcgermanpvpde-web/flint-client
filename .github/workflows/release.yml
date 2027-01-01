@@ -1,24 +1,34 @@
 # Neue Fassung für alle: git tag v1.2.3 && git push origin main v1.2.3
+# Oder auf GitHub: Actions > Neue Fassung > Run workflow, dort die Nummer eingeben.
 # Jeder Flint Client lädt sie danach beim nächsten Start von selbst.
 name: Neue Fassung
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Nummer der neuen Fassung, z. B. 1.2.3
+        required: true
 permissions:
   contents: write
 jobs:
   bauen:
     runs-on: windows-latest
+    env:
+      TAG: ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
     defaults:
       run:
         shell: bash
     steps:
+      - name: Nummer prüfen
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/* ]]'
       - uses: actions/checkout@v7
       - run: cd agent && JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew assemble
-      - run: dotnet publish launcher -c Release -o dist -p:Version="${GITHUB_REF_NAME#v}"
+      - run: dotnet publish launcher -c Release -o dist -p:Version="${TAG#v}"
       - run: dist/FlintClient.exe --selbsttest
       - name: Nummer in der Datei prüfen # sonst würde sich jeder Client endlos neu laden
-        run: test "$(powershell -c "(Get-Item dist/FlintClient.exe).VersionInfo.FileVersion")" = "${GITHUB_REF_NAME#v}.0"
-      - run: gh release create "$GITHUB_REF_NAME" dist/FlintClient.exe --title "Flint ${GITHUB_REF_NAME#v}" --generate-notes
+        run: test "$(powershell -c "(Get-Item dist/FlintClient.exe).VersionInfo.FileVersion")" = "${TAG#v}.0"
+      - run: gh release create "$TAG" dist/FlintClient.exe --title "Flint ${TAG#v}" --generate-notes --target "$GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}
