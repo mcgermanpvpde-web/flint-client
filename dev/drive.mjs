@@ -11,7 +11,7 @@ const game = path.resolve(arg('exe') ? path.join(arg('data'), 'instances', id) :
 fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); // nur der eigene Testordner
 fs.writeFileSync(path.join(dir, 'cmd.txt'), cmds.split(';').map(s => s.trim()).join('\n'));
 const o = path.join(game, 'options.txt');
-const quiet = ['pauseOnLostFocus:false', 'soundCategory_master:0.0', 'sound:0.0', 'music:0.0', 'onboardAccessibility:false', 'tutorialStep:none', 'skipMultiplayerWarning:true', 'enableVsync:false', 'maxFps:260'];
+const quiet = ['pauseOnLostFocus:false', 'soundCategory_master:0.0', 'sound:0.0', 'music:0.0', 'onboardAccessibility:false', 'tutorialStep:none', 'skipMultiplayerWarning:true', 'enableVsync:false', rest.includes('--voll') ? 'maxFps:260' : 'maxFps:30'];
 const old = fs.existsSync(o) ? fs.readFileSync(o, 'utf8').split(/\r?\n/).filter(l => l && !quiet.some(q => q.split(':')[0] == l.split(':')[0])) : [];
 fs.writeFileSync(o, [...old, ...quiet, ''].join('\n'));
 fs.mkdirSync(path.join(game, 'config'), { recursive: true }); fs.writeFileSync(path.join(game, 'config/dynamic_fps.json'), '{"enabled":false}'); // drosselt sonst das unsichtbare Testfenster
