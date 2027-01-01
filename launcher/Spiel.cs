@@ -97,6 +97,7 @@ public sealed partial class Core
         var start = new ProcessStartInfo(java[..^"java.exe".Length] + "javaw.exe") { WorkingDirectory = spiel, UseShellExecute = false };
         foreach (var a in vorlage) start.ArgumentList.Add(Regex.Replace(a, @"\$\{(\w+)\}", m => werte.GetValueOrDefault(m.Groups[1].Value, m.Value)));
         if (p.Flint && await Ausweis(konto) is { } ausweis) start.Environment["FLINT_NETZ"] = ausweis; // nicht als Argument, die stehen in Protokollen
+        TrageServerEin(p);
         var lauf = Process.Start(start)!; MerkeLauf(p.Id, lauf);
         return lauf;
     }
