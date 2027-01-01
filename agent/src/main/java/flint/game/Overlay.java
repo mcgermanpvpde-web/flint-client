@@ -77,6 +77,9 @@ public final class Overlay implements Client {
 
     boolean mouse(int b) { return mouse[b]; }
 
+    /** Die Maus steuert gerade den Blick. */
+    boolean grabbed() { return grabbed; }
+
     /** Auch wer kürzer drückt, als die Anzeige wartet, sieht den Druck. Tippen im Chat und Klicks in Fenstern zählen nicht. */
     boolean tapped(int key) { boolean t = grabbed && down[key] || tap[key]; tap[key] = false; return t; }
 

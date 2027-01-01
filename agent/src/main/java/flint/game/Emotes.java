@@ -20,7 +20,7 @@ final class Emotes {
     static final class Play {
         Emote now; float time, weight; boolean stopping; private long start; float[][] pose = new float[8][6];
         /** Wie der Oberkörper zuletzt stand, damit Umhang und Flügel jede Bewegung mitmachen: Drehung, Drehpunkt */
-        float[] body;
+        float[] body, /** Genauso der Kopf, darauf sitzt der Hut */ head;
 
         void begin(Emote e, float at) { now = e; time = at; stopping = false; }
 
@@ -184,7 +184,7 @@ final class Emotes {
         Leute.Mensch m = own ? null : o.leute.find(who);
         if (!own && m == null) return;
         Play p = own ? me : m.play;
-        if (p.now == null || !own && !o.mods.emotes.on) { Object b = g.field(model, "body"); p.body = b == null ? null : read(b); return; }
+        if (p.now == null || !own && !o.mods.emotes.on) { Object b = g.field(model, "body"), h = g.field(model, "head"); p.body = b == null ? null : read(b); p.head = h == null ? null : read(h); return; }
         boolean entity = own ? who == g.player : who == m.entity;
         Object[] part = new Object[7];
         for (int i = 0; i < 6; i++) if ((part[i] = g.field(model, PARTS[i])) == null) return;
@@ -193,7 +193,7 @@ final class Emotes {
         for (int i = 0; i < 7; i++) if (part[i] != null) old[i] = read(part[i]);
         changed.put(model, old); posed++;
         float[] v = new float[6];
-        for (int i = 0; i < 6; i++) { place(i, old[i], p.pose, p.weight, p.now.look, v); write(part[i], v); if (i == BODY) p.body = v.clone(); if (i == 0 && part[6] != null) write(part[6], v); }
+        for (int i = 0; i < 6; i++) { place(i, old[i], p.pose, p.weight, p.now.look, v); write(part[i], v); if (i == BODY) p.body = v.clone(); if (i == HEAD) p.head = v.clone(); if (i == 0 && part[6] != null) write(part[6], v); }
     }
 
     /** Ist das der eigene Spieler oder sein Zustand? */
@@ -204,6 +204,8 @@ final class Emotes {
     }
 
     float[] body() { return me.body; }
+
+    float[] head() { return me.head; }
 
     private float[] read(Object part) { float[] v = new float[6]; for (int a = 0; a < 6; a++) v[a] = (Float) g.field(part, AXES[a]); return v; }
 

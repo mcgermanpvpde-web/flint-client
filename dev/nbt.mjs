@@ -1,4 +1,4 @@
-// Testwelt vorbereiten: Nacht, Regen, wenig Leben, Rüstung, Tränke.  node dev/nbt.mjs <weltordner> [show]
+// Testwelt vorbereiten: Nacht, Regen, wenig Leben, Rüstung, Tränke.  node dev/nbt.mjs <weltordner> [show]   TAG=1: mittags ohne Regen, NACKT=1: ohne Rüstung, sonst HELM=item oder BRUST=item (z. B. elytra)
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 export function read(file) {
   const raw = fs.readFileSync(file), b = raw[0] == 0x1f ? zlib.gunzipSync(raw) : raw; let i = 0;
@@ -19,14 +19,14 @@ export function write(file, { name, root }) {
 }
 const w = process.argv[2], dats = fs.readdirSync(w, { recursive: true }).map(String).filter(f => f.endsWith('.dat')).map(f => path.join(w, f));
 const show = (v, d = 0) => { for (const [k, [t, x]] of v) { console.log(' '.repeat(d) + k + ':' + t + (t == 10 ? '' : ' = ' + (t == 9 ? `[${x.l.length}x${x.e}]` : String(x).slice(0, 60)))); if (t == 10 && d < 6) show(x, d + 1); } };
-const M = o => new Map(Object.entries(o)), armor = ['helmet', 'chestplate', 'leggings', 'boots'], slots = ['head', 'chest', 'legs', 'feet'];
+const M = o => new Map(Object.entries(o)), armor = process.env.NACKT ? [] : ['helmet', 'chestplate', 'leggings', 'boots'], ding = { chestplate: process.env.BRUST, helmet: process.env.HELM }, TAG = process.env.TAG, slots = ['head', 'chest', 'legs', 'feet'];
 for (const f of dats) {
   let d; try { d = read(f); } catch { continue; }
   if (process.argv[3] == 'show') { if (/level|clock|weather|player/i.test(f)) { console.log('==', f); show(d.root); } continue; }
   let hit = process.argv[3] == 'tag'; // 'tag': nur als zuletzt gespielt markieren
   const walk = m => { for (const [k, e] of m) {
-    if ((k == 'DayTime' || k == 'total_ticks') && e[0] == 4) { e[1] = 18000n; hit = true; }
-    if (k == 'raining') { e[1] = 1; hit = true; } if ((k == 'rainTime' || k == 'rain_time') && e[0] == 3) e[1] = 100000; if ((k == 'clearWeatherTime' || k == 'clear_weather_time') && e[0] == 3) e[1] = 0;
+    if ((k == 'DayTime' || k == 'total_ticks') && e[0] == 4) { e[1] = TAG ? 6000n : 18000n; hit = true; }
+    if (k == 'raining') { e[1] = TAG ? 0 : 1; hit = true; } if ((k == 'rainTime' || k == 'rain_time') && e[0] == 3) e[1] = 100000; if ((k == 'clearWeatherTime' || k == 'clear_weather_time') && e[0] == 3) e[1] = TAG ? 100000 : 0;
     if (k == 'LastPlayed') e[1] = BigInt(Date.now());
     if (e[0] == 10) walk(e[1]);
   }
@@ -35,7 +35,7 @@ for (const f of dats) {
       m.set('Health', [m.get('Health')[0], 5]); m.delete('HealF'); if (!m.has('HealF') && !v) m.set('HealF', [5, 5]);
       const item = (id, n, dmg, slot) => neu ? M({ ...(slot != null ? { Slot: [1, slot] } : {}), id: [8, 'minecraft:' + id], count: [3, n], ...(dmg ? { components: [10, M({ 'minecraft:damage': [3, dmg] })] } : {}) }) : M({ Slot: [1, slot], id: [8, 'minecraft:' + id], Count: [1, n], Damage: [2, v ? 0 : dmg], ...(v && dmg ? { tag: [10, M({ Damage: [3, dmg] })] } : {}) });
       const inv = [item('dirt', 40, 0, 0), item('dirt', 24, 0, 9)];
-      if (m.has('equipment') || v >= 4325) m.set('equipment', [10, M(Object.fromEntries(armor.map((a, i) => [slots[i], [10, item('iron_' + a, 1, 20 * (i + 1))]])))]); else armor.forEach((a, i) => inv.push(item('iron_' + a, 1, 20 * (i + 1), 103 - i)));
+      if (m.has('equipment') || v >= 4325) m.set('equipment', [10, M(Object.fromEntries(armor.map((a, i) => [slots[i], [10, item(ding[a] || 'iron_' + a, 1, 20 * (i + 1))]])))]); else armor.forEach((a, i) => inv.push(item(ding[a] || 'iron_' + a, 1, 20 * (i + 1), 103 - i)));
       m.set('Inventory', [9, { e: 10, l: inv }]); m.set('SelectedItemSlot', [3, 0]); m.set('foodLevel', [3, 10]);
       m.set(v >= 3578 ? 'active_effects' : 'ActiveEffects', [9, { e: 10, l: [v >= 3578 ? M({ id: [8, 'minecraft:speed'], amplifier: [1, 1], duration: [3, 6000], show_icon: [1, 1] }) : M({ Id: [1, 1], Amplifier: [1, 1], Duration: [3, 6000] })] }]);
     } };
