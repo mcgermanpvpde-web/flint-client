@@ -277,7 +277,7 @@ public static class Schneider
             var m = s.Schwingen != null ? new Model3DGroup() : Ding(s);
             if (s.Schwingen is { } f) foreach (var (flügel, k) in new Schwinge(f, 0, 0, .95).Modelle.Zip([-1, 1])) m.Children.Add(new Model3DGroup { Children = { flügel }, Transform = new RotateTransform3D(new AxisAngleRotation3D(new(0, 0, 1), f.Glieder.Exists(g => g.G[0] == 2) ? 0 : k * 26), new Point3D(0, 4.6, 0)) }); // angehoben füllen sie die Kachel besser
             var g = new Model3DGroup { Children = { m }, Transform = new ScaleTransform3D(1, -1, -1) }; var r = g.Bounds;
-            return Foto(g, s.Schwingen is { } w ? r.SizeX * (w.Glieder.Exists(g => g.G[0] == 2) ? .97 : .58) : Math.Max(Math.Sqrt(r.SizeX * r.SizeX + r.SizeZ * r.SizeZ) * .95, r.SizeY + 1.5) + 1, r.Location + new Vector3D(r.SizeX, r.SizeY, r.SizeZ) / 2, s.Art == "kopf" ? 28 : s.Art == "ruecken" ? 205 : 180);
+            return Foto(g, s.Schwingen is { } w ? r.SizeX * (w.Glieder.Exists(g => g.G[0] == 2) ? .97 : .58) : Math.Max(Math.Sqrt(r.SizeX * r.SizeX + r.SizeZ * r.SizeZ) * .95, r.SizeY + 1.5) + 1, r.Location + new Vector3D(r.SizeX, r.SizeY, r.SizeZ) / 2, s.Art == "kopf" ? 28 : s.Art == "ruecken" ? 205 : 180, s.Schwingen != null ? (byte)205 : (byte)150);
         }
         if (s.Art == "haustier") return Foto(Tier(s), s.Fliegt && s.Teile.Any(t => t.Name == "fluegelR") ? 20 : 17, new(0, s.Teile.SelectMany(t => t.Quader.Select(q => q.Maß[1] + q.Maß[4]).Concat(t.Flächen.Select(f => f.E.Y))).Max() / 2, 0), 28);
         if (s.Art == "umhang") { var n = s.Zeilen[0].Length / 10; return Szene.Größer(Szene.Male(10 * n, 16 * n, (x, y) => 255 << 24 | s.Zeilen[y][x])); }
@@ -296,10 +296,10 @@ public static class Schneider
         return Szene.Größer(Szene.Male(16, 32, (x, y) => bild[y * 16 + x]));
     }
 
-    static ImageSource Foto(Model3D modell, double breit, Point3D mitte, double drehen)
+    static ImageSource Foto(Model3D modell, double breit, Point3D mitte, double drehen, byte grund = 150)
     {
         var richtung = new Vector3D(-Math.Sin(drehen * Math.PI / 180), -.35, -Math.Cos(drehen * Math.PI / 180));
-        var v = new System.Windows.Controls.Viewport3D { Width = 150, Height = 150, Camera = new OrthographicCamera(mitte - richtung * 40, richtung, new(0, 1, 0), breit), Children = { new ModelVisual3D { Content = new Model3DGroup { Children = { new AmbientLight(Color.FromRgb(150, 150, 150)), new DirectionalLight(Color.FromRgb(120, 120, 120), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), drehen - 28)).Transform(new Vector3D(-.4, -1, -.7))), modell } } } } };
+        var v = new System.Windows.Controls.Viewport3D { Width = 150, Height = 150, Camera = new OrthographicCamera(mitte - richtung * 40, richtung, new(0, 1, 0), breit), Children = { new ModelVisual3D { Content = new Model3DGroup { Children = { new AmbientLight(Color.FromRgb(grund, grund, grund)), new DirectionalLight(Color.FromRgb(120, 120, 120), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), drehen - 28)).Transform(new Vector3D(-.4, -1, -.7))), modell } } } } };
         v.Measure(new(150, 150)); v.Arrange(new(0, 0, 150, 150));
         var b = new RenderTargetBitmap(150, 150, 96, 96, PixelFormats.Pbgra32); b.Render(v); b.Freeze();
         return b;
