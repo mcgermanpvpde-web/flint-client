@@ -116,7 +116,7 @@ final class Kleiderschrank extends Menu.Seite {
         if (!name.an) return false;
         if (t == 256) name.an = false;
         else if (t == 257 || t == 335) fertig();
-        else name.tippe(o, t, ch, s -> s.length() <= Kosmetik.NAME && Kosmetik.clean(s).equals(s.trim()));
+        else name.tippe(o, t, ch, s -> s.length() <= Kosmetik.NAME && !s.startsWith(" ") && !s.contains("  ") && Kosmetik.clean(s).equals(s.trim()));
         return true;
     }
 
@@ -137,9 +137,9 @@ final class Kleiderschrank extends Menu.Seite {
         platz += ((tier ? 1 : 0) - platz) * weich; tempo += ((laeuft ? 1 : 0) - tempo) * weich; schritt += dt * (.2f + 1.1f * tempo);
         float px = x + Menu.X * u, py = y + Menu.Y * u;
         gl.round(px, py, BREIT * u, Menu.LH * u, 5 * u, 0, 0x22FFFFFF, 0x0AFFFFFF, f);
-        float mitte = BREIT / 2f + 6 * platz;
-        gross += (Math.max(1.4f, Math.min(3 - .25f * platz, (BREIT / 2f - 1) / breite)) - gross) * weich;
-        float boden = BODEN - 8 * (3 - gross);
+        float links = Math.max(breite, 18.5f * platz); // links steht auch noch das Tier
+        gross += (Math.min(3 - .25f * platz, (BREIT - 2) / (breite + links)) - gross) * weich;
+        float mitte = Math.max(BREIT / 2f, 1 + links * gross), boden = BODEN - 16 * (3 - gross);
         gl.round(px + (mitte - 20) * u, py + (boden - 5) * u, 40 * u, 9 * u, 4.5f * u, 0, 0x50000000, 0x50000000, f); // Schatten am Boden
         if (t - gemalt >= 20_000_000L) {
             gemalt = t;

@@ -149,11 +149,12 @@ final class Kosmetik {
 
     private long skinSeen = -1;
     private int[] skin;
+    private int skinId;
 
     /** Der Launcher legt einen neuen Skin als skin-UUID.png ab. Beim ersten Blick zählt nur das Datum: diesen Skin hat Minecraft beim Start schon selbst geladen. Zwischen gl.begin() und gl.end(). */
     void skin(Gl gl) {
         if (skin == null || !g.world) return;
-        int id = g.skinTexture();
+        int id = skinId;
         if (id == 0) return; // noch nicht geladen oder ein mitgelieferter
         System.out.println("[Flint] Skin gewechselt: " + gl.replace(id, skin, 64, 64));
         skin = null; o.skins.neu();
@@ -187,6 +188,7 @@ final class Kosmetik {
         float dt = Math.min(.1f, (n - last) / 1e9f);
         last = n; clock += dt; drawn[2]++; cost += (spent - cost) * .05; spent = 0;
         look();
+        if (skin != null) skinId = g.skinTexture(); // schon hier: dabei lädt Minecraft manchmal selbst etwas und stellt OpenGL um
         boolean moved = level != g.level; level = g.level;
         if (moved) me.gone();
         if (o.grabbed() && (o.mouse(0) || o.mouse(1))) busyUntil = n + 900_000_000L;
