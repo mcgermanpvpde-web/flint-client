@@ -33,7 +33,7 @@ final class Modules {
     private static final int W = 87, A = 65, S = 83, D = 68, SPACE = 32;
 
     final List<Module> all = new ArrayList<>();
-    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes, kosmetik;
+    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes, kosmetik, points;
     /** hudSize 0 = automatisch nach Fensterhöhe */
     int accent = 0, zoomKey = 67, watchKey = 74, emoteKey = 66, hudSize = 0;
     /** Fullbright: Helligkeit wie im Spiel gerechnet, dort ist 1 das Höchste. Lebenswarnung: ab so vielen Herzen */
@@ -41,6 +41,9 @@ final class Modules {
     float zoomFactor = 4;
     boolean background = true, biome = true;
     final Bild bild;
+    /** Wegpunkte: Taste für einen neuen, Lichtstrahl, so viele Tode bleiben, Nether und Oberwelt umrechnen */
+    int pointKey, pointDeaths = 3;
+    boolean pointBeam = true, pointNether;
     private final Overlay o;
     private final Game g;
     private final Path file;
@@ -51,9 +54,9 @@ final class Modules {
     private int frames, fps, frameAt;
     private long fpsAt = System.nanoTime(), textAt, speedAt, lowAt, blindAt, last = System.nanoTime(), watchStart, watchTime;
     private double speed, zoomNow = 1, baseFov, baseSens, wheel = 1, walked;
-    private double[] speedPos, lastPos, deathPos;
+    private double[] speedPos, lastPos;
     private double savedGamma = Double.NaN;
-    private boolean brightSet, paused, dead, blind;
+    private boolean brightSet, paused, blind;
     private String low = "";
     private final Toggle sprinting, sneaking;
     private Gl owner;
@@ -95,7 +98,7 @@ final class Modules {
         hud(KAMPF, "health", "Lebenswerte", "Leben und die sonst unsichtbare Sättigung als Zahl", false, RU, "Leben: 20.0\nSättigung: 5.0", this::health, () -> g.health() != null);
         hud(KAMPF, "armor", "Haltbarkeit", "Zustand von Rüstung und Item", true, RU, "Helm: 92%\nBrust: 88%\nHose: 90%\nSchuhe: 71%\nHand: 64%", this::armor, () -> g.has("slot", true));
         hud(KAMPF, "count", "Item-Zähler", "Item in der Hand, im ganzen Inventar gezählt", false, RU, "Anzahl: 320", () -> { Integer n = g.held(); return n == null || n < 2 ? null : "Anzahl: " + n; }, () -> g.held() != null);
-        death = hud(WELT, "death", "Todespunkt", "Merkt sich, wo du gestorben bist", true, RU, "Tod: 120 64 -30 (85 m)", this::deathText, () -> g.health() != null);
+        death = hud(WELT, "death", "Todespunkt", "Zeigt, wo du gestorben bist, bis du wieder dort warst", true, RU, "Tod: 120 64 -30 (85 m)", () -> o.punkte.todText(), () -> g.health() != null);
         Module compass = hud(WELT, "compass", "Kompass", "Leiste oben in der Mitte", false, Module.OBEN, "0", () -> { double[] p = g.position(); return p == null ? null : "" + Math.floorMod((int) Math.round(p[3]), 360); }, pos);
         compass.paint = this::paintCompass;
         zoom = mod(SICHT, "zoom", "Zoom", "Taste halten, das Mausrad ändert die Stärke", true, () -> !Double.isNaN(g.option("fov")));
@@ -109,6 +112,7 @@ final class Modules {
         kosmetik = mod(SICHT, "kosmetik", "Garderobe", "Umhang, Flügel, Hut, Rücken und Haustier, auch von anderen", true, () -> o.kosmetik.available());
         emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
         bild = new Bild(this, g);
+        points = mod(WELT, "points", "Wegpunkte", "Markiert Orte und deine letzten Tode in der Welt", true, () -> o.punkte.available());
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();
     }
@@ -181,11 +185,9 @@ final class Modules {
         else if (!p) { if (paused || ++t.releases < 2) g.press(t.key, true); else t.on = false; }
     }
 
-    /** Tempo, Strecke und Todespunkt */
+    /** Tempo und Strecke */
     private void moved(long now) {
         double[] p = g.world ? g.position() : null;
-        Float hp = p == null || !death.on ? null : g.health();
-        if (hp != null) { if (hp <= 0 && !dead) deathPos = p; dead = hp <= 0; }
         if (p != null && lastPos != null) { double d = Math.hypot(p[0] - lastPos[0], p[2] - lastPos[2]); if (d < 8) walked += d; } // größere Sprünge sind Teleports
         lastPos = p;
         if (now - speedAt < 250_000_000L) return;
@@ -197,6 +199,7 @@ final class Modules {
         boolean changed = false;
         for (Module m : all) if (m.key == k && k > 0 && m.available.getAsBoolean()) { m.on = !m.on; changed = true; }
         if (changed) save();
+        if (k == pointKey && k > 0 && points.on && points.available.getAsBoolean()) o.punkte.setze();
         if (k != watchKey || !watch.on) return;
         long now = System.currentTimeMillis();
         if (watchStart > 0) { watchTime = now - watchStart; watchStart = 0; } // läuft -> Stopp
@@ -229,11 +232,6 @@ final class Modules {
         if (p == null) return null;
         int x = (int) Math.floor(p[0]), z = (int) Math.floor(p[2]);
         return "Chunk: " + (x >> 4) + " " + (z >> 4) + " (" + (x & 15) + " " + (z & 15) + ")";
-    }
-
-    private String deathText() {
-        double[] p = g.position(), d = deathPos;
-        return p == null || d == null ? null : "Tod: " + (int) Math.floor(d[0]) + " " + (int) Math.floor(d[1]) + " " + (int) Math.floor(d[2]) + " (" + Math.round(Math.sqrt(Math.pow(p[0] - d[0], 2) + Math.pow(p[1] - d[1], 2) + Math.pow(p[2] - d[2], 2))) + " m)";
     }
 
     private String status() {
@@ -465,6 +463,7 @@ final class Modules {
             background = !"false".equals(p.getProperty("background")); biome = !"false".equals(p.getProperty("biome"));
             gamma = (int) clamp(p.getProperty("fullbrightGamma", "15"), 2, 15); hearts = (int) clamp(p.getProperty("dangerHearts", "3"), 1, 9);
             bild.load(p);
+            pointKey = (int) clamp(p.getProperty("pointKey", "0"), 0, 511); pointDeaths = (int) clamp(p.getProperty("pointDeaths", "3"), 1, 5); pointBeam = !"false".equals(p.getProperty("pointBeam")); pointNether = "true".equals(p.getProperty("pointNether"));
             savedGamma = Double.parseDouble(p.getProperty("gamma", "NaN"));
             for (Module m : all) {
                 m.on = Boolean.parseBoolean(p.getProperty(m.id, "" + m.on));
@@ -487,6 +486,7 @@ final class Modules {
         p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("emoteKey", "" + emoteKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
         p.setProperty("gamma", "" + savedGamma); p.setProperty("biome", "" + biome); p.setProperty("fullbrightGamma", "" + gamma); p.setProperty("dangerHearts", "" + hearts);
         bild.save(p);
+        p.setProperty("pointKey", "" + pointKey); p.setProperty("pointDeaths", "" + pointDeaths); p.setProperty("pointBeam", "" + pointBeam); p.setProperty("pointNether", "" + pointNether);
         for (Module m : all) { p.setProperty(m.id, "" + m.on); p.setProperty(m.id + ".key", "" + m.key); p.setProperty(m.id + ".rgb", "" + m.rgb); p.setProperty(m.id + ".box", "" + m.box); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
         try {
             Path tmp = file.resolveSibling("flint.properties." + System.nanoTime() + ".tmp"); // mehrere Instanzen können gleichzeitig laufen

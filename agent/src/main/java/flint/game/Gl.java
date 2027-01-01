@@ -16,7 +16,7 @@ final class Gl {
     private final int[] unpack = new int[4];
     final boolean core;
     private final boolean samplers;
-    private final int program, vao, uRect, uColor, uColor2, uShape;
+    private final int program, vao, uRect, uColor, uColor2, uShape, uSkew;
     private int oldProgram, oldVao, oldArray, oldUnit, oldTex, oldSampler, oldFbo, oldPbo, srcRgb, dstRgb, srcA, dstA, eqRgb, eqA;
     private ByteBuffer pixels = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder());
 
@@ -29,14 +29,14 @@ final class Gl {
         samplers = ver >= 33;
         String head = ver >= 32 ? "#version 150\n#define VIN in\n#define VOUT out\n#define FIN in\n#define TEX texture\nout vec4 color;\n" : "#version 120\n#define VIN attribute\n#define VOUT varying\n#define FIN varying\n#define TEX texture2D\n#define color gl_FragColor\n";
         program = GL20.glCreateProgram();
-        shader(GL20.GL_VERTEX_SHADER, head.replace("out vec4 color;\n", "") + "VIN vec2 pos; VOUT vec2 uv; uniform vec4 rect; void main(){ uv = pos; gl_Position = vec4(rect.xy + pos * rect.zw, 0.0, 1.0); }");
+        shader(GL20.GL_VERTEX_SHADER, head.replace("out vec4 color;\n", "") + "VIN vec2 pos; VOUT vec2 uv; uniform vec4 rect; uniform vec2 skew; void main(){ uv = pos; gl_Position = vec4(rect.xy + pos * rect.zw + vec2(skew.x * pos.y, skew.y * pos.x), 0.0, 1.0); }");
         shader(GL20.GL_FRAGMENT_SHADER, head + "FIN vec2 uv; uniform sampler2D tex; uniform vec4 tint; uniform vec4 tint2; uniform vec4 shape;" // shape = Breite, Höhe, Radius (-1 = Textur), Randbreite (0 = gefüllt)
-            + "void main(){ if (shape.z < 0.0) { color = TEX(tex, uv) * tint; return; }"
+            + "void main(){ if (shape.z < -1.5) { float d = abs(uv.x - 0.5) * 2.0; color = mix(tint, tint2, uv.y) * (pow(1.0 - d, 2.0) * 0.55 + (1.0 - smoothstep(0.22, 0.34, d)) * 0.45); return; } if (shape.z < 0.0) { color = TEX(tex, uv) * tint; return; }"
             + "vec2 d = abs(uv - 0.5) * shape.xy - shape.xy * 0.5 + shape.z; float l = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - shape.z;"
             + "float a = clamp(0.5 - l, 0.0, 1.0); if (shape.w > 0.0) a *= clamp(l + shape.w + 0.5, 0.0, 1.0); color = mix(tint, tint2, uv.y) * a; }");
         GL20.glBindAttribLocation(program, 0, "pos");
         GL20.glLinkProgram(program);
-        uRect = GL20.glGetUniformLocation(program, "rect"); uColor = GL20.glGetUniformLocation(program, "tint"); uColor2 = GL20.glGetUniformLocation(program, "tint2"); uShape = GL20.glGetUniformLocation(program, "shape");
+        uRect = GL20.glGetUniformLocation(program, "rect"); uColor = GL20.glGetUniformLocation(program, "tint"); uColor2 = GL20.glGetUniformLocation(program, "tint2"); uShape = GL20.glGetUniformLocation(program, "shape"); uSkew = GL20.glGetUniformLocation(program, "skew");
         int prevVao = GL11.glGetInteger(0x85B5), prevBuf = GL11.glGetInteger(0x8894);
         vao = GL30.glGenVertexArrays();
         GL30.glBindVertexArray(vao);
@@ -117,6 +117,24 @@ final class Gl {
         quad(x, y, w, h);
     }
 
+    /** Wie draw, aber Weiß wird zu dieser Farbe. */
+    void tint(Tex t, float x, float y, float w, float h, int rgb, float alpha) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, t.id);
+        color(uColor, 0xFF000000 | rgb, alpha); GL20.glUniform4f(uShape, 0, 0, -1, 0);
+        quad(x, y, w, h);
+    }
+
+    /** Weicher Lichtstrahl von (x0, y0) nach (x1, y1), läuft am zweiten Ende aus. */
+    void strahl(float x0, float y0, float x1, float y1, float breit, int rgb, float alpha) {
+        float dx = x1 - x0, dy = y1 - y0, l = (float) Math.sqrt(dx * dx + dy * dy);
+        if (l < 1) return;
+        float nx = -dy / l * breit, ny = dx / l * breit; // quer zum Strahl
+        color(uColor, 0xFF000000 | rgb, alpha); color(uColor2, rgb, 0);
+        GL20.glUniform4f(uShape, 0, 0, -2, 0); GL20.glUniform2f(uSkew, dx / p.w * 2, -ny / p.h * 2);
+        quad(x0 - nx / 2, y0 - ny / 2, nx, dy);
+        GL20.glUniform2f(uSkew, 0, 0);
+    }
+
     private static void color(int uniform, int argb, float alpha) { float a = (argb >>> 24) / 255f * alpha; GL20.glUniform4f(uniform, (argb >> 16 & 255) / 255f * a, (argb >> 8 & 255) / 255f * a, (argb & 255) / 255f * a, a); }
 
     private void quad(float x, float y, float w, float h) {
@@ -134,17 +152,22 @@ final class Gl {
         return true;
     }
 
-    /** Liest die Pixel einer fremden Textur (ARGB), null = andere Größe. Nur zwischen begin() und end() aufrufen. */
-    int[] read(int id, int w, int h) {
+    /** Dasselbe, wenn die Größe feststeht. null auch bei einer anderen Größe. */
+    int[] read(int id, int w, int h) { int[] mass = new int[2], r = read(id, mass); return mass[0] == w && mass[1] == h ? r : null; }
+
+    /** Liest die Punkte einer fremden Textur (ARGB), mass bekommt Breite und Höhe. null = zu groß oder leer. Nur zwischen begin() und end() aufrufen. */
+    int[] read(int id, int[] mass) {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
-        if (GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1000) != w || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1001) != h) return null;
-        int pbo = GL11.glGetInteger(0x88ED); int[] r = new int[w * h], pack = new int[4];
-        for (int i = 0; i < 4; i++) { pack[i] = GL11.glGetInteger(0x0D02 + i); GL11.glPixelStorei(0x0D02 + i, i == 3 ? 4 : 0); } // ROW_LENGTH SKIP_ROWS SKIP_PIXELS ALIGNMENT, nach einem Screenshot steht hier die Breite des Fensters
-        GL15.glBindBuffer(0x88EB, 0); // PIXEL_PACK_BUFFER
-        ByteBuffer b = ByteBuffer.allocateDirect(r.length * 4).order(ByteOrder.nativeOrder());
+        int w = mass[0] = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1000), h = mass[1] = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1001);
+        if (w < 1 || h < 1 || w > 1024 || h > 1024) return null;
+        int pbo = GL11.glGetInteger(0x88ED); int[] old = new int[4];
+        GL15.glBindBuffer(0x88EB, 0);
+        for (int i = 0; i < 4; i++) { old[i] = GL11.glGetInteger(0x0D02 + i); GL11.glPixelStorei(0x0D02 + i, i == 3 ? 4 : 0); } // PACK_ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, ALIGNMENT
+        ByteBuffer b = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder());
         GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, 0x80E1, 0x8367, b);
+        for (int i = 0; i < 4; i++) GL11.glPixelStorei(0x0D02 + i, old[i]);
         GL15.glBindBuffer(0x88EB, pbo);
-        for (int i = 0; i < 4; i++) GL11.glPixelStorei(0x0D02 + i, pack[i]);
+        int[] r = new int[w * h];
         b.asIntBuffer().get(r);
         return r;
     }

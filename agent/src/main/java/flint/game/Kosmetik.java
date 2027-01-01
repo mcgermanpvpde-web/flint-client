@@ -82,8 +82,10 @@ final class Kosmetik {
 
     private int find(int kind, String id) { List<Stuecke.Thing> l = all.get(kind); for (int i = 1; i < l.size(); i++) if (l.get(i).id.equals(id)) return i; return 0; }
 
-    /** Für die Tests */
-    void name(String s) { petName = clean(s); }
+    String name() { return petName; }
+
+    /** Gibt dem Haustier einen Namen und merkt ihn sich, leer = keiner. */
+    void name(String s) { petName = clean(s); save("name", petName); }
 
     String state() {
         StringBuilder b = new StringBuilder(); for (int k = 0; k < ARTEN.length; k++) b.append(k == 0 ? "" : "/").append(label(k));
@@ -95,9 +97,11 @@ final class Kosmetik {
     /** Kennung des eigenen Stücks oder leer, auch wenn das Modul aus ist. Der eigene Umhang bleibt hier, andere sollen kein fremdes Bild sehen. */
     String worn(int kind) { Stuecke.Thing t = me.thing(kind); return t == null || t.id.equals(EIGEN) ? "" : t.id; }
 
-    private void save(int kind) {
+    private void save(int kind) { save(ARTEN[kind], all.get(kind).get(chosen[kind]).id); }
+
+    private void save(String what, String value) {
         try {
-            Map<String, String> m = new LinkedHashMap<>(); m.put(ARTEN[kind], all.get(kind).get(chosen[kind]).id);
+            Map<String, String> m = new LinkedHashMap<>(); m.put(what, value);
             Zettel.setze(file, m); // alles andere, auch den Namen, hat vielleicht gerade der Launcher geändert
             seen = Files.getLastModifiedTime(file).toMillis();
         } catch (IOException e) { System.err.println("[Flint] Garderobe nicht gespeichert: " + e); }
@@ -145,14 +149,15 @@ final class Kosmetik {
 
     private long skinSeen = -1;
     private int[] skin;
+    private int skinId;
 
     /** Der Launcher legt einen neuen Skin als skin-UUID.png ab. Beim ersten Blick zählt nur das Datum: diesen Skin hat Minecraft beim Start schon selbst geladen. Zwischen gl.begin() und gl.end(). */
     void skin(Gl gl) {
         if (skin == null || !g.world) return;
-        int id = g.skinTexture();
+        int id = skinId;
         if (id == 0) return; // noch nicht geladen oder ein mitgelieferter
         System.out.println("[Flint] Skin gewechselt: " + gl.replace(id, skin, 64, 64));
-        skin = null;
+        skin = null; o.skins.neu();
     }
 
     private void lookSkin() throws IOException {
@@ -183,6 +188,7 @@ final class Kosmetik {
         float dt = Math.min(.1f, (n - last) / 1e9f);
         last = n; clock += dt; drawn[2]++; cost += (spent - cost) * .05; spent = 0;
         look();
+        if (skin != null) skinId = g.skinTexture(); // schon hier: dabei lädt Minecraft manchmal selbst etwas und stellt OpenGL um
         boolean moved = level != g.level; level = g.level;
         if (moved) me.gone();
         if (o.grabbed() && (o.mouse(0) || o.mouse(1))) busyUntil = n + 900_000_000L;

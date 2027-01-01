@@ -70,6 +70,10 @@ final class Game {
         "brightness||method_5718|method_2533|func_70013_c", "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
         "people|players|field_18226|field_4544|field_73010_i,field_217431_w,f_104566_", "profile|getGameProfile|method_7334|method_8429|func_146103_bH,m_36316_", "profileName|getName,name|getName,name|getName|getName,name",
         "infoProfile|getProfile|method_2966|method_9671|func_178845_a,m_105312_", "profileId|id,getId|id,getId|id,getId|id,getId",
+        "stateView|viewRotationMatrix|||", "statePos|pos|||", // CameraRenderState ab 26.1
+        "singleServer|singleplayerServer|field_1766|field_3784|field_71437_Z,f_91007_", "storage|storageSource|field_23784||field_71310_m,f_129744_", "levelId|levelId|field_23769||field_237280_d_,f_78272_", "folder||method_3865|method_2028|func_71270_I",
+        "dimension|dimension|method_27983||func_234923_W_,m_46472_", "dimensionOld||field_6026|field_5323,field_16696|field_71093_bK",
+        "skinModel|model|comp_1629||f_290793_", "modelName||method_3121|method_9716|func_175154_l,m_108564_",
         "component|net.minecraft.network.chat.Component|net.minecraft.class_2561||net.minecraft.network.chat.Component", "literal|literal|method_43470||m_237113_", "textComponent||net.minecraft.class_2585||net.minecraft.util.text.StringTextComponent,net.minecraft.network.chat.TextComponent", "append|append|method_10852||func_230529_a_,func_150257_a,m_7220_",
         "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
         "head|head|field_3398|field_1473|field_78116_c,f_102808_", "hat|hat|field_3394|field_1474|field_178720_f,field_78114_d,f_102809_", "body|body|field_3391|field_1475|field_78115_e,f_102810_",
@@ -138,7 +142,7 @@ final class Game {
     }
 
     /** x, y, z eines Vec3: seine ersten drei Kommazahlen */
-    private static double[] vector(Object v) {
+    static double[] vector(Object v) {
         if (v == null) return null;
         double[] r = new double[3]; int n = 0;
         try { for (Field f : v.getClass().getDeclaredFields()) if (n < 3 && f.getType() == double.class && !Modifier.isStatic(f.getModifiers())) { f.setAccessible(true); r[n++] = f.getDouble(v); } } catch (IllegalAccessException e) { return null; }
@@ -173,10 +177,20 @@ final class Game {
     }
 
     /** OpenGL-Nummer der eigenen Skin-Textur oder 0. Mitgelieferte Skins (Steve, Alex …) bleiben außen vor, die teilen sich mehrere Spieler. */
-    int skinTexture() {
+    int skinTexture() { return skinTexture(false); }
+
+    /** Schmale Arme? null = nicht herauszufinden */
+    Boolean slim() {
+        Object m = call(player, "modelName");
+        if (m == null) m = call(call(player, "getSkin"), "skinModel");
+        return m == null ? null : m.toString().equalsIgnoreCase("slim");
+    }
+
+    /** jeder: auch einen mitgelieferten, nur zum Ansehen */
+    int skinTexture(boolean jeder) {
         Object at = call(player, "skinLocation");
         if (at == null) { Object s = call(player, "getSkin"); at = field(s, "skinBody"); Object p = call(at, "texturePath"); if (p != null) at = p; }
-        if (at == null || !at.toString().contains("skins/") && System.getProperty("flint.dev") == null) return 0;
+        if (at == null || !jeder && !at.toString().contains("skins/") && System.getProperty("flint.dev") == null) return 0;
         return texture(call(call(mc, "textures"), "getTexture", at));
     }
 
@@ -422,6 +436,30 @@ final class Game {
     }
 
     String server() { return (String) field(call(mc, "server"), "ip"); }
+
+    /** Woran man diese Welt wiedererkennt: bei einer eigenen Profil und Ordner, sonst die Adresse des Servers. null = nicht herauszufinden. */
+    String welt() {
+        Object own = field(mc, "singleServer");
+        if (own != null) {
+            Object id = field(field(own, "storage"), "levelId");
+            if (id == null) id = call(own, "folder");
+            return id instanceof String ? "welt:" + System.getProperty("flint.profil", "") + "/" + id : null;
+        }
+        String ip = server();
+        if (ip == null || ip.trim().isEmpty()) return null;
+        ip = ip.trim().toLowerCase(java.util.Locale.ROOT);
+        return "server:" + (ip.endsWith(":25565") ? ip.substring(0, ip.length() - 6) : ip);
+    }
+
+    /** overworld, nether, end oder der volle Name einer fremden Dimension */
+    String dimension() {
+        Object d = call(level, "dimension");
+        if (d == null) d = field(player, "dimensionOld");
+        if (d == null) return null;
+        String s = d.toString();
+        s = s.substring(s.lastIndexOf(' ') + 1).replace("]", "").replace("minecraft:", "");
+        return s.equals("0") ? "overworld" : s.equals("-1") || s.equals("the_nether") ? "nether" : s.equals("1") || s.equals("the_end") ? "end" : s.indexOf('@') >= 0 ? "andere" : s;
+    }
 
     /** Slots: HEAD, CHEST, LEGS, FEET, MAINHAND */
     private Object stack(String slot) { return stack(player, slot); }
