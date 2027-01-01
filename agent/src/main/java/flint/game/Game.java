@@ -196,7 +196,18 @@ final class Game {
         throw new NoSuchMethodException("cutout");
     }
 
-    /** Das Item in einem Slot oder null */
+    private java.lang.reflect.Method pass;
+    private boolean noPass;
+
+    /** Forge zeichnet bis 1.12 alle Wesen zweimal, das zweite Mal nur für halb Durchsichtiges. */
+    boolean secondPass() {
+        if (noPass || player == null) return false;
+        try {
+            if (pass == null) pass = Class.forName("net.minecraftforge.client.MinecraftForgeClient", false, player.getClass().getClassLoader()).getMethod("getRenderPass");
+            return Integer.valueOf(1).equals(pass.invoke(null));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { noPass = true; return false; }
+    }
+
     /** Trägt er dort etwas? Ab 1.11 steckt auch in einem leeren Platz ein Stapel. */
     boolean wears(Object who, String slot) {
         Object s = stack(who, slot); if (s == null) return false;

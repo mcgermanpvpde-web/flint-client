@@ -44,7 +44,7 @@ final class Kosmetik {
     private final Overlay o;
     private final Game g;
     private final Path file;
-    private final int[] drawn = new int[2];
+    private final int[] drawn = new int[3];
     private final Tier.Welt welt;
     private String petName = "";
     private long seen = -1, nextLook, last = System.nanoTime(), busyUntil;
@@ -132,14 +132,15 @@ final class Kosmetik {
     Path ownCape() { return file.resolveSibling("umhang.png"); }
 
     /** Der Launcher legt das eigene Bild fertig zugeschnitten als umhang.png ab: 20 x 32 Punkte. Alles andere gilt nicht. */
-    private void lookCape() throws IOException {
+    private void lookCape() {
         Path p = ownCape();
-        long t = Files.exists(p) ? Files.getLastModifiedTime(p).toMillis() : 0;
+        long t = p.toFile().lastModified(); // 0 = fehlt
         if (t == capeSeen) return;
+        capeSeen = t; // auch ein kaputtes Bild nur einmal versuchen
         Stuecke.Thing own = all.get(UMHANG).get(all.get(UMHANG).size() - 1); java.awt.image.BufferedImage b = null;
-        if (t > 0 && Files.size(p) < 100_000) try (java.io.InputStream in = Files.newInputStream(p)) { b = javax.imageio.ImageIO.read(in); }
+        try { if (t > 0 && Files.size(p) < 100_000) try (java.io.InputStream in = Files.newInputStream(p)) { b = javax.imageio.ImageIO.read(in); } }
+        catch (IOException | RuntimeException e) { System.err.println("[Flint] umhang.png ist kaputt: " + e); }
         own.mesh = b == null || b.getWidth() != 20 || b.getHeight() != 32 ? null : Stuecke.cape(b.getRGB(0, 0, 20, 32, null, 0, 20));
-        capeSeen = t;
     }
 
     private long skinSeen = -1;
@@ -180,7 +181,7 @@ final class Kosmetik {
     void tick() {
         long n = System.nanoTime();
         float dt = Math.min(.1f, (n - last) / 1e9f);
-        last = n; clock += dt; cost += (spent - cost) * .05; spent = 0;
+        last = n; clock += dt; drawn[2]++; cost += (spent - cost) * .05; spent = 0;
         look();
         boolean moved = level != g.level; level = g.level;
         if (moved) me.gone();
@@ -380,6 +381,7 @@ final class Kosmetik {
 
     /** Beim Zeichnen der Welt, Nullpunkt ist die Kamera. cam ist nur bis 1.13 bekannt, danach kommt sie aus dem Spiel. */
     void world(Object pose, Object out, double[] cam) {
+        if (pose == null && g.secondPass()) return;
         if (cam == null) cam = g.cameraPosition();
         if (cam == null) return;
         long t0 = System.nanoTime();
