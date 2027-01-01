@@ -12,7 +12,7 @@ final class Skinleser {
     private final Overlay o;
     private final Path dir;
     private Figur.Skin skin;
-    private int id = -1;
+    private int id = -1, jetzt;
     private boolean neu = true;
     String woher = "-";
 
@@ -21,9 +21,12 @@ final class Skinleser {
     /** Beim nächsten Mal neu lesen: das Menü geht auf, oder der Launcher hat den Skin getauscht. Die Nummer der Textur bleibt dabei gleich. */
     void neu() { neu = true; }
 
+    /** Vor gl.begin(): Minecraft lädt den Skin vielleicht erst auf diese Frage hin und stellt dabei OpenGL um. Dann wären die nächsten Texte zerhackt. */
+    void tick() { jetzt = o.game.world ? o.game.skinTexture(true) : 0; }
+
     /** Nur zwischen gl.begin() und gl.end(). */
     Figur.Skin skin(Gl gl) {
-        int t = o.game.world ? o.game.skinTexture(true) : 0;
+        int t = jetzt;
         if (!neu && t == id && skin != null) return skin;
         neu = false; id = t; skin = null;
         int[] mass = new int[2], px = t == 0 ? null : gl.read(t, mass);
