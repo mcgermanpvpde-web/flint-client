@@ -46,6 +46,9 @@ final class Wegpunkte {
     Punkt weg;
     private long seen = -1, nextLook, nextWorld, noteAt;
     private boolean dead, broken;
+    private Object wer, wo;
+    private double[] zuletzt, tatort;
+    private long wegBis;
     private String note;
     private Gl owner;
     private Gl.Tex noteTex, raute;
@@ -150,12 +153,20 @@ final class Wegpunkte {
     void tick() {
         long n = System.currentTimeMillis();
         look(false);
-        if (!g.world) { welt = dim = null; level = null; dead = false; return; }
+        if (!g.world) { welt = dim = null; level = wer = wo = null; zuletzt = tatort = null; dead = false; return; }
         if (g.level != level || n >= nextWorld) { level = g.level; nextWorld = n + 500; welt = g.welt(); dim = g.dimension(); }
         Float hp = welt == null || dim == null || !o.mods.points.on && !o.mods.death.on ? null : g.health();
-        if (hp != null) { if (hp <= 0 && !dead) gestorben(); dead = hp <= 0; }
+        // Wer sofort wiederbelebt wird, hat nie null Herzen: dann steht in derselben Welt plötzlich eine neue Figur, und zwar woanders.
+        if (wer != null && g.player != wer && g.level == wo && !dead && hp != null) { tatort = zuletzt; wegBis = n + 1000; }
+        wer = g.player; wo = g.level;
+        if (hp != null) { if (hp <= 0 && !dead) gestorben(g.position()); dead = hp <= 0; }
         double[] at = dead || hp == null ? null : g.position();
+        zuletzt = at;
         if (at == null) return;
+        if (tatort != null && n > wegBis) { // erst jetzt steht sie sicher an ihrem Platz. Wer nur neu geladen wurde (Skin-Plugins), steht wieder am alten
+            if (Math.abs(at[0] - tatort[0]) + Math.abs(at[1] - tatort[1]) + Math.abs(at[2] - tatort[2]) > 10) gestorben(tatort);
+            tatort = null;
+        }
         Punkt da = null;
         for (Punkt p : alle) {
             if (!p.tod || !p.welt.equals(welt)) continue;
@@ -165,8 +176,7 @@ final class Wegpunkte {
         if (da != null) { String s = name(da); look(true); Punkt q = finde(da); if (q != null) { alle.remove(q); save(); } melde(s + " erreicht"); }
     }
 
-    private void gestorben() {
-        double[] at = g.position();
+    private void gestorben(double[] at) {
         if (at == null) return;
         look(true);
         alle.add(neu(at, true));
