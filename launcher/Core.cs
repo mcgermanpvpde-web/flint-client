@@ -361,14 +361,9 @@ public sealed partial class Core(string mc, string data)
     {
         var props = (await Json("https://sessionserver.mojang.com/session/minecraft/profile/" + Uri.EscapeDataString(id)))["properties"]!.AsArray();
         var skin = JsonNode.Parse(Convert.FromBase64String((string)props.First(p => (string)p!["name"]! == "textures")!["value"]!))!["textures"]?["SKIN"];
-        string png = Path.Combine(data, "skin.png"), slim = Path.Combine(data, "skin-schmal");
-        if (skin == null) { File.Delete(png); File.Delete(slim); return; } // kein eigener Skin, dann zeigt auch Minecraft die Standardfigur
+        if (skin == null) { MerkeSkin(null, false); return; } // kein eigener Skin, dann zeigt auch Minecraft die Standardfigur
         var url = new UriBuilder((string)skin["url"]!) { Scheme = "https", Port = -1 }.Uri; // Mojang nennt die Adresse mit http
-        if (url.Host != "textures.minecraft.net") throw new IOException("Unerwartete Skin-Adresse: " + url.Host);
-        var bytes = await Http.GetByteArrayAsync(url);
-        Directory.CreateDirectory(data);
-        File.WriteAllBytes(png, bytes);
-        if ((string?)skin["metadata"]?["model"] == "slim") File.WriteAllText(slim, ""); else File.Delete(slim);
+        MerkeSkin(await HoleTextur(url.ToString()), (string?)skin["metadata"]?["model"] == "slim");
     }
 
     // ---- Helfer ----

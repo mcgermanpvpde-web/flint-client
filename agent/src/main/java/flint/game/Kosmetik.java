@@ -313,8 +313,7 @@ final class Kosmetik {
         }
 
         void direct() {
-            Integer l = g.light();
-            float bright = .28f + .72f * (l == null ? 15 : l) / 15;
+            float bright = .25f + .75f * g.brightness();
             float[] q = new float[12];
             GL11.glPushAttrib(0x00002000 | 0x00000001 | 0x00040000 | 0x00000008); // ENABLE, CURRENT, TEXTURE, POLYGON
             GL13.glActiveTexture(0x84C1); GL11.glDisable(0x0DE1); GL13.glActiveTexture(0x84C0); GL11.glDisable(0x0DE1); // Lichtkarte und Textur aus

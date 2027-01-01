@@ -110,6 +110,21 @@
         <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#70FFFFFF"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Glut}"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <!-- Ein Kleidungsstück in der Garderobe: Bild (Tag) und Name -->
+    <Style x:Key="Kleidung" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Width="98" Background="{StaticResource Hauch}" BorderThickness="2" BorderBrush="Transparent" CornerRadius="16" Padding="6,9,6,7"><StackPanel>
+          <Grid Height="62"><Image x:Name="i" Source="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/><l:Pixel x:Name="leer" Text="-" Größe="3" Opacity=".4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/></Grid>
+          <TextBlock Text="{TemplateBinding Content}" FontSize="12.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,7,0,0"/>
+        </StackPanel></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="leer" Property="Visibility" Value="Visible"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#38FFFFFF"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Glut}"/><Setter TargetName="b" Property="Background" Value="#30FFB45C"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style TargetType="ContextMenu">
       <Setter Property="Foreground" Value="White"/><Setter Property="MaxHeight" Value="360"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="#F2181E2C" BorderBrush="#50FFFFFF" BorderThickness="1" CornerRadius="14" Padding="6"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel IsItemsHost="True"/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter>
@@ -198,6 +213,7 @@
       <l:Glas Platz="1" CornerRadius="26" Milch=".45" Padding="5" HorizontalAlignment="Center" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True"><StackPanel Orientation="Horizontal">
         <RadioButton x:Name="SStart" Style="{StaticResource Seite}" GroupName="seite" Tag="⌂" Content="Start" IsChecked="True" Checked="Seite"/>
         <RadioButton x:Name="SProfile" Style="{StaticResource Seite}" GroupName="seite" Tag="▤" Content="Profile" Checked="Seite" Click="ZurListe"/>
+        <RadioButton x:Name="SGarderobe" Style="{StaticResource Seite}" GroupName="seite" Tag="♙" Content="Garderobe" Checked="Seite"/>
         <RadioButton x:Name="SOptionen" Style="{StaticResource Seite}" GroupName="seite" Tag="⚙" Content="Optionen" Checked="Seite"/>
       </StackPanel></l:Glas>
       <l:Glas Platz="2" CornerRadius="19" Milch=".45" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,0,0" WindowChrome.IsHitTestVisibleInChrome="True"><StackPanel Orientation="Horizontal">
@@ -331,6 +347,27 @@
         </DockPanel>
 
         <!-- Optionen -->
+        <!-- Garderobe -->
+        <ScrollViewer x:Name="PGarderobe" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,26,18,16">
+          <l:Pixel Text="Skin" Größe="2"/>
+          <StackPanel x:Name="SkinAnmelden" Margin="0,10,0,0"><TextBlock Style="{StaticResource Klein}" Text="Melde dich an, dann wechselst du deinen Skin hier, ohne Minecraft zu starten."/><Button Content="Mit Microsoft anmelden" Click="KontoGeklickt" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel>
+          <StackPanel x:Name="SkinTeil" Margin="0,10,0,0">
+            <TextBlock Style="{StaticResource Klein}" Text="Ein Klick zieht ihn sofort an, alle Spieler sehen ihn. Mit einem Rechtsklick entfernst du einen aus der Sammlung."/>
+            <WrapPanel x:Name="Skins" Margin="0,12,0,0"/>
+            <WrapPanel Margin="0,4,0,0"><Button Content="Skin-Datei auswählen" Click="SkinWählen" Margin="0,0,14,6"/><WrapPanel x:Name="Arme"/></WrapPanel>
+          </StackPanel>
+          <TextBlock x:Name="SkinAntwort" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
+          <StackPanel x:Name="KontoUmhangTeil" Visibility="Collapsed"><Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,18,10,20"/>
+            <l:Pixel Text="Minecraft-Umhang" Größe="2"/><TextBlock x:Name="KontoUmhangText" Style="{StaticResource Klein}" Margin="0,10,0,0"/><WrapPanel x:Name="KontoUmhänge" Margin="0,12,0,0"/>
+            <TextBlock x:Name="UmhangAntwort" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/></StackPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,18,10,20"/>
+          <l:Pixel Text="Von Flint" Größe="2"/>
+          <TextBlock Style="{StaticResource Klein}" Margin="0,10,0,0" Text="Diese Sachen siehst nur du. Läuft Minecraft gerade, wechseln sie dort sofort mit."/>
+          <TextBlock x:Name="KleiderMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
+          <TextBlock Text="Umhang" FontWeight="SemiBold" Margin="0,16,0,10"/><WrapPanel x:Name="FlintUmhänge"/>
+          <TextBlock Text="Flügel" FontWeight="SemiBold" Margin="0,10,0,10"/><WrapPanel x:Name="FlintFlügel"/>
+          <TextBlock Text="Haustier" FontWeight="SemiBold" Margin="0,10,0,10"/><WrapPanel x:Name="FlintTiere"/>
+        </StackPanel></ScrollViewer>
         <ScrollViewer x:Name="POptionen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,28,24,20">
           <DockPanel><TextBlock x:Name="KontoTitel" Style="{StaticResource Feldname}" Text="Dein Skin" Margin="0,1,0,0"/><StackPanel>
             <TextBlock x:Name="KontoText" Style="{StaticResource Klein}"/>
@@ -355,6 +392,8 @@
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Otter-Modell" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Seite öffnen" Click="OtterSeite" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="von Nocsy und Joshua" VerticalAlignment="Center"/></DockPanel>
         </StackPanel></ScrollViewer>
       </Grid></l:Glas>
+
+      <Button x:Name="Umdrehen" Content="Von hinten zeigen" Click="UmdrehenGeklickt" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,0,0,98" Visibility="Collapsed"/>
 
       <!-- Neues Profil, Schritt für Schritt. Auch dieses Fenster ist die große Fläche (Platz 7), sie zieht sich zusammen. -->
       <l:Glas x:Name="Dialog" Platz="7" Milch="1" CornerRadius="30" Width="680" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,74,0,86" Visibility="Collapsed"><DockPanel Margin="28,24,24,22">
@@ -440,7 +479,7 @@
 
       <!-- Unten, auf jeder Seite: wer spielt, was läuft gerade, welches Profil, los -->
       <DockPanel VerticalAlignment="Bottom" LastChildFill="False">
-        <Grid Height="66" DockPanel.Dock="Left"><l:Glas Style="{StaticResource Tropfen}" Platz="3" CornerRadius="30"><Button Style="{StaticResource Blank}" Padding="16,0,24,0" Click="ZuOptionen" AutomationProperties.Name="Dein Skin"><StackPanel Orientation="Horizontal">
+        <Grid Height="66" DockPanel.Dock="Left"><l:Glas Style="{StaticResource Tropfen}" Platz="3" CornerRadius="30"><Button Style="{StaticResource Blank}" Padding="16,0,24,0" Click="ZurGarderobe" AutomationProperties.Name="Garderobe"><StackPanel Orientation="Horizontal">
           <Grid Width="32" Height="32" RenderOptions.BitmapScalingMode="NearestNeighbor"><Image x:Name="Gesicht"/><Image x:Name="Hut"/></Grid>
           <StackPanel Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="Name" FontWeight="SemiBold" MaxWidth="130" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Konto" Style="{StaticResource Klein}" FontSize="12" TextWrapping="NoWrap"/></StackPanel>
         </StackPanel></Button></l:Glas></Grid>

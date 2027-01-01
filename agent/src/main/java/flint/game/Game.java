@@ -67,7 +67,7 @@ final class Game {
         "noCollision|noCollision|method_18026||func_217351_c,func_226664_a_,m_45772_", "collisions|||method_3608,method_3665|func_184144_a,func_147461_a",
         "skinLocation||method_3117|method_5725|func_110306_p,m_108560_", "getSkin|getSkin|method_52814||m_294544_", "skinBody|body,texture|comp_1626||f_290339_", "texturePath|texturePath|comp_3627||",
         "textures|getTextureManager|method_1531|method_5570|func_110434_K,m_91097_", "getTexture|getTexture|method_4619|method_5852|func_110581_b,func_229267_b_,m_118506_", "textureId||method_4624|method_5855|func_110552_b,m_117963_", "gpuTexture|texture,getTexture|method_68004||", "glId|glId|method_68427||",
-        "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
+        "brightness||method_5718|method_2533|func_70013_c", "invisible|isInvisible|method_5767|method_4446|func_82150_aj,m_20145_",
         "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
         "head|head|field_3398|field_1473|field_78116_c,f_102808_", "hat|hat|field_3394|field_1474|field_178720_f,field_78114_d,f_102809_", "body|body|field_3391|field_1475|field_78115_e,f_102810_",
         "rightArm|rightArm|field_3401|field_10556,field_1476|field_178723_h,field_78112_f,f_102811_", "leftArm|leftArm|field_27433,field_3390|field_10557,field_1477|field_178724_i,field_78113_g,f_102812_",
@@ -154,6 +154,13 @@ final class Game {
         } catch (ReflectiveOperationException e) { return null; }
     }
 
+    /** Helligkeit am Spieler von 0 bis 1 mit Tageszeit, bis 1.14 */
+    float brightness() {
+        Method m = player == null ? null : (Method) member(player.getClass(), "brightness", true);
+        Object b = m == null ? null : m.getParameterTypes().length == 0 ? call(player, "brightness") : call(player, "brightness", 1f);
+        return b instanceof Float ? (Float) b : 1;
+    }
+
     /** OpenGL-Nummer der eigenen Skin-Textur oder 0. Mitgelieferte Skins (Steve, Alex …) bleiben außen vor, die teilen sich mehrere Spieler. */
     int skinTexture() {
         Object at = call(player, "skinLocation");
@@ -206,6 +213,7 @@ final class Game {
         if (key.equals("inventorySlot")) return p.length == 1 && p[0] == int.class;
         if (key.equals("slot")) return p.length == 1 && (p[0].isEnum() || p[0] == int.class);
         if (key.equals("packedLight")) return p.length == 2 && p[1] == float.class && !p[0].isPrimitive();
+        if (key.equals("brightness")) return p.length == 0 || p.length == 1 && p[0] == float.class;
         if (key.equals("noCollision")) return p.length == 1 && box(p[0]) != null;
         if (key.equals("collisions")) return p.length > 0 && p.length < 3 && box(p[p.length - 1]) != null;
         if (key.equals("getTexture")) return p.length == 1 && !p[0].isPrimitive();

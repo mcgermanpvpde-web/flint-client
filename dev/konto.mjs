@@ -2,11 +2,11 @@
 // node dev/konto.mjs <FlintClient.exe> <Wegwerf-Ordner>
 import http from 'node:http'; import assert from 'node:assert'; import crypto from 'node:crypto'; import { spawn } from 'node:child_process'; import { rmSync, readFileSync, existsSync } from 'node:fs';
 export const ID = '0123456789abcdef0123456789abcdef', NAME = 'FlintTest';
-/** Der falsche Dienst. s steuert ihn: xerr, stand403, besitz, profil, gilt, aus, abgelaufen, abbruch. */
+/** Der falsche Dienst. s steuert ihn: xerr, stand403, besitz, profil, gilt, aus, abgelaufen, abbruch. kleider: { skins, capes } wie bei Mojang, bilder: Name -> PNG. */
 export async function dienst(s) {
   const merk = { anfragen: [], nr: 0 };
   const srv = http.createServer(async (q, a) => {
-    let b = ''; for await (const t of q) b += t;
+    const teile = []; for await (const t of q) teile.push(t); const roh = Buffer.concat(teile), b = roh.toString();
     const u = new URL(q.url, 'http://x'), [, host, ...rest] = u.pathname.split('/'), weg = rest.join('/'), json = (o, st = 200) => { a.writeHead(st, { 'content-type': 'application/json' }); a.end(JSON.stringify(o)); };
     merk.anfragen.push(`${host}/${weg}`);
     if (s.aus) return json({}, 503);
@@ -22,15 +22,27 @@ export async function dienst(s) {
       else { assert.equal(f.grant_type, 'refresh_token'); assert.equal(f.refresh_token, 'refresh' + merk.nr, 'immer der neueste'); }
       return json({ access_token: 'ms', refresh_token: 'refresh' + ++merk.nr, expires_in: 3600 });
     }
+    if (host == 'textures.minecraft.net') { a.writeHead(s.bilder?.[rest.at(-1)] ? 200 : 404); return a.end(s.bilder?.[rest.at(-1)]); }
     if (b) assert.equal(+q.headers['content-length'], Buffer.byteLength(b)); // nicht jeder Server nimmt Anfragen ohne Länge
-    const j = b && JSON.parse(b), xbl = t => ({ Token: t, DisplayClaims: { xui: [{ uhs: 'wer' }] } });
+    const j = b && weg != 'minecraft/profile/skins' && JSON.parse(b), xbl = t => ({ Token: t, DisplayClaims: { xui: [{ uhs: 'wer' }] } });
     if (host == 'user.auth.xboxlive.com') { assert.deepEqual(j, { Properties: { AuthMethod: 'RPS', SiteName: 'user.auth.xboxlive.com', RpsTicket: 'd=ms' }, RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT' }); return json(xbl('xbox')); }
     if (host == 'xsts.auth.xboxlive.com') { assert.deepEqual(j, { Properties: { SandboxId: 'RETAIL', UserTokens: ['xbox'] }, RelyingParty: 'rp://api.minecraftservices.com/', TokenType: 'JWT' }); return s.xerr ? json({ XErr: s.xerr }, 401) : json(xbl('xsts')); }
     assert.equal(host, 'api.minecraftservices.com');
     if (weg == 'authentication/login_with_xbox') { assert.deepEqual(j, { identityToken: 'XBL3.0 x=wer;xsts' }); return s.stand403 ? json({ errorMessage: 'Invalid app registration' }, 403) : json({ access_token: 'spiel' + merk.nr, expires_in: s.gilt ?? 86400 }); }
     assert.equal(q.headers.authorization, 'Bearer spiel' + merk.nr);
     if (weg == 'entitlements/mcstore') return json({ items: (s.besitz ?? ['product_minecraft', 'game_minecraft']).map(name => ({ name })) });
-    if (weg == 'minecraft/profile') return s.profil === false ? json({ error: 'NOT_FOUND' }, 404) : json({ id: ID, name: NAME });
+    if (weg == 'minecraft/profile') return s.profil === false ? json({ error: 'NOT_FOUND' }, 404) : json({ id: ID, name: NAME, ...s.kleider });
+    if (weg == 'minecraft/profile/skins') { // ein Formular mit Armbreite und Bild, so will es Mojang
+      const grenze = '--' + q.headers['content-type'].match(/^multipart\/form-data; boundary="?([^"]+)"?$/)[1], felder = Object.fromEntries(roh.toString('latin1').split(grenze).slice(1, -1).map(f => { const i = f.indexOf('\r\n\r\n'); return [f.slice(0, i).match(/ name="(\w+)"/)[1], f.slice(i + 4, -2)]; }));
+      assert.equal(q.method, 'POST'); assert(['slim', 'classic'].includes(felder.variant)); const png = Buffer.from(felder.file, 'latin1'); assert.equal(png.readUInt32BE(16), 64, 'Breite im PNG');
+      const name = 'neu' + merk.anfragen.length; (s.bilder ??= {})[name] = png; s.kleider.skins = [{ id: name, state: 'ACTIVE', url: 'http://textures.minecraft.net/texture/' + name, variant: felder.variant.toUpperCase() }];
+      return json({ id: ID, name: NAME, ...s.kleider });
+    }
+    if (weg == 'minecraft/profile/capes/active') {
+      assert(q.method == 'DELETE' && !b || q.method == 'PUT' && s.kleider.capes.some(c => c.id == j.capeId));
+      for (const c of s.kleider.capes) c.state = c.id == j?.capeId ? 'ACTIVE' : 'INACTIVE';
+      return json({ id: ID, name: NAME, ...s.kleider });
+    }
     json({}, 404);
   }).listen(0, '127.0.0.1'); await new Promise(r => srv.on('listening', r));
   return { srv, merk, url: `http://127.0.0.1:${srv.address().port}` };

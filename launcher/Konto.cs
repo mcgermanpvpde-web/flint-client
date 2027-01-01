@@ -112,9 +112,9 @@ public sealed partial class Core
     static string Ort(string url) => Testserver == "" ? url : Testserver + url["https:/".Length..];
 
     /// <summary>Fehler des Nutzers kommen als Antwort zurück. Eine Ausnahme heißt: gerade nicht erreichbar.</summary>
-    static async Task<(HttpStatusCode, JsonNode?)> Rede(string url, HttpContent? inhalt, string? token = null)
+    static async Task<(HttpStatusCode, JsonNode?)> Rede(string url, HttpContent? inhalt, string? token = null, HttpMethod? wie = null)
     {
-        using var r = new HttpRequestMessage(inhalt == null ? HttpMethod.Get : HttpMethod.Post, Ort(url)) { Content = inhalt };
+        using var r = new HttpRequestMessage(wie ?? (inhalt == null ? HttpMethod.Get : HttpMethod.Post), Ort(url)) { Content = inhalt };
         r.Headers.Accept.ParseAdd("application/json");
         if (token != null) r.Headers.Authorization = new("Bearer", token);
         using var a = await Http.SendAsync(r);

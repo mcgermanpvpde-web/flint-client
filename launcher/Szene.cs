@@ -23,7 +23,14 @@ public sealed class Szene : Grid
     readonly AxisAngleRotation3D kopfY = new(new(0, 1, 0), 0), kopfX = new(new(1, 0, 0), 0), armR = new(new(1, 0, 0), 0), armL = new(new(1, 0, 0), 0);
     readonly PointLight glut = new(Colors.Orange, Feuer + new Vector3D(.5, 1.5, 2.4)) { Range = 12, ConstantAttenuation = .6, LinearAttenuation = .12, QuadraticAttenuation = .05 };
     readonly ImageBrush flamme = Pinsel(), portal = Pinsel();
-    readonly Model3DGroup figur = new();
+    readonly Model3DGroup figur = new(), kleider = new(), tier = new();
+    readonly AxisAngleRotation3D dreh = new(new(0, 1, 0), 24), weht = new(new(1, 0, 0), 0), flugR = new(new(0, 1, 0), 0), flugL = new(new(0, 1, 0), 0), tierKopf = new(new(0, 1, 0), 0), tierSchwanz = new(new(0, 1, 0), 0), tierR = new(new(0, 0, 1), 0), tierL = new(new(0, 0, 1), 0);
+    readonly TranslateTransform3D tierOrt = new();
+    Stück? haustier;
+    /// <summary>Die Figur zeigt ihren Rücken, dort sitzen Umhang und Flügel.</summary>
+    public bool Hinten;
+    /// <summary>So viel Platz bleibt links neben der großen Glasfläche.</summary>
+    public double Streifen = 262;
     readonly ScaleTransform3D jahr = new(1, 1, 1, -1.1, 5, -7);
     readonly Himmel himmel = new(false), konfetti = new(true);
     BitmapSource[] flammen = [], wirbel = [];
@@ -47,8 +54,11 @@ public sealed class Szene : Grid
         Modell(alles, "template_lantern", new(1.55, 2, .15), new() { ["#lantern"] = Leuchtet("lantern", .7) });
         Jahr(alles);
         Schatten(alles, Spieler.X, Spieler.Z, 1.3); Schatten(alles, 3.1, 3.7, 1.5);
-        figur.Transform = new Transform3DGroup { Children = { new ScaleTransform3D(.9375, .9375, .9375), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 24)), new TranslateTransform3D((Vector3D)Spieler) } };
+        figur.Transform = new Transform3DGroup { Children = { new ScaleTransform3D(.9375, .9375, .9375), new RotateTransform3D(dreh), new TranslateTransform3D((Vector3D)Spieler) } };
         alles.Children.Add(figur);
+        kleider.Transform = new Transform3DGroup { Children = { new ScaleTransform3D(1 / 16d, -1 / 16d, -1 / 16d), new TranslateTransform3D(0, 1.5, 0), figur.Transform } };
+        tier.Transform = new Transform3DGroup { Children = { new ScaleTransform3D(.68 / 16, .68 / 16, .68 / 16), new RotateTransform3D(new AxisAngleRotation3D(new(0, 1, 0), 32)), tierOrt } };
+        alles.Children.Add(kleider); alles.Children.Add(tier);
         var tor = new Flächen(); tor.Fläche(new(4, 5, -4.5), new(2, 0, 0), new(0, -3, 0), [new(0, 0), new(2, 0), new(2, 3), new(0, 3)]);
         portal.TileMode = TileMode.Tile;
         alles.Children.Add(new GeometryModel3D(tor.Fertig(), new MaterialGroup { Children = { new DiffuseMaterial(portal), new EmissiveMaterial(portal) } })); // spät, weil halb durchsichtig
@@ -64,8 +74,8 @@ public sealed class Szene : Grid
     (Point3D Ort, Point3D Blick) Kamera()
     {
         if (seite == 0) return (new(0, 4.3, 15.8), new(.2, 2.75, 0));
-        var (ziel, weit) = seite switch { 1 => (new Point3D(5, 3.4, -4.5), 13d), 2 => (new Point3D(.9, 2.1, 3.1), 8), _ => (new Point3D(-2.1, 2.2, 4.1), 6.5) };
-        var x = ziel.X + (1 - 280 / Math.Max(600, ActualWidth)) * Math.Tan(kamera.FieldOfView * Math.PI / 360) * weit;
+        var (ziel, weit) = seite switch { 1 => (new Point3D(5, 3.4, -4.5), 13d), 2 => (new Point3D(.9, 2.1, 3.1), 8), 3 => (new Point3D(-2.1, 2.2, 4.1), 6.5), _ => (new Point3D(-1.95, 2.05, 4.1), 6.9) };
+        var x = ziel.X + (1 - (Streifen + 18) / Math.Max(600, ActualWidth)) * Math.Tan(kamera.FieldOfView * Math.PI / 360) * weit;
         return (new(x, ziel.Y + .5, ziel.Z + weit), new(x, ziel.Y - .1, ziel.Z));
     }
 
@@ -84,6 +94,13 @@ public sealed class Szene : Grid
         kamera.Position = ort + new Vector3D(mausX * .5, mausY * -.25, 0); kamera.LookDirection = blick - kamera.Position;
         kopfY.Angle = mausX * 40 - 14; kopfX.Angle = mausY * 18; // schaut zum Mauszeiger
         armR.Angle = Math.Sin(zeit * 1.2) * 3; armL.Angle = -armR.Angle;
+        dreh.Angle += ((Hinten && seite == 4 ? 200 : 24) - dreh.Angle) * nah; if (Hinten && seite == 4) kopfY.Angle = Math.Clamp(-kopfY.Angle, -30, 30);
+        double S(double tempo) => Math.Sin(zeit * tempo * 2 * Math.PI);
+        weht.Angle = 7 + 2 * S(.32); flugR.Angle = 34 + 11 * S(.42); flugL.Angle = -flugR.Angle; // wie in Kosmetik.java
+        if (haustier is not { } t) return;
+        tierKopf.Angle = 12 * S(.13); tierSchwanz.Angle = 14 * S(.45);
+        tierR.Angle = -(t.Id == "biene" ? 28 * S(9) : t.Id == "geist" ? 14 * S(.7) : t.Fliegt ? 8 + 32 * S(1.5) : 8 + 3 * S(.5)); tierL.Angle = -tierR.Angle;
+        tierOrt.OffsetX = Spieler.X + .78; tierOrt.OffsetY = Spieler.Y + (t.Fliegt ? .75 + .07 * S(.33) : 0); tierOrt.OffsetZ = Spieler.Z + .75;
         flamme.ImageSource = flammen[(int)(zeit * 10) % flammen.Length]; portal.ImageSource = wirbel[(int)(zeit * 20) % wirbel.Length];
         var hell = .92 + .08 * Math.Sin(zeit * 11) * Math.Sin(zeit * 7.3);
         glut.Color = Color.FromRgb((byte)(255 * hell), (byte)(138 * hell), (byte)(56 * hell));
@@ -153,7 +170,7 @@ public sealed class Szene : Grid
     }
 
     /// <summary>Normale, linke obere Ecke, Richtung nach rechts und nach unten</summary>
-    static readonly (Vector3D N, Vector3D O, Vector3D U, Vector3D V)[] Seiten =
+    internal static readonly (Vector3D N, Vector3D O, Vector3D U, Vector3D V)[] Seiten =
     [
         (new(0, 0, 1), new(0, 1, 1), new(1, 0, 0), new(0, -1, 0)), (new(0, 0, -1), new(1, 1, 0), new(-1, 0, 0), new(0, -1, 0)), (new(1, 0, 0), new(1, 1, 1), new(0, 0, -1), new(0, -1, 0)),
         (new(-1, 0, 0), new(0, 1, 0), new(0, 0, 1), new(0, -1, 0)), (new(0, 1, 0), new(0, 1, 0), new(1, 0, 0), new(0, 0, 1)), (new(0, -1, 0), new(0, 0, 1), new(1, 0, 0), new(0, 0, -1)),
@@ -161,7 +178,7 @@ public sealed class Szene : Grid
     static readonly string[] SeitenNamen = ["south", "north", "east", "west", "up", "down"];
 
     /// <summary>Sammelt Vierecke zu einem Netz.</summary>
-    sealed class Flächen
+    internal sealed class Flächen
     {
         readonly MeshGeometry3D m = new();
 
@@ -234,6 +251,16 @@ public sealed class Szene : Grid
         T(-4 - arm, 12, -2, arm, 12, 4, 40, 32, rechts, .25); T(4, 12, -2, arm, 12, 4, 48, 48, links, .25);
     }
 
+    /// <summary>Zieht der Figur Umhang und Flügel an und stellt das Haustier daneben. umhang: 16 Zeilen mit 10 Farben, von Flint oder vom Konto.</summary>
+    public void ZeigeKleider(List<int[]>? umhang, Stück? flügel, Stück? t)
+    {
+        kleider.Children.Clear(); tier.Children.Clear(); haustier = t;
+        if (umhang != null) kleider.Children.Add(Schneider.Gewebe(umhang, true, new Transform3DGroup { Children = { new RotateTransform3D(weht), new TranslateTransform3D(0, 0, 2.1) } }));
+        if (flügel != null) foreach (var s in new[] { 1, -1 })
+            kleider.Children.Add(Schneider.Gewebe(flügel.Zeilen, false, new Transform3DGroup { Children = { new ScaleTransform3D(.95 * s, .95, .95), new RotateTransform3D(new AxisAngleRotation3D(new(0, 0, 1), -7 * s)), new RotateTransform3D(s > 0 ? flugL : flugR), new TranslateTransform3D(s * .6, 2.5, umhang != null ? 3.6 : 2.5) } }));
+        if (t != null) tier.Children.Add(Schneider.Tier(t, n => n switch { "kopf" => new RotateTransform3D(tierKopf), "schwanz" => new RotateTransform3D(tierSchwanz), "fluegelR" => new RotateTransform3D(tierR), "fluegelL" => new RotateTransform3D(tierL), _ => null }));
+    }
+
     /// <summary>Der Otter, ein Blockbench-Modell. Nocsy erlaubt es mit Namensnennung, sie steht in den Optionen, auf der Webseite und im README.</summary>
     static void Otter(Model3DGroup g)
     {
@@ -279,9 +306,9 @@ public sealed class Szene : Grid
 
     // ---- Texturen ----
 
-    static int[] Punkte(BitmapSource b) { b = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0); var px = new int[b.PixelWidth * b.PixelHeight]; b.CopyPixels(px, b.PixelWidth * 4, 0); return px; }
+    internal static int[] Punkte(BitmapSource b) { b = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0); var px = new int[b.PixelWidth * b.PixelHeight]; b.CopyPixels(px, b.PixelWidth * 4, 0); return px; }
 
-    static BitmapSource Male(int w, int h, Func<int, int, int> farbe)
+    internal static BitmapSource Male(int w, int h, Func<int, int, int> farbe)
     {
         var px = new int[w * h];
         for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) px[y * w + x] = farbe(x, y);
@@ -290,7 +317,7 @@ public sealed class Szene : Grid
     }
 
     /// <summary>Hart vergrößert, sonst verwischt die Grafikkarte die Pixel.</summary>
-    static BitmapSource Größer(BitmapSource b) { const int n = 8; var px = Punkte(b); int w = b.PixelWidth; return Male(w * n, b.PixelHeight * n, (x, y) => px[y / n * w + x / n]); }
+    internal static BitmapSource Größer(BitmapSource b) { const int n = 8; var px = Punkte(b); int w = b.PixelWidth; return Male(w * n, b.PixelHeight * n, (x, y) => px[y / n * w + x / n]); }
 
     /// <summary>Lädt eine Textur. Animierte bestehen aus quadratischen Bildern untereinander.</summary>
     BitmapSource[] Bilder(string name, bool animiert = true)
@@ -302,7 +329,7 @@ public sealed class Szene : Grid
     }
 
     /// <summary>Absolute = die Texturpunkte des Netzes gelten so, wie sie sind.</summary>
-    static ImageBrush Pinsel(BitmapSource? b = null) { var i = new ImageBrush(b) { ViewportUnits = BrushMappingMode.Absolute }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.NearestNeighbor); return i; }
+    internal static ImageBrush Pinsel(BitmapSource? b = null) { var i = new ImageBrush(b) { ViewportUnits = BrushMappingMode.Absolute }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.NearestNeighbor); return i; }
 
     MaterialGroup Leuchtet(string name, double stärke) { var p = Pinsel(Bilder(name)[0]); var hell = p.Clone(); hell.Opacity = stärke; return new() { Children = { new DiffuseMaterial(p), new EmissiveMaterial(hell) } }; }
 

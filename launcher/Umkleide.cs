@@ -1,0 +1,145 @@
+using System.IO;
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace FlintClient;
+
+/// <summary>Die Seite „Garderobe“. Alles gilt sofort: Skin und Minecraft-Umhang speichert Mojang, die Sachen von Flint stehen in kosmetik.txt, und ein laufendes Spiel übernimmt beides.</summary>
+public partial class Hauptfenster
+{
+    Kleidung? kleidung;
+    /// <summary>Farben der Umhänge des Kontos, je Adresse</summary>
+    readonly Dictionary<string, List<int[]>> umhänge = [];
+    readonly Dictionary<string, ImageSource> stückBilder = [];
+    Dictionary<string, string> wahl = Stück.Arten.ToDictionary(a => a, _ => "");
+    bool zieht;
+    int spiele;
+
+    Dictionary<string, Panel> Regale => new() { ["umhang"] = FlintUmhänge, ["fluegel"] = FlintFlügel, ["haustier"] = FlintTiere };
+
+    /// <summary>Liest die Auswahl neu, sie kann auch im Spiel geändert worden sein.</summary>
+    void LiesWahl(bool immer = true) { var neu = Stück.Auswahl(data); if (!immer && neu.All(w => wahl[w.Key] == w.Value)) return; wahl = neu; if (bereit) ZeigeKleider(); if (PGarderobe.IsVisible) ZeigeRegale(); }
+
+    void ZeigeKleider()
+    {
+        Stück? Hat(string art) => Stück.Alle.Find(s => s.Art == art && s.Id == wahl[art]);
+        var vomKonto = kleidung?.Umhänge.Find(u => u.An) is { } u && umhänge.TryGetValue(u.Bild, out var f) ? f : null;
+        Bühne.ZeigeKleider(Hat("umhang")?.Zeilen ?? vomKonto, Hat("fluegel"), Hat("haustier"));
+        if (!läuft) Bühne.Bewege(0);
+    }
+
+    RadioButton Teil(string gruppe, string name, ImageSource? bild, bool an, Action tun)
+    {
+        var b = new RadioButton { Style = (Style)Resources["Kleidung"], GroupName = gruppe, Content = name, Tag = bild, IsChecked = an };
+        System.Windows.Automation.AutomationProperties.SetName(b, name);
+        b.Checked += (_, _) => tun();
+        return b;
+    }
+
+    void ZeigeRegale()
+    {
+        foreach (var (art, regal) in Regale)
+        {
+            regal.Children.Clear();
+            void Nimm(string id) { wahl[art] = id; try { Stück.Merke(data, wahl); KleiderMeldung.Text = ""; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { KleiderMeldung.Text = "Das ließ sich nicht speichern: " + e.Message; } Drehe(art != "haustier"); ZeigeKleider(); }
+            regal.Children.Add(Teil(art, art switch { "umhang" => "Keiner", "fluegel" => "Keine", _ => "Keins" }, null, wahl[art] == "", () => Nimm("")));
+            foreach (var s in Stück.Alle.Where(s => s.Art == art)) regal.Children.Add(Teil(art, s.Name, stückBilder.TryGetValue(art + s.Id, out var b) ? b : stückBilder[art + s.Id] = Schneider.Bildchen(s), wahl[art] == s.Id, () => Nimm(s.Id)));
+        }
+        ZeigeSkins(); ZeigeKontoumhänge();
+    }
+
+    void Drehe(bool hinten) { Bühne.Hinten = hinten; Umdrehen.Content = hinten ? "Von vorn zeigen" : "Von hinten zeigen"; if (!läuft) Bühne.Bewege(0); }
+
+    void UmdrehenGeklickt(object s, RoutedEventArgs e) => Drehe(!Bühne.Hinten);
+
+    // ---- Skins ----
+
+    string Getragen => File.Exists(Path.Combine(data, "skin.png")) ? Path.Combine(data, "skin.png") : "";
+
+    void ZeigeSkins()
+    {
+        var angemeldet = core.Angemeldet() != null;
+        SkinAnmelden.Visibility = angemeldet ? Visibility.Collapsed : Visibility.Visible; SkinTeil.Visibility = angemeldet ? Visibility.Visible : Visibility.Collapsed;
+        if (!angemeldet) return;
+        Skins.Children.Clear(); Arme.Children.Clear();
+        byte[]? trägt = Getragen != "" ? File.ReadAllBytes(Getragen) : null; var schmal = File.Exists(Path.Combine(data, "skin-schmal"));
+        foreach (var datei in core.SkinListe())
+        {
+            ImageSource bild; byte[] png;
+            try { png = File.ReadAllBytes(datei); bild = Schneider.Vorderseite(Bild(datei), Core.IstSchmal(datei)); } catch (Exception e) when (e is IOException or NotSupportedException or FormatException or ArgumentException or IndexOutOfRangeException) { continue; } // beschädigt
+            var da = trägt != null && png.AsSpan().SequenceEqual(trägt) && Core.IstSchmal(datei) == schmal;
+            var b = Teil("skin", da ? "Trägst du" : "Anziehen", bild, da, () => _ = Zieh(png, Core.IstSchmal(datei)));
+            var weg = new MenuItem { Header = "Aus der Sammlung entfernen" }; weg.Click += (_, _) => { File.Delete(datei); ZeigeSkins(); };
+            if (!da) b.ContextMenu = new ContextMenu { Items = { weg } };
+            Skins.Children.Add(b);
+        }
+        if (trägt != null) foreach (var s in new[] { false, true }) Arme.Children.Add(Wahl("arme", s ? "Schmale Arme" : "Breite Arme", s == schmal, () => { var alt = core.SkinListe().Find(d => Core.IstSchmal(d) != s && File.ReadAllBytes(d).AsSpan().SequenceEqual(trägt)); _ = Zieh(trägt, s, alt); }));
+    }
+
+    void SkinWählen(object s, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Title = "Skin auswählen", Filter = "Skin (*.png)|*.png" };
+        if (d.ShowDialog(this) != true) return;
+        try
+        {
+            var png = File.ReadAllBytes(d.FileName); var b = Bild(d.FileName);
+            if (b is not { PixelWidth: 64, PixelHeight: 32 or 64 }) { SkinAntwort.Text = $"Das ist kein Minecraft-Skin. Er muss 64 × 64 Pixel groß sein, dieses Bild hat {b.PixelWidth} × {b.PixelHeight}."; return; }
+            _ = Zieh(png, b.PixelHeight == 64 && Szene.Punkte(b)[20 * 64 + 54] >>> 24 == 0); // bei schmalen Armen bleibt dieser Punkt leer
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or NotSupportedException or FormatException) { SkinAntwort.Text = "Das Bild lässt sich nicht öffnen: " + x.Message; }
+    }
+
+    /// <summary>Gibt dem Konto diesen Skin. Erst wenn Mojang zustimmt, gilt er auch hier. alt: derselbe Skin mit anderen Armen, den er in der Sammlung ersetzt.</summary>
+    Task Zieh(byte[] png, bool schmal, string? alt = null) => Ändere(SkinAntwort, async () =>
+    {
+        var vorher = File.Exists(Path.Combine(data, "skin-schmal")); var konto = core.Angemeldet();
+        kleidung = await core.SetzeSkin(png, schmal);
+        if (core.Angemeldet()?.Id != konto?.Id) return ""; // inzwischen abgemeldet
+        core.Sammle(png, schmal); if (alt != null) File.Delete(alt);
+        core.MerkeSkin(png, schmal, konto!.Id); Drehe(false); ZeigeSkin();
+        return "Angezogen." + (spiele > 0 ? schmal == vorher ? " Im laufenden Spiel siehst du ihn gleich, andere Spieler, sobald du den Server neu betrittst." : " Die andere Armbreite zeigt das laufende Spiel erst nach einem Neustart." : "");
+    });
+
+    void ZeigeKontoumhänge()
+    {
+        KontoUmhänge.Children.Clear();
+        KontoUmhangTeil.Visibility = kleidung != null ? Visibility.Visible : Visibility.Collapsed;
+        if (kleidung is not { } k) return;
+        KontoUmhangText.Text = k.Umhänge.Count == 0 ? "Zu deinem Konto gehört noch keiner. Minecraft verschenkt sie manchmal bei Aktionen." : "Diese gehören deinem Minecraft-Konto, alle Spieler sehen sie. Ein laufendes Spiel zeigt den Wechsel erst nach einem Neustart.";
+        if (k.Umhänge.Count == 0) return;
+        KontoUmhänge.Children.Add(Teil("kontoumhang", "Keiner", null, !k.Umhänge.Any(u => u.An), () => _ = Umhang(null)));
+        foreach (var u in k.Umhänge) KontoUmhänge.Children.Add(Teil("kontoumhang", u.Name, umhänge.TryGetValue(u.Bild, out var z) ? Schneider.Bildchen(new() { Art = "umhang", Zeilen = z }) : null, u.An, () => _ = Umhang(u.Id)));
+    }
+
+    Task Umhang(string? id) => Ändere(UmhangAntwort, async () => { kleidung = await core.SetzeUmhang(id); Drehe(true); return wahl["umhang"] != "" ? "Gespeichert. Du selbst siehst weiter den Umhang von Flint, bis du dort „Keiner“ wählst." : "Gespeichert."; });
+
+    /// <summary>Eine Änderung nach der anderen. Klappt sie nicht, springt die Auswahl zurück.</summary>
+    async Task Ändere(TextBlock meldung, Func<Task<string>> tun)
+    {
+        if (zieht) return;
+        zieht = true; PGarderobe.IsEnabled = false; meldung.Text = "Einen Moment …";
+        try { meldung.Text = await tun(); }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.TooManyRequests) { meldung.Text = "Mojang erlaubt nur wenige Wechsel hintereinander. Warte kurz und versuche es dann noch einmal."; }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { meldung.Text = "Mojang ist gerade nicht erreichbar: " + e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { meldung.Text = e.Message; }
+        finally { zieht = false; PGarderobe.IsEnabled = true; if (PGarderobe.IsVisible) ZeigeRegale(); ZeigeKleider(); }
+    }
+
+    /// <summary>Holt Skin und Umhänge des eigenen Kontos. Das ist immer der neueste Stand, die öffentliche Auskunft hinkt nach einem Wechsel etwas hinterher.</summary>
+    async Task HoleKleidung(string id)
+    {
+        var k = await core.HoleKleidung(); var png = k.Skin == "" ? null : await core.HoleTextur(k.Skin);
+        foreach (var u in k.Umhänge.Where(u => !umhänge.ContainsKey(u.Bild)))
+            try
+            {
+                var b = BitmapFrame.Create(new MemoryStream(await core.HoleTextur(u.Bild)), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad); var px = Szene.Punkte(b); var n = b.PixelWidth / 64;
+                umhänge[u.Bild] = [.. Enumerable.Range(0, 16).Select(y => Enumerable.Range(0, 10).Select(x => px[(1 + y) * n * b.PixelWidth + (1 + x) * n] & 0xFFFFFF).ToArray())];
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or NotSupportedException or FormatException or IndexOutOfRangeException) { } // dann fehlt nur das Bild
+        if (core.Angemeldet()?.Id != id) return; // inzwischen ein anderes Konto
+        kleidung = k; core.MerkeSkin(png, k.Schmal); if (png != null) core.Sammle(png, k.Schmal);
+    }
+}

@@ -101,7 +101,7 @@ public partial class Hauptfenster : Window
         SpielerName.Text = Lies("spieler.txt"); Datenordner.Text = data;
         ZeigeKonto();
         if (Glas.Möglich) Grund.Effect = glas;
-        Activated += (_, _) => { Bewegung(); Ordne(); if (bereit) _ = LadeSkin(); if (PProfil.IsVisible) ZeigeKopf(); };
+        Activated += (_, _) => { Bewegung(); Ordne(); LiesWahl(false); if (bereit) _ = LadeSkin(); if (PProfil.IsVisible) ZeigeKopf(); };
         Deactivated += (_, _) => Bewegung();
         SizeChanged += (_, _) => { springe = true; Ordne(); if (!läuft) Bühne.Bewege(0); };
         LayoutUpdated += (_, _) => { if (!läuft) { glas.Miss(Grund, Draußen); glas.Fließe(); } };
@@ -153,6 +153,7 @@ public partial class Hauptfenster : Window
         if (!beschäftigt) Meldung.Text = "";
         Ordne();
         if (SProfile.IsChecked == true && ansicht == PListe) ZeigeProfile();
+        if (SGarderobe.IsChecked == true) { SkinAntwort.Text = UmhangAntwort.Text = KleiderMeldung.Text = ""; ZeigeRegale(); }
     }
 
     /// <summary>Wechselt unter „Profile“ zwischen Übersicht, Profilseite und Erstellen.</summary>
@@ -169,7 +170,7 @@ public partial class Hauptfenster : Window
     /// <summary>Zeigt die Flächen, die zur gewählten Seite gehören, oder statt der großen Fläche die Profilliste.</summary>
     void Ordne(bool liste = false)
     {
-        var nr = SStart.IsChecked == true ? 0 : SProfile.IsChecked == true ? 1 : 2;
+        var nr = SStart.IsChecked == true ? 0 : SProfile.IsChecked == true ? 1 : SOptionen.IsChecked == true ? 2 : 3;
         void Sichtbar(FrameworkElement e, bool an)
         {
             if (e.Visibility == Visibility.Visible == an) return;
@@ -179,16 +180,18 @@ public partial class Hauptfenster : Window
         foreach (var x in new[] { PListe, PProfil }) Sichtbar(x, nr == 1 && ansicht == x);
         var dialog = nr == 1 && ansicht == Dialog;
         VersionsRaum.Height = Math.Clamp(ActualHeight - 400, 200, 350); PaketRaum.Height = VersionsRaum.Height + 30;
-        Sichtbar(POptionen, nr == 2); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
+        Sichtbar(POptionen, nr == 2); Sichtbar(PGarderobe, nr == 3); Sichtbar(Umdrehen, nr == 3); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
         Lava.Visibility = PProfil.Visibility == Visibility.Visible && !liste ? Visibility.Hidden : Visibility.Visible; // dort sitzt der Knopf oben beim Namen
-        Blatt.Margin = new(nr == 1 && ActualWidth < 1200 ? 0 : 262, 74, 0, 86);
+        Bühne.Streifen = nr == 3 ? ActualWidth < 1200 ? 330 : 400 : 262; // in der Garderobe brauchen Flügel und Haustier Platz
+        Blatt.Margin = new(nr == 1 && ActualWidth < 1200 ? 0 : Bühne.Streifen, 74, 0, 86);
         Kennzahlen.Visibility = ActualHeight < 720 ? Visibility.Collapsed : Visibility.Visible;
-        Bühne.Fahre(nr == 2 ? 3 : nr == 1 && ansicht == PProfil ? 2 : nr);
+        Bühne.Fahre(nr == 3 ? 4 : nr == 2 ? 3 : nr == 1 && ansicht == PProfil ? 2 : nr);
         if (!läuft) Bühne.Bewege(0);
     }
 
     void ListeZu(object s, MouseButtonEventArgs e) => Ordne();
     void ZuOptionen(object s, RoutedEventArgs e) => SOptionen.IsChecked = true;
+    void ZurGarderobe(object s, RoutedEventArgs e) => SGarderobe.IsChecked = true;
     void Minimieren(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Maximieren(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     void Schließen(object s, RoutedEventArgs e) => Close();
@@ -748,7 +751,7 @@ public partial class Hauptfenster : Window
             await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
         })) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
         Meldung.Text = "";
-        await spiel!.WaitForExitAsync();
+        spiele++; await spiel!.WaitForExitAsync(); spiele--;
         if (spiel.ExitCode != 0) Meldung.Text = $"{p.Name} ist abgestürzt. Der Grund steht im Ordner des Profils unter „logs“ in latest.log.";
     }
 
@@ -801,7 +804,7 @@ public partial class Hauptfenster : Window
     {
         try { var ordner = await Task.Run(core.Textures); Bühne.Lade(ordner); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException) { return; } // ohne Netz bleibt es beim Sternenhimmel
-        bereit = true; if (P is { } p) Male(Blockbild, p); if (PListe.IsVisible) ZeigeProfile(); ZeigeSkin(); Bühne.Bewege(0);
+        bereit = true; if (P is { } p) Male(Blockbild, p); if (PListe.IsVisible) ZeigeProfile(); ZeigeSkin(); LiesWahl(); Bühne.Bewege(0);
         await LadeSkin();
     }
 
@@ -814,8 +817,14 @@ public partial class Hauptfenster : Window
         var konto = core.Account(); var wer = konto?.Id ?? Eingetragen;
         if (wer == geladen && !nochmal) return;
         geladen = wer;
-        if (wer == "") { SkinMeldung.Text = ""; File.Delete(Path.Combine(data, "skin.png")); ZeigeSkin(); return; }
-        try { await core.LoadSkin(konto?.Id ?? await core.FindPlayer(wer)); ZeigeSkin(); SkinMeldung.Text = ""; }
+        kleidung = null;
+        if (wer == "") { SkinMeldung.Text = ""; File.Delete(Path.Combine(data, "skin.png")); ZeigeSkin(); LiesWahl(); return; }
+        try
+        {
+            if (Core.AppId != "" && konto != null) try { await HoleKleidung(konto.Value.Id); } catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException or KeyNotFoundException or NullReferenceException) { } // dann wenigstens den Skin
+            if (kleidung == null) await core.LoadSkin(konto?.Id ?? await core.FindPlayer(wer));
+            ZeigeSkin(); SkinMeldung.Text = ""; LiesWahl();
+        }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException) { SkinMeldung.Text = e is System.Text.Json.JsonException ? "Mojang hat zu diesem Konto noch keinen Skin." : "Der Skin lässt sich gerade nicht laden: " + e.Message; } // bis dahin gilt der zuletzt geladene
     }
 
