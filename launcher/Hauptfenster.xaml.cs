@@ -846,7 +846,7 @@ public partial class Hauptfenster : Window
     {
         var konto = core.Account(); var name = konto?.Name ?? Eingetragen; var eigene = Core.AppId != "";
         ZeigeKnopf(); Name.Text = name == "" ? "Steve" : name;
-        Konto.Text = konto != null ? "Microsoft-Konto" : Ü("Nicht angemeldet");
+        Konto.Text = konto != null ? Ü("Microsoft-Konto") : Ü("Nicht angemeldet");
         if (eigene) { KontoTitel.Text = Ü("Dein Konto"); KontoKnopf.Visibility = Visibility.Visible; KontoKnopf.Content = konto != null ? Ü("Abmelden") : Ü("Mit Microsoft anmelden"); }
         KontoText.Text = eigene ? konto != null ? Üf($"Du bist als {konto.Value.Name} angemeldet.") : Ü("Melde dich mit dem Microsoft-Konto an, dem dein Minecraft gehört. Das passiert in deinem Browser, Flint bekommt dein Passwort nicht zu sehen.") : konto != null ? Üf($"Kommt automatisch von deinem Microsoft-Konto ({konto.Value.Name}).") : Ü("Sobald du im Minecraft Launcher mit deinem Microsoft-Konto angemeldet bist, erscheint hier automatisch dein Skin. Bis dahin kannst du deinen Namen eintragen.");
         NameFeld.Visibility = eigene || konto != null ? Visibility.Collapsed : Visibility.Visible;
