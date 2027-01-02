@@ -33,6 +33,25 @@ public sealed partial class Core
 
     public void Abmelden() => File.Delete(KontoDatei);
 
+    // konto.key ist das Konto, mit dem gespielt wird. Die anderen angemeldeten warten in „konten“, je eine verschlüsselte Datei.
+    string AnderesKonto(string id) => Path.Combine(data, "konten", id + ".key");
+
+    /// <summary>Alle angemeldeten Konten, das gewählte zuerst</summary>
+    public List<Konto> Konten()
+    {
+        var liste = new List<Konto>(); if (Angemeldet() is { } hier) liste.Add(hier);
+        foreach (var f in Directory.Exists(Path.Combine(data, "konten")) ? Directory.GetFiles(Path.Combine(data, "konten"), "*.key") : [])
+            try { if (JsonSerializer.Deserialize<Konto>(Entschlüssele(f)) is { } k && !liste.Any(x => x.Id == k.Id)) liste.Add(k); } catch (Exception e) when (e is CryptographicException or JsonException or IOException) { } // von einem anderen Windows-Konto oder beschädigt
+        return [.. liste.Take(1), .. liste.Skip(1).OrderBy(k => k.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>Macht k zum gewählten Konto. Das bisherige bleibt angemeldet und wartet.</summary>
+    public void Wähle(Konto k)
+    {
+        if (Angemeldet() is { } alt && alt.Id != k.Id) Verschlüssele(AnderesKonto(alt.Id), JsonSerializer.Serialize(alt));
+        Verschlüssele(KontoDatei, JsonSerializer.Serialize(k)); File.Delete(AnderesKonto(k.Id));
+    }
+
     /// <summary>Öffnet die Anmeldeseite von Microsoft und wartet, bis der Browser mit dem Ergebnis zurückkommt.</summary>
     public async Task<Konto> Anmelden(Action<string> öffne, CancellationToken ab)
     {
@@ -66,19 +85,19 @@ public sealed partial class Core
     {
         var k = Angemeldet() ?? throw new IOException(Ü("Bitte melde dich zuerst an."));
         if (k.Bis > DateTime.UtcNow.AddHours(12)) return k;
-        try { return await Löse(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = k.Refresh }); }
+        try { return await Löse(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = k.Refresh }, k); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return k; } // ohne Internet geht der Einzelspieler auch mit dem alten
     }
 
     /// <summary>Vom Nachweis bei Microsoft über Xbox bis zum Schlüssel fürs Spiel. Gespeichert wird erst, wenn dem Konto Minecraft gehört.</summary>
-    async Task<Konto> Löse(Dictionary<string, string> nachweis)
+    async Task<Konto> Löse(Dictionary<string, string> nachweis, Konto? bisher = null)
     {
         nachweis["client_id"] = AppId; nachweis["scope"] = "XboxLive.signin offline_access";
         var (_, ms) = await Rede(Microsoft + "token", new FormUrlEncodedContent(nachweis));
         if ((string?)ms?["access_token"] is not { } zugang)
         {
             if ((string?)ms?["error"] is not ("invalid_grant" or "interaction_required")) throw new IOException(Üf($"Microsoft hat die Anmeldung abgelehnt ({(string?)ms?["error"]})."));
-            Abmelden(); throw new IOException(Ü("Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."));
+            if (bisher != null && Angemeldet()?.Id == bisher.Id) Abmelden(); throw new IOException(Ü("Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."));
         }
         var (xbox, _) = await Xbox("user.auth.xboxlive.com/user/authenticate", "http://auth.xboxlive.com", new { AuthMethod = "RPS", SiteName = "user.auth.xboxlive.com", RpsTicket = "d=" + zugang });
         var (xsts, wer) = await Xbox("xsts.auth.xboxlive.com/xsts/authorize", "rp://api.minecraftservices.com/", new { SandboxId = "RETAIL", UserTokens = new[] { xbox } });
@@ -89,8 +108,17 @@ public sealed partial class Core
         var (_, profil) = await Rede(Dienste + "minecraft/profile", null, token);
         if ((string?)profil?["id"] is not { Length: 32 } id || (string?)profil["name"] is not { } name) throw new IOException(Ü("Dieses Konto hat noch keinen Minecraft-Namen. Lege ihn auf minecraft.net fest und melde dich dann neu an."));
         var k = new Konto(id, name, (string?)ms["refresh_token"] ?? nachweis["refresh_token"], token, DateTime.UtcNow.AddSeconds((int)spiel["expires_in"]!));
-        Verschlüssele(KontoDatei, JsonSerializer.Serialize(k));
+        if (bisher == null || Angemeldet() is not { } jetzt || jetzt.Id == bisher.Id) Wähle(k); else if (File.Exists(AnderesKonto(k.Id))) Verschlüssele(AnderesKonto(k.Id), JsonSerializer.Serialize(k)); // inzwischen gewechselt: Der neue Schlüssel gehört zum wartenden
         return k;
+    }
+
+    /// <summary>Für --selbsttest: wechseln und abmelden</summary>
+    internal IEnumerable<string> PrüfeKonten()
+    {
+        Konto K(string id) => new(id, "N" + id, "r" + id, "t", DateTime.UtcNow); string Stand() => string.Join(' ', Konten().Select(k => k.Id)) + "/" + (Directory.Exists(Path.Combine(data, "konten")) ? Directory.GetFiles(Path.Combine(data, "konten")).Length : 0);
+        Wähle(K("a")); var eins = Stand(); Wähle(K("b")); Wähle(K("c")); var drei = Stand(); Wähle(Konten().Find(k => k.Id == "a")!); var zurück = Stand(); Abmelden(); var ab = Stand();
+        foreach (var k in Konten()) { Wähle(k); Abmelden(); }
+        if ($"{eins}, {drei}, {zurück}, {ab}, {Stand()}" is var ist && ist != "a/0, c a b/2, a b c/2, b c/2, /0") yield return "Konten: " + ist;
     }
 
     static async Task<(string Token, string Wer)> Xbox(string adresse, string wofür, object angaben)

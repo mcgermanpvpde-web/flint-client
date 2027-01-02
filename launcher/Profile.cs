@@ -88,8 +88,14 @@ public sealed partial class Core
     public void Delete(Profil p)
     {
         if (Directory.Exists(InstanceDir(p.Id))) FileSystem.DeleteDirectory(InstanceDir(p.Id), UIOption.AllDialogs, RecycleOption.SendToRecycleBin);
+        Vergiss(p.Id);
+    }
+
+    /// <summary>Nimmt ein Profil aus der Liste des offiziellen Launchers.</summary>
+    void Vergiss(string id)
+    {
         foreach (var f in LauncherFiles().Where(File.Exists))
-            if (JsonNode.Parse(File.ReadAllText(f)) is JsonObject root && root["profiles"] is JsonObject alle && alle.Remove("flint-" + p.Id)) WriteAtomic(f, root.ToJsonString(Pretty));
+            if (JsonNode.Parse(File.ReadAllText(f)) is JsonObject root && root["profiles"] is JsonObject alle && alle.Remove("flint-" + id)) WriteAtomic(f, root.ToJsonString(Pretty));
     }
 
     // ---- Statistik ----

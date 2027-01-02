@@ -98,7 +98,7 @@ public partial class Hauptfenster : Window
         InitializeComponent();
         ansicht = PListe;
         ram = int.TryParse(Lies("ram.txt"), out var r) ? r : 0;
-        SchließtAn.IsChecked = Schließt; EintragAn.IsChecked = core.ServerEintragen;
+        SchließtAn.IsChecked = Schließt; EintragAn.IsChecked = core.ServerEintragen; DiscordSchalter.IsChecked = Lies("discord.txt") != "aus"; DiscordTeil.Visibility = Discord.AppId == "" ? Visibility.Collapsed : Visibility.Visible;
         foreach (var (id, name) in Sprache.Alle) Sprachen.Children.Add(Wahl("sprache", name, id == (Englisch ? "en" : "de"), () => Schreibe("sprache.txt", id)));
         foreach (var an in new[] { true, false }) Animation.Children.Add(Wahl("bewegt", an ? Ü("Bewegt") : Ü("Standbild"), an == Bewegt, () => { Schreibe("bewegt.txt", an ? "an" : "aus"); Bewegung(); }));
         SpielerName.Text = Lies("spieler.txt"); Datenordner.Text = data;
@@ -298,7 +298,7 @@ public partial class Hauptfenster : Window
     void ProfilBearbeiten(object s, RoutedEventArgs e) => Formular(((Button)s).Tag is Karte k ? k.P : P, ((Button)s).Uid switch { "WVersion" => WVersion, "WLoader" => WLoader, _ => WDetails });
     void Abbrechen(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) VorDieFrage(); else Zeig(alt != null && alt.Id == P?.Id ? PProfil : PListe); }
     void ZurückGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) VorDieFrage(); else Schritt(schritt == WDetails ? WLoader : schritt == WLoader ? WVersion : WNeu); }
-    void WeiterGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) { var tun = beiJa; VorDieFrage(); tun(); } else if (alt != null || schritt == WDetails) ProfilSpeichern(); else if (neueVersion != null) Schritt(schritt == WVersion ? WLoader : WDetails); }
+    void WeiterGeklickt(object s, RoutedEventArgs e) { if (schritt == WFrage || schritt == WAbsturz) { var tun = beiJa; VorDieFrage(); tun(); } else if (schritt == WCode) CodeNehmen(); else if (alt != null || schritt == WDetails) ProfilSpeichern(); else if (neueVersion != null) Schritt(schritt == WVersion ? WLoader : WDetails); }
 
     void Formular(Profil? p, FrameworkElement start)
     {
@@ -323,7 +323,7 @@ public partial class Hauptfenster : Window
         schritt = neu;
         foreach (FrameworkElement x in Schritte.Children) x.Visibility = x == neu ? Visibility.Visible : Visibility.Collapsed;
         DialogTitel.Text = (string)neu.Tag; var frage = neu == WFrage || neu == WAbsturz; Zurück.Content = neu == WFrage ? Ü("Abbrechen") : neu == WAbsturz ? Ü("Schließen") : Ü("Zurück"); Fertig.IsDefault = !frage; Fertig.Content = frage ? frageKnopf : alt != null ? Ü("Speichern") : neu == WDetails ? Ü("Profil erstellen") : Ü("Weiter");
-        Fuß.Visibility = neu == WNeu ? Visibility.Collapsed : Visibility.Visible; Zurück.Visibility = alt != null && neu == WVersion ? Visibility.Collapsed : Visibility.Visible; Fertig.Visibility = neu == WPakete || neu == WLauncher ? Visibility.Collapsed : Visibility.Visible;
+        if (neu == WCode) Fertig.Content = Ü("Profil erstellen"); Fertig.IsEnabled = !beschäftigt; Fuß.Visibility = neu == WNeu ? Visibility.Collapsed : Visibility.Visible; Zurück.Visibility = alt != null && neu == WVersion ? Visibility.Collapsed : Visibility.Visible; Fertig.Visibility = neu == WPakete || neu == WLauncher ? Visibility.Collapsed : Visibility.Visible;
         if (neu == WVersion) Zeige(); else if (neu == WLoader) ZeigeLoader(); else if (neu == WDetails) ZeigeDetails();
         if (ansicht != Dialog || SProfile.IsChecked != true) Zeig(Dialog);
         if (neu == WVersion) { Suche.Focus(); if (Liste.SelectedItem is { } da) Liste.ScrollIntoView(da); }
@@ -710,7 +710,7 @@ public partial class Hauptfenster : Window
     {
         beschäftigt = !an;
         var da = Installiert;
-        Profilwahl.IsEnabled = Anlegen.IsEnabled = Schritte.IsEnabled = Karten.IsEnabled = Kacheln.IsEnabled = ModListe.IsEnabled = Fertig.IsEnabled = Einstellen.IsEnabled = KopfVersion.IsEnabled = KopfLoader.IsEnabled = KopfGruppe.IsEnabled = Weg.IsEnabled = an; Spielen.IsEnabled = Beitreten.IsEnabled = an && P != null; Doppeln.IsEnabled = Neu.IsEnabled = an && da; ModOrdner.IsEnabled = ProfilOrdner.IsEnabled = Ordner.IsEnabled = da;
+        Profilwahl.IsEnabled = Anlegen.IsEnabled = Schritte.IsEnabled = Karten.IsEnabled = Kacheln.IsEnabled = ModListe.IsEnabled = Fertig.IsEnabled = Einstellen.IsEnabled = KopfVersion.IsEnabled = KopfLoader.IsEnabled = KopfGruppe.IsEnabled = Weg.IsEnabled = an; Spielen.IsEnabled = Beitreten.IsEnabled = an && P != null; Doppeln.IsEnabled = Neu.IsEnabled = an && da; Teiler.IsEnabled = da; Konten.IsEnabled = KontoKnopf.IsEnabled = KontoMehr.IsEnabled = an; ModOrdner.IsEnabled = ProfilOrdner.IsEnabled = Ordner.IsEnabled = da;
         Balken.Visibility = an ? Visibility.Collapsed : Visibility.Visible;
         ZeigeKnopf();
         ProfilTitel.Text = P?.Name ?? Ü("Kein Profil"); Blockbild.Source = null; if (P is { } p) Male(Blockbild, p);
@@ -795,7 +795,18 @@ public partial class Hauptfenster : Window
 
     async void KontoGeklickt(object s, RoutedEventArgs e)
     {
-        if (core.Angemeldet() == null) await Melde(); else { core.Abmelden(); Meldung.Text = ""; await LadeSkin(); }
+        if (core.Angemeldet() == null) { await Melde(); return; }
+        core.Abmelden(); Meldung.Text = ""; if (core.Konten().FirstOrDefault() is { } nächstes) { core.Wähle(nächstes); Meldung.Text = Üf($"Abgemeldet. Jetzt ist {nächstes.Name} gewählt."); }
+        await LadeSkin();
+    }
+
+    async void KontoDazu(object s, RoutedEventArgs e) => await Melde();
+
+    /// <summary>Alle angemeldeten Konten als Knöpfe, aber erst, wenn es etwas zu wählen gibt</summary>
+    void ZeigeKonten()
+    {
+        var alle = Core.AppId == "" ? [] : core.Konten(); var hier = core.Angemeldet()?.Id; Konten.Children.Clear(); KontoMehr.Visibility = hier != null ? Visibility.Visible : Visibility.Collapsed;
+        if (alle.Count > (hier == null ? 0 : 1)) foreach (var k in alle) Konten.Children.Add(Wahl("konto", k.Name, k.Id == hier, async () => { if (beschäftigt) { ZeigeKonten(); return; } core.Wähle(k); Ordne(); await LadeSkin(); Meldung.Text = Üf($"Du spielst jetzt als {k.Name}.") + (spiele > 0 ? Ü(" Ein laufendes Spiel behält sein Konto.") : ""); }));
     }
 
     static bool ÖffneLauncher() { var l = Launcher(); if (l != null) Öffne(l); return l != null; }
@@ -863,6 +874,7 @@ public partial class Hauptfenster : Window
         Konto.Text = konto != null ? Ü("Microsoft-Konto") : Ü("Nicht angemeldet");
         if (eigene) { KontoTitel.Text = Ü("Dein Konto"); KontoKnopf.Visibility = Visibility.Visible; KontoKnopf.Content = konto != null ? Ü("Abmelden") : Ü("Mit Microsoft anmelden"); }
         KontoText.Text = eigene ? konto != null ? Üf($"Du bist als {konto.Value.Name} angemeldet.") : Ü("Melde dich mit dem Microsoft-Konto an, dem dein Minecraft gehört. Das passiert in deinem Browser, Flint bekommt dein Passwort nicht zu sehen.") : konto != null ? Üf($"Kommt automatisch von deinem Microsoft-Konto ({konto.Value.Name}).") : Ü("Sobald du im Minecraft Launcher mit deinem Microsoft-Konto angemeldet bist, erscheint hier automatisch dein Skin. Bis dahin kannst du deinen Namen eintragen.");
+        ZeigeKonten();
         NameFeld.Visibility = eigene || konto != null ? Visibility.Collapsed : Visibility.Visible;
     }
 

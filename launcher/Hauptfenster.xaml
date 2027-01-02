@@ -274,6 +274,7 @@
             <TextBlock x:Name="Pfad" Foreground="{StaticResource Leise}" VerticalAlignment="Center"/>
             <Button DockPanel.Dock="Right" x:Name="Weg" Style="{StaticResource Symbol}" Click="ProfilLöschen" AutomationProperties.Name="{l:Ü 'Profil löschen'}"><l:Pixel Text="♻"/></Button>
             <Button DockPanel.Dock="Right" x:Name="Doppeln" Style="{StaticResource Symbol}" Click="ProfilKopieren" AutomationProperties.Name="{l:Ü 'Profil kopieren'}"><l:Pixel Text="❐"/></Button>
+            <Button DockPanel.Dock="Right" x:Name="Teiler" Style="{StaticResource Symbol}" Click="ProfilTeilen" ToolTip="{l:Ü 'Code für einen Freund kopieren'}" AutomationProperties.Name="{l:Ü 'Profil teilen'}"><l:Pixel Text="⇪"/></Button>
             <Button DockPanel.Dock="Right" x:Name="ProfilOrdner" Style="{StaticResource Symbol}" Click="OrdnerÖffnen" AutomationProperties.Name="{l:Ü 'Profilordner öffnen'}"><l:Pixel Text="⌸"/></Button>
           </DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,8,0,0">
@@ -392,7 +393,8 @@
         <ScrollViewer x:Name="POptionen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,28,24,20">
           <DockPanel><TextBlock x:Name="KontoTitel" Style="{StaticResource Feldname}" Text="{l:Ü 'Dein Skin'}" Margin="0,1,0,0"/><StackPanel>
             <TextBlock x:Name="KontoText" Style="{StaticResource Klein}"/>
-            <Button x:Name="KontoKnopf" Click="KontoGeklickt" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed"/>
+            <WrapPanel x:Name="Konten" Margin="0,10,0,0"/>
+            <WrapPanel><Button x:Name="KontoKnopf" Click="KontoGeklickt" Margin="0,6,8,0" Visibility="Collapsed"/><Button x:Name="KontoMehr" Content="{l:Ü 'Weiteres Konto hinzufügen'}" Click="KontoDazu" Margin="0,6,0,0" Visibility="Collapsed"/></WrapPanel>
             <DockPanel x:Name="NameFeld" HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="{l:Ü 'Skin laden'}" Click="SkinHolen" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="NameHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Minecraft-Name'}"/><TextBox x:Name="SpielerName" MaxLength="16" AutomationProperties.Name="{l:Ü 'Minecraft-Name'}" TextChanged="NameGetippt"/></Grid></Border></DockPanel>
             <TextBlock x:Name="SkinMeldung" Style="{StaticResource Rückmeldung}" Margin="0,10,0,0"/>
           </StackPanel></DockPanel>
@@ -409,6 +411,9 @@
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Hintergrund'}" Margin="0,7,0,0"/><WrapPanel x:Name="Animation"/></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,14,0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Beim Spielen'}" Margin="0,1,0,0"/><CheckBox x:Name="SchließtAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="SchließtGewählt" Unchecked="SchließtGewählt" AutomationProperties.Name="{l:Ü 'Launcher beim Spielstart schließen'}"/><StackPanel><TextBlock Text="{l:Ü 'Launcher beim Spielstart schließen'}"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Nach einem Absturz kommt er mit einer Erklärung zurück.'}"/></StackPanel></DockPanel>
+          <StackPanel x:Name="DiscordTeil"><Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
+            <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Discord" Margin="0,1,0,0"/><CheckBox x:Name="DiscordSchalter" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="DiscordGewählt" Unchecked="DiscordGewählt" AutomationProperties.Name="{l:Ü 'In Discord zeigen, dass du spielst'}"/><StackPanel><TextBlock Text="{l:Ü 'In Discord zeigen, dass du spielst'}"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'In deinem Profil stehen dann Flint Client und die Minecraft-Version. Einen Server nennt es nur, wenn es germanpvp.de ist. Gilt ab dem nächsten Spielstart.'}"/></StackPanel></DockPanel>
+          </StackPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Serverliste'}" Margin="0,1,0,0"/><CheckBox x:Name="EintragAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="EintragGewählt" Unchecked="EintragGewählt" AutomationProperties.Name="{l:Ü 'germanpvp.de in die Serverliste eintragen'}"/><StackPanel><TextBlock Text="{l:Ü 'germanpvp.de in die Serverliste eintragen'}"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Einmal je Profil, beim ersten Start. Was schon in einer Liste steht, löschst du in Minecraft unter „Mehrspieler“.'}"/></StackPanel></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
@@ -437,6 +442,7 @@
             <TextBlock Text="{l:Ü 'oder etwas mitbringen'}" Style="{StaticResource Klein}" HorizontalAlignment="Center" Margin="0,8,0,14"/>
             <Button Style="{StaticResource Weg}" Click="AusModpack" AutomationProperties.Name="{l:Ü 'Aus einem Modpack'}"><DockPanel><l:Pixel Text="⛁" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Aus einem Modpack'}" FontWeight="SemiBold"/><TextBlock Text="{l:Ü 'Modrinth und CurseForge durchsuchen und ein Pack als Profil installieren'}" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
             <Button Style="{StaticResource Weg}" Click="AusDatei" AutomationProperties.Name="{l:Ü 'Aus einer Datei'}"><DockPanel><l:Pixel Text="⌸" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Aus einer Datei'}" FontWeight="SemiBold"/><TextBlock Text="{l:Ü 'Modpack importieren: .mrpack, .noriskpack oder .zip'}" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
+            <Button Style="{StaticResource Weg}" Click="AusCode" AutomationProperties.Name="{l:Ü 'Aus einem Code'}"><DockPanel><l:Pixel Text="⇪" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Aus einem Code'}" FontWeight="SemiBold"/><TextBlock Text="{l:Ü 'Dasselbe Profil wie ein Freund, mit denselben Mods'}" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
             <Button Style="{StaticResource Weg}" Click="AusLauncher" AutomationProperties.Name="{l:Ü 'Aus einem anderen Launcher'}" Margin="0"><DockPanel><l:Pixel Text="❐" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Aus einem anderen Launcher'}" FontWeight="SemiBold"/><TextBlock Text="{l:Ü 'Profile aus CurseForge, Prism und MultiMC übernehmen'}" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
           </StackPanel>
 
@@ -503,6 +509,12 @@
             <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,8,0,14"/>
             <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BerichtAuf" Content="{l:Ü 'Bericht öffnen'}" Click="BerichtÖffnen" Margin="16,0,0,0"/><Button x:Name="BerichtKopie" Content="{l:Ü 'Bericht kopieren'}" Click="BerichtKopieren" Margin="8,0,0,0"/></StackPanel><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Text="{l:Ü 'Flint verschickt nichts. Zum Fragen kannst du den Bericht kopieren, ohne deinen Namen und dein Konto.'}"/></DockPanel>
           </StackPanel></ScrollViewer>
+
+          <StackPanel x:Name="WCode" Tag="{l:Ü 'Aus einem Code'}" Margin="0,0,4,0" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Dein Freund öffnet in Flint sein Profil, klickt oben rechts auf „Profil teilen“ und schickt dir den Code. Füge ihn hier ein.'}"/>
+            <Border Style="{StaticResource Eingabe}" Margin="0,14,0,0"><TextBox x:Name="CodeFeld" Height="110" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MaxLength="60000" AutomationProperties.Name="{l:Ü 'Code'}" TextChanged="CodeGetippt"/></Border>
+            <TextBlock x:Name="CodeText" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="4,12,0,0"/>
+          </StackPanel>
 
           <DockPanel x:Name="WLauncher" Tag="{l:Ü 'Aus einem anderen Launcher'}" Visibility="Collapsed">
             <TextBlock x:Name="FremdHinweis" DockPanel.Dock="Top" Style="{StaticResource Klein}" Margin="2,0,4,14"/>
