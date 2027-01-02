@@ -15,6 +15,7 @@ const quiet = ['pauseOnLostFocus:false', 'soundCategory_master:0.0', 'sound:0.0'
 const old = fs.existsSync(o) ? fs.readFileSync(o, 'utf8').split(/\r?\n/).filter(l => l && !quiet.some(q => q.split(':')[0] == l.split(':')[0])) : [];
 fs.writeFileSync(o, [...old, ...quiet, ''].join('\n'));
 fs.mkdirSync(path.join(game, 'config'), { recursive: true }); fs.writeFileSync(path.join(game, 'config/dynamic_fps.json'), '{"enabled":false}'); // drosselt sonst das unsichtbare Testfenster
+const fml = path.join(game, 'config/fml.toml'); if (fs.existsSync(fml)) fs.writeFileSync(fml, fs.readFileSync(fml, 'utf8').replace(/^(\s*earlyWindowControl\s*=).*/m, '$1 false')); // Forge und NeoForge zeigen sonst ein sichtbares Startfenster, das jemand zumachen kann
 if (arg('exe')) {
   const { dienst, flint } = await import('./konto.mjs'), { srv, url } = await dienst({}), pd = path.join(game, 'flint-profil.json'), agent = path.join(here, '../agent/build/libs/flint-dev.jar');
   fs.writeFileSync(pd, JSON.stringify({ name: id, version: id.split('-')[0], loader: 'Vanilla', gruppe: '', bild: 'stone', loaderVersion: '', ram: 0, ...(fs.existsSync(pd) ? JSON.parse(fs.readFileSync(pd, 'utf8')) : {}), flint: false })); // die Testfassung kommt über JAVA_TOOL_OPTIONS dazu, zweimal geht nicht
