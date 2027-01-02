@@ -596,7 +596,8 @@ final class Kosmetik {
             if (type == null) bind(out);
             try {
                 if (submit == null) emit(buffer.invoke(out, type));
-                else submit.invoke(out, pose, type, Proxy.newProxyInstance(Kosmetik.class.getClassLoader(), new Class<?>[] {submit.getParameterTypes()[2]}, (proxy, m, a) -> {
+                // der Lader der Spielklasse, denn Flints eigener sieht sie unter NeoForge nicht
+                else submit.invoke(out, pose, type, Proxy.newProxyInstance(submit.getParameterTypes()[2].getClassLoader(), new Class<?>[] {submit.getParameterTypes()[2]}, (proxy, m, a) -> {
                     if (a != null && a.length == 2) { long t0 = System.nanoTime(); emit(a[1]); spent += System.nanoTime() - t0; }
                     else if (m.getName().equals("hashCode")) return System.identityHashCode(proxy);
                     else if (m.getName().equals("equals")) return proxy == a[0];
