@@ -115,7 +115,8 @@ test('Umhänge zum Freischalten trägt nur, wer dabei ist', async () => {
   const a = await rein(A), b = await rein(B); a.sende('an meister 2 - 2 - 2'); b.sende('an meister 2 engel 2 - 2'); a.sende(`sehe ${B}`); b.sende(`sehe ${A}`);
   assert.equal(await b.lies(), `von ${A} meister - - - 0`); assert.equal(await a.lies(), `von ${B} - engel - - 0`);
   a.sende('an legende 2 - 2 - 2'); assert.equal(await b.lies(), `von ${A} - - - - 0`); a.sende('an eis 2 - 2 - 2'); assert.equal(await b.lies(), `von ${A} eis - - - 0`);
-  const l = (await (await fetch(url + '/freigaben')).text()).split('\n'); assert(l.includes('meister ' + A) && l.includes('legende') && l.includes('team'), l.join('|'));
+  const l = (await (await fetch(url + '/freigaben')).text()).split('\n'); assert(l.includes('meister ' + A), l.join('|')); // die anderen kommen aus der echten Liste
+  for (const k of ['legende', 'team']) assert(l.some(z => new RegExp(`^${k}( [0-9a-f]{32})*$`).test(z)), 'Tippfehler in freigaben.json: ' + l.join('|'));
   a.ws.close(); b.ws.close();
 });
 
