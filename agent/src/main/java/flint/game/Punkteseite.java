@@ -13,7 +13,9 @@ final class Punkteseite extends Menu.Seite {
     private Wegpunkte.Punkt p;
     private int feld;
     private final Eingabe e = new Eingabe();
-    private long next;
+    private long next, sagtBis;
+    /** Antwort auf Kopieren und Einfügen */
+    private String sagt = "";
 
     Punkteseite(Overlay o, Menu menu, Wegpunkte.Punkt p) { this.o = o; this.menu = menu; this.p = p; w = o.punkte; }
 
@@ -28,15 +30,18 @@ final class Punkteseite extends Menu.Seite {
         return Wegpunkte.ort(p.dim) + (d.isEmpty() ? "" : ", " + d + " entfernt");
     }
 
-    @Override String tipp() { return feld != KEINS ? "Enter übernimmt, Esc verwirft" : p != null ? "Esc führt zurück zur Liste" : "Nur du siehst diese Punkte"; }
+    private void sage(String s) { sagt = s; sagtBis = System.currentTimeMillis() + 4000; menu.neu(); }
 
-    @Override int hoechstens() { return (p == null ? w.hier().size() + 4 : 6) * 25; }
+    @Override String tipp() { return System.currentTimeMillis() < sagtBis ? sagt : feld != KEINS ? "Enter übernimmt, Esc verwirft" : p != null ? "Esc führt zurück zur Liste" : "Nur du siehst diese Punkte"; }
+
+    @Override int hoechstens() { return (p == null ? w.hier().size() + 5 : 7) * 25; }
 
     @Override int bauen(Canvas fest, Canvas c) {
         if (p != null) { Wegpunkte.Punkt q = w.finde(p); if (q != null) { p = q; return einer(c) * 25; } p = null; feld = KEINS; } // inzwischen erreicht oder woanders gelöscht
         int i = 0;
         if (!o.mods.points.on) menu.button(c, i++, "Die Anzeige ist aus", "Schaltet das Modul Wegpunkte ein", "Einschalten", () -> { o.mods.points.on = true; o.mods.save(); });
         menu.button(c, i++, "Neuer Punkt", "Setzt einen Punkt genau hier", "Hier setzen", () -> { Wegpunkte.Punkt n = w.setze(); if (n != null) menu.open(new Punkteseite(o, menu, n)); });
+        menu.button(c, i++, "Punkt von Freunden", "Erst den geteilten Text im Chat oder in Discord kopieren", "Einfügen", () -> { Wegpunkte.Punkt n = w.einfuegen(o.p.paste()); if (n == null) sage("In der Zwischenablage steht kein Wegpunkt"); else { Punkteseite s = new Punkteseite(o, menu, n); menu.open(s); s.sage("Eingefügt"); } });
         if (w.weg != null) menu.button(c, i++, kurz(Wegpunkte.name(w.weg), 110) + " gelöscht", "Holt den gelöschten Punkt zurück", "Rückgängig", w::zurueck);
         List<Wegpunkte.Punkt> l = w.hier();
         if (l.isEmpty()) { c.text(LEER, 9, i * 25 + 7, Menu.DIM); menu.fits(LEER, Menu.LW - 9); return ++i * 25; }
@@ -58,8 +63,9 @@ final class Punkteseite extends Menu.Seite {
         menu.colors(c, 2, "Farbe der Markierung und des Strahls", p.rgb, n -> w.aendere(p, q -> q.rgb = n));
         menu.button(c, 3, "Anzeigen", "Zeigt den Punkt in der Welt", p.an ? "An" : "Aus", () -> w.aendere(p, q -> q.an = !q.an));
         menu.button(c, 4, "Verschieben", "Setzt den Punkt dahin, wo du gerade stehst", "Hierher", () -> { double[] at = o.game.position(); if (at != null && w.dim != null && w.welt != null) w.umzug(p, q -> { q.x = (int) Math.floor(at[0]); q.y = (int) Math.floor(at[1] + .01); q.z = (int) Math.floor(at[2]); q.dim = w.dim; }); });
-        menu.button(c, 5, "Entfernen", "Lässt sich danach in der Liste rückgängig machen", "Löschen", () -> { w.loesche(p); menu.open(new Punkteseite(o, menu, null)); });
-        return 6;
+        menu.button(c, 5, "Teilen", "Als Text, den Freunde bei sich einfügen können", "Kopieren", () -> { o.p.copy(Wegpunkte.text(p)); sage("Kopiert. Füge es mit Strg+V im Chat oder in Discord ein"); });
+        menu.button(c, 6, "Entfernen", "Lässt sich danach in der Liste rückgängig machen", "Löschen", () -> { w.loesche(p); menu.open(new Punkteseite(o, menu, null)); });
+        return 7;
     }
 
     private int wert(int achse) { return achse == 0 ? p.x : achse == 1 ? p.y : p.z; }

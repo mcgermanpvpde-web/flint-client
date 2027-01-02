@@ -47,6 +47,10 @@ final class Kosmetik {
     private final int[] drawn = new int[3];
     private final Tier.Welt welt;
     private String petName = "";
+    /** Lieblingsstücke als "umhang:eis" und gemerkte Kombinationen, beide stehen auch in kosmetik.txt */
+    private final java.util.Set<String> favoriten = new java.util.LinkedHashSet<>();
+    final List<Outfit> outfits = new ArrayList<>();
+    static final int OUTFITS = 12;
     private long seen = -1, nextLook, last = System.nanoTime(), busyUntil;
     /** Rechenzeit fürs Zeichnen in diesem Bild und im Schnitt, Nanosekunden */
     private long spent; private double cost;
@@ -82,6 +86,85 @@ final class Kosmetik {
 
     private int find(int kind, String id) { List<Stuecke.Thing> l = all.get(kind); for (int i = 1; i < l.size(); i++) if (l.get(i).id.equals(id)) return i; return 0; }
 
+    // ---- Favoriten, Outfits und Zufall ----
+
+    /** Eine gemerkte Kombination: Name und je Art eine Kennung, leer = nichts */
+    static final class Outfit {
+        String name; final String[] ids = new String[ARTEN.length];
+        Outfit(String name) { this.name = name; Arrays.fill(ids, ""); }
+    }
+
+    private String marke(int kind, int i) { return ARTEN[kind] + ":" + all.get(kind).get(i).id; }
+
+    boolean favorit(int kind, int i) { return i > 0 && favoriten.contains(marke(kind, i)); }
+
+    void favorisiere(int kind, int i) { if (i == 0) return; String m = marke(kind, i); if (!favoriten.remove(m)) favoriten.add(m); save("favoriten", String.join(",", favoriten)); }
+
+    /** Alle Plätze dieser Art, wie man sie zeigt: erst "nichts", dann die Favoriten, dann der Rest */
+    List<Integer> folge(int kind) {
+        List<Integer> r = new ArrayList<>(); r.add(0);
+        for (int f = 0; f < 2; f++) for (int i = 1; i < count(kind); i++) if (there(kind, i) && favorit(kind, i) == (f == 0)) r.add(i);
+        return r;
+    }
+
+    /** Zieht von jeder Art irgendetwas an. Gibt es dort Favoriten, dann einen davon. */
+    void zufall() {
+        java.util.Random z = new java.util.Random(); int[] neu = new int[ARTEN.length];
+        for (int k = 0; k < neu.length; k++) {
+            List<Integer> l = folge(k), gut = new ArrayList<>();
+            for (int i : l) if (favorit(k, i)) gut.add(i);
+            if (gut.isEmpty() && l.size() > 1 && z.nextInt(4) > 0) gut = l.subList(1, l.size()); // ohne Favoriten bleibt ab und zu etwas frei
+            neu[k] = gut.isEmpty() ? 0 : gut.get(z.nextInt(gut.size()));
+        }
+        trage(neu);
+    }
+
+    private void trage(int[] neu) {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int k = 0; k < neu.length; k++) { chosen[k] = neu[k]; m.put(ARTEN[k], all.get(k).get(neu[k]).id); }
+        save(m);
+    }
+
+    private int[] plaetze(Outfit a) { int[] r = new int[ARTEN.length]; for (int k = 0; k < r.length; k++) { int i = find(k, a.ids[k]); r[k] = there(k, i) ? i : 0; } return r; }
+
+    void trage(Outfit a) { trage(plaetze(a)); }
+
+    /** Trägt man gerade genau das? */
+    boolean an(Outfit a) { return Arrays.equals(plaetze(a), chosen); }
+
+    /** Merkt sich, was man gerade trägt. null = schon voll */
+    Outfit merke() {
+        if (outfits.size() >= OUTFITS) return null;
+        int n = 1; while (outfit("Outfit " + n) != null) n++;
+        Outfit a = new Outfit("Outfit " + n); for (int k = 0; k < a.ids.length; k++) a.ids[k] = all.get(k).get(chosen[k]).id;
+        outfits.add(a); sichere(); return a;
+    }
+
+    Outfit outfit(String name) { for (Outfit a : outfits) if (a.name.equalsIgnoreCase(name)) return a; return null; }
+
+    void loesche(Outfit a) { outfits.remove(a); sichere(); }
+
+    void nenne(Outfit a, String name) { name = outfitName(name); if (name.isEmpty() || outfit(name) != null && outfit(name) != a) return; a.name = name; sichere(); }
+
+    /** Die drei Zeichen trennen in der Datei */
+    static String outfitName(String s) { return clean(s.replaceAll("[:;,]", "")); }
+
+    private void sichere() { StringBuilder b = new StringBuilder(); for (Outfit a : outfits) b.append(b.length() == 0 ? "" : ";").append(a.name).append(':').append(String.join(",", a.ids)); save("outfits", b.toString()); }
+
+    private void liesMehr(List<String> l) {
+        favoriten.clear(); outfits.clear();
+        for (String s : Zettel.wert(l, "favoriten").split(",")) if (!s.trim().isEmpty()) favoriten.add(s.trim());
+        for (String s : Zettel.wert(l, "outfits").split(";")) {
+            int i = s.indexOf(':'); if (i < 1 || outfits.size() >= OUTFITS) continue;
+            Outfit a = new Outfit(outfitName(s.substring(0, i))); String[] ids = s.substring(i + 1).split(",", -1);
+            for (int k = 0; k < ids.length && k < a.ids.length; k++) a.ids[k] = ids[k].trim();
+            if (!a.name.isEmpty()) outfits.add(a);
+        }
+    }
+
+    /** Was zu einer Kombination gehört, für ihr Bild */
+    List<Lage> bild(Outfit a) { List<Lage> r = new ArrayList<>(); int[] p = plaetze(a); for (int k = 0; k < p.length; k++) if (k != HAUSTIER) r.addAll(einzeln(k, p[k])); return r.isEmpty() ? einzeln(HAUSTIER, p[HAUSTIER]) : r; }
+
     String name() { return petName; }
 
     /** Gibt dem Haustier einen Namen und merkt ihn sich, leer = keiner. */
@@ -99,9 +182,10 @@ final class Kosmetik {
 
     private void save(int kind) { save(ARTEN[kind], all.get(kind).get(chosen[kind]).id); }
 
-    private void save(String what, String value) {
+    private void save(String what, String value) { Map<String, String> m = new LinkedHashMap<>(); m.put(what, value); save(m); }
+
+    private void save(Map<String, String> m) {
         try {
-            Map<String, String> m = new LinkedHashMap<>(); m.put(what, value);
             Zettel.setze(file, m); // alles andere, auch den Namen, hat vielleicht gerade der Launcher geändert
             seen = Files.getLastModifiedTime(file).toMillis();
         } catch (IOException e) { System.err.println("[Flint] Garderobe nicht gespeichert: " + e); }
@@ -126,7 +210,7 @@ final class Kosmetik {
             if (t == seen) return;
             List<String> l = Zettel.lies(file);
             for (int k = 0; k < ARTEN.length; k++) { int i = find(k, Zettel.wert(l, ARTEN[k])); if (k == HAUSTIER && i != chosen[k]) me.pet = null; chosen[k] = i; }
-            petName = clean(Zettel.wert(l, "name"));
+            petName = clean(Zettel.wert(l, "name")); liesMehr(l);
             seen = t;
         } catch (IOException e) { } // der Launcher schreibt gerade, beim nächsten Mal klappt es
     }

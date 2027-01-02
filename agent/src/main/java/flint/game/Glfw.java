@@ -9,10 +9,12 @@ final class Glfw extends Platform {
     private final int[] a = {0}, b = {0};
     private final double[] x = {0}, y = {0};
     private double sx = 1, sy = 1, savedX, savedY;
+    private long win;
 
     Glfw(Overlay o) { super(o); }
 
     @Override void size(long window) {
+        win = window;
         GLFW.glfwGetWindowSize(window, a, b);
         int ww = a[0], wh = b[0];
         GLFW.glfwGetFramebufferSize(window, a, b);
@@ -29,6 +31,9 @@ final class Glfw extends Platform {
 
     @Override void ints(int pname, IntBuffer out) { GL11.glGetIntegerv(pname, out); }
     @Override void floats(int pname, java.nio.FloatBuffer out) { GL11.glGetFloatv(pname, out); }
+
+    @Override String paste() { return win == 0 ? null : GLFW.glfwGetClipboardString(win); }
+    @Override void copy(String s) { if (win != 0) GLFW.glfwSetClipboardString(win, s); }
 
     private static int typed(int k, int scan) { String n = k == 32 ? " " : GLFW.glfwGetKeyName(k, scan); return n == null ? 0 : n.charAt(0); }
 

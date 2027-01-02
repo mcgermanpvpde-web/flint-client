@@ -90,9 +90,7 @@ final class Wegpunkte {
         if (at == null || welt == null || dim == null) { melde("Hier geht das nicht"); return null; }
         Punkt p = neu(at, false);
         look(true);
-        int n = 1;
-        while (gibt("Punkt " + n)) n++;
-        p.name = "Punkt " + n;
+        p.name = frei();
         int[] zahl = new int[Modules.COLORS.length];
         for (Punkt q : hier()) if (!q.tod && da(q)) zahl[q.rgb]++;
         int best = 1;
@@ -101,6 +99,32 @@ final class Wegpunkte {
         alle.add(p); save(); melde(p.name + " gesetzt");
         return p;
     }
+
+    private static final String ZEICHEN = "Flint-Punkt";
+    private static final java.util.regex.Pattern GETEILT = java.util.regex.Pattern.compile(ZEICHEN + " \\[([^\\]]*)\\] (-?\\d{1,8}) (-?\\d{1,8}) (-?\\d{1,8}) ([a-z0-9_:./-]{1,80}) ([0-6])"),
+        ZAHLEN = java.util.regex.Pattern.compile("\\s*(?:[xX][:=]?\\s*)?(-?\\d{1,8})[\\s,;/|]+(?:[yY][:=]?\\s*)?(-?\\d{1,8})[\\s,;/|]+(?:[zZ][:=]?\\s*)?(-?\\d{1,8})\\s*");
+
+    /** Ein Punkt als eine Zeile Text, kurz genug für den Chat. Der Server steht nicht dabei. */
+    static String text(Punkt p) { return ZEICHEN + " [" + name(p).replace('[', '(').replace(']', ')') + "] " + p.x + " " + p.y + " " + p.z + " " + p.dim + " " + p.rgb; }
+
+    /** Der erste geteilte Punkt in einem Text oder drei bloße Zahlen. Er gehört danach in die Welt, in der man steht. null = nichts gefunden */
+    Punkt einfuegen(String s) {
+        if (s == null || s.length() > 10_000 || welt == null || dim == null) return null;
+        java.util.regex.Matcher m = GETEILT.matcher(s); boolean unserer = m.find();
+        if (!unserer && !(m = ZAHLEN.matcher(s)).matches()) return null;
+        int a = unserer ? 2 : 1, x = Integer.parseInt(m.group(a)), y = Integer.parseInt(m.group(a + 1)), z = Integer.parseInt(m.group(a + 2));
+        if (Math.abs(x) > WEITESTE || Math.abs(y) > WEITESTE || Math.abs(z) > WEITESTE) return null;
+        look(true);
+        Punkt p = neu(new double[] {x, y, z}, false);
+        if (unserer) { p.dim = m.group(5); p.rgb = Integer.parseInt(m.group(6)); for (char c : m.group(1).toCharArray()) if (c >= 32 && c < 256 && c != 127 && p.name.length() < NAME) p.name += c; p.name = p.name.trim(); }
+        else p.rgb = 1;
+        if (p.name.isEmpty()) p.name = frei();
+        for (Punkt q : hier()) if (da(q) && !q.tod && q.x == x && q.y == y && q.z == z && q.dim.equals(p.dim) && q.name.equals(p.name)) return q; // schon eingefügt
+        alle.add(p); save();
+        return p;
+    }
+
+    private String frei() { int n = 1; while (gibt("Punkt " + n)) n++; return "Punkt " + n; }
 
     private boolean gibt(String name) { for (Punkt p : alle) if (da(p) && p.name.equals(name)) return true; return false; }
 

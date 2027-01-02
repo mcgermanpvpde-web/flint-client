@@ -81,7 +81,7 @@ final class Menu {
     private double dragX, dragY;
 
     static final class Area {
-        final int kind, x, y, w, h; final String name, tip; final Runnable run; boolean on, still; int rgb; Module mod;
+        final int kind, x, y, w, h; final String name, tip; final Runnable run; /** Rechtsklick */ Runnable right; boolean on, still; int rgb; Module mod;
         /** 0 bis 1, laufen weich hinterher: Maus darüber, eingeschaltet */
         float hot, lit;
         Area(int kind, int x, int y, int w, int h, String name, String tip, Runnable run) { this.kind = kind; this.x = x; this.y = y; this.w = w; this.h = h; this.name = name; this.tip = tip; this.run = run; }
@@ -419,7 +419,8 @@ final class Menu {
         if (b == 1 && on) { // Rechtsklick auf eine Karte oder auf ein Element beim Anordnen
             if (edit) { Module x = at(); if (x != null) { edit(false); show(x); } return; }
             point();
-            if (hover >= 0 && areas.get(hover).mod != null && areas.get(hover).run != null) show(areas.get(hover).mod);
+            if (hover >= 0 && areas.get(hover).right != null) { dirty = true; areas.get(hover).right.run(); }
+            else if (hover >= 0 && areas.get(hover).mod != null && areas.get(hover).run != null) show(areas.get(hover).mod);
         }
         if (b != 0) return;
         Seite p = page();

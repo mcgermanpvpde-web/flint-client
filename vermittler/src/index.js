@@ -9,6 +9,7 @@
 //           emote NAME
 //           liste KURZKURZ...                          alle in der Tab-Liste, je die ersten zehn Zeichen der UUID ohne Trennung
 //   zurück: frage ZUFALL | ok | von UUID UMHANG FLÜGEL HAUSTIER EMOTE SEKUNDEN | weg UUID | mit KURZ KURZ ... | ohne KURZ ...   (mit/ohne: wer aus der Tab-Liste Flint hat)
+//           kann mehr viele                            „viele“: die Tab-Liste darf bis zu 1000 Namen haben, davor waren es 300
 //           kann mehr                                  gleich nach ok: dieser Vermittler versteht „mehr“. Ältere Clients überlesen die Zeile
 //           auch UUID KOPF RÜCKEN                      nur an Clients, die selbst schon „mehr“ geschickt haben. Kommt nach „von“, fehlt es, trägt der Spieler dort nichts
 // „an“ und „von“ haben je genau sechs Angaben, darauf verlassen sich Clients bis 1.10. Neues braucht deshalb eine eigene Zeile.
@@ -18,7 +19,7 @@ import { DurableObject } from 'cloudflare:workers';
 /** Mojangs Schlüssel aus authlib, falls die aktuelle Liste gerade nicht zu bekommen ist */
 const MOJANG = 'MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==';
 const LISTE = 'https://api.minecraftservices.com/publickeys';
-const SEHE = 40, LISTE_MAX = 300, KURZ = 10, JE_IP = 20, WARTE = 15_000;
+const SEHE = 40, LISTE_MAX = 1000, KURZ = 10, JE_IP = 20, WARTE = 15_000;
 const UUID = /^[0-9a-f]{32}$/, WORT = /^(-|[a-zäöüß]{1,20})$/i;
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 
@@ -59,7 +60,7 @@ export class Treff extends DurableObject {
 
   async webSocketMessage(ws, text) {
     const s = this.stände.get(ws);
-    if (!s || typeof text != 'string' || text.length > 4000 || !this.darf(ws)) return this.zu(ws, 4008, 'zu viel');
+    if (!s || typeof text != 'string' || text.length > (s.id && text.startsWith('liste ') ? LISTE_MAX * KURZ + 6 : 4000) || !this.darf(ws)) return this.zu(ws, 4008, 'zu viel');
     const [was, ...a] = text.split(' ');
     if (!s.id) return was == 'ich' && s.frage ? this.ausweis(ws, s, a) : this.zu(ws, 4003, 'nicht ausgewiesen');
     if (was == 'an' && a.length == 6 && [0, 2, 4].every(i => WORT.test(a[i]) && /^[012]$/.test(a[i + 1]))) s.an = a;
@@ -150,7 +151,7 @@ export class Treff extends DurableObject {
     if (!gut) return this.zu(ws, 4003, 'Ausweis gilt nicht');
     const alt = this.wer.get(id);
     if (alt) this.zu(alt, 4001, 'woanders angemeldet');
-    this.an(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok'); this.schicke(ws, 'kann mehr');
+    this.an(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok'); this.schicke(ws, 'kann mehr viele');
   }
 
   /** Mojangs Schlüssel, höchstens alle sechs Stunden neu geholt, nach einem Fehler alle zehn Minuten */
