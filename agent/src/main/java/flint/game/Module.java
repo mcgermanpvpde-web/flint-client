@@ -31,6 +31,8 @@ final class Module {
     boolean seen, placed;
     Gl.Tex tex;
     String shown;
+    /** In welcher Runde der Text zuletzt geprüft wurde */
+    long runde;
 
     Module(int tab, String id, String name, String desc, boolean on, int home, String sample, Supplier<String> text, BooleanSupplier available) {
         this.tab = tab; this.id = id; this.name = name; this.desc = desc; this.on = on; this.home = home; this.sample = sample; this.text = text; this.available = available;

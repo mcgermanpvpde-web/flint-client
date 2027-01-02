@@ -177,6 +177,7 @@ final class Emotes {
 
     /** Sucht für jeden den Nächsten, der dasselbe macht, und rechnet aus, wie beide sich dafür drehen und verschieben. Alle sehen dasselbe, denn alle rechnen mit denselben Orten. */
     private void paare() {
+        if (me.now == null && o.leute.all().isEmpty()) return;
         java.util.List<Play> l = new java.util.ArrayList<>();
         if (me.now != null) stelle(me, g.player, l);
         for (Leute.Mensch m : o.leute.all()) if (m.entity != null) stelle(m.play, m.entity, l);
@@ -226,6 +227,8 @@ final class Emotes {
     private double[] start;
     private Object camera;
     private int self, posed;
+    private Object selfOf;
+    private long selfAt;
     /** Modelle teilen sich alle Spieler. Was gerade verstellt ist, kommt vor der nächsten Figur zurück: [Teil][Achse], Stelle 6 ist die Hutschicht. */
     private final Map<Object, float[][]> changed = new IdentityHashMap<>();
     private Gl owner;
@@ -276,8 +279,8 @@ final class Emotes {
         float dt = Math.min(.1f, (n - last) / 1e9f);
         last = n;
         if (open && (!g.world || g.screen != null)) o.toggleWheel(false);
-        Object id = g.world ? g.call(g.player, "getId") : null;
-        self = id instanceof Integer ? (Integer) id : -1;
+        Object who = g.world ? g.player : null;
+        if (who != selfOf || n - selfAt > 500_000_000L) { selfOf = who; selfAt = n; Object id = g.call(who, "getId"); self = id instanceof Integer ? (Integer) id : -1; }
         paare();
         for (Leute.Mensch m : o.leute.all()) if (m.play.now != null) m.play.move(dt);
         if (me.now == null) return;
@@ -304,6 +307,7 @@ final class Emotes {
         Leute.Mensch m = own ? null : o.leute.find(who);
         if (!own && m == null) return;
         Play p = own ? me : m.play;
+        if (p.now == null && !(own ? o.kosmetik.me : m.wearer).wears()) { p.body = p.head = null; return; } // Kopf und Rücken braucht nur, wer etwas trägt
         if (p.now == null || !own && !o.mods.emotes.on) { Object b = g.field(model, "body"), h = g.field(model, "head"); p.body = b == null ? null : read(b); p.head = h == null ? null : read(h); return; }
         boolean entity = own ? who == g.player : who == m.entity;
         Object[] part = new Object[7];

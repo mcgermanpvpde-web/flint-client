@@ -14,10 +14,11 @@ final class Gl {
     private final IntBuffer box = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asIntBuffer(), mask = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asIntBuffer(), scissor = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asIntBuffer();
     private final boolean[] caps = new boolean[CAPS.length];
     private final int[] unpack = new int[4];
+    private boolean loads, clips;
     final boolean core;
     private final boolean samplers;
     private final int program, vao, uRect, uColor, uColor2, uShape, uSkew;
-    private int oldProgram, oldVao, oldArray, oldUnit, oldTex, oldSampler, oldFbo, oldPbo, srcRgb, dstRgb, srcA, dstA, eqRgb, eqA;
+    private int oldProgram, oldVao, oldUnit, oldTex, oldSampler, oldFbo, oldPbo, srcRgb, dstRgb, srcA, dstA, eqRgb, eqA;
     private ByteBuffer pixels = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder());
 
     Gl(Platform p) {
@@ -59,21 +60,17 @@ final class Gl {
     }
 
     void begin() {
-        oldProgram = GL11.glGetInteger(0x8B8D); oldVao = GL11.glGetInteger(0x85B5); oldArray = GL11.glGetInteger(0x8894);
-        oldFbo = GL11.glGetInteger(0x8CA6); oldPbo = GL11.glGetInteger(0x88EF); oldUnit = GL11.glGetInteger(0x84E0);
+        oldProgram = GL11.glGetInteger(0x8B8D); oldVao = GL11.glGetInteger(0x85B5);
+        oldFbo = GL11.glGetInteger(0x8CA6); oldUnit = GL11.glGetInteger(0x84E0);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
         oldTex = GL11.glGetInteger(0x8069);
         if (samplers) { oldSampler = GL11.glGetInteger(0x8919); GL33.glBindSampler(0, 0); }
         srcRgb = GL11.glGetInteger(0x80C9); dstRgb = GL11.glGetInteger(0x80C8); srcA = GL11.glGetInteger(0x80CB); dstA = GL11.glGetInteger(0x80CA);
         eqRgb = GL11.glGetInteger(0x8009); eqA = GL11.glGetInteger(0x883D);
-        p.ints(0x0BA2, box); p.ints(0x0C23, mask); p.ints(0x0C10, scissor); // VIEWPORT, COLOR_WRITEMASK, SCISSOR_BOX
-        for (int i = 0; i < 4; i++) unpack[i] = GL11.glGetInteger(UNPACK[i]);
+        p.ints(0x0BA2, box); p.ints(0x0C23, mask); // VIEWPORT, COLOR_WRITEMASK
         for (int i = 0; i < CAPS.length - (core ? 1 : 0); i++) if (caps[i] = GL11.glIsEnabled(CAPS[i])) GL11.glDisable(CAPS[i]);
 
         GL30.glBindFramebuffer(0x8CA9, 0);
-        GL15.glBindBuffer(0x88EC, 0);
-        for (int i = 0; i < 3; i++) GL11.glPixelStorei(UNPACK[i], 0);
-        GL11.glPixelStorei(UNPACK[3], 4);
         GL11.glViewport(0, 0, p.w, p.h);
         GL11.glColorMask(true, true, true, true);
         GL11.glEnable(GL11.GL_BLEND);
@@ -89,38 +86,48 @@ final class Gl {
         GL20.glBlendEquationSeparate(eqRgb, eqA);
         GL11.glColorMask(mask.get(0) != 0, mask.get(1) != 0, mask.get(2) != 0, mask.get(3) != 0);
         GL11.glViewport(box.get(0), box.get(1), box.get(2), box.get(3));
-        GL11.glScissor(scissor.get(0), scissor.get(1), scissor.get(2), scissor.get(3));
-        for (int i = 0; i < 4; i++) GL11.glPixelStorei(UNPACK[i], unpack[i]);
+        if (clips) { clips = false; GL11.glScissor(scissor.get(0), scissor.get(1), scissor.get(2), scissor.get(3)); }
+        if (loads) {
+            loads = false;
+            for (int i = 0; i < 4; i++) GL11.glPixelStorei(UNPACK[i], unpack[i]);
+            GL15.glBindBuffer(0x88EC, oldPbo);
+        }
         if (samplers) GL33.glBindSampler(0, oldSampler);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTex);
         GL13.glActiveTexture(oldUnit);
-        GL15.glBindBuffer(0x88EC, oldPbo);
         GL30.glBindFramebuffer(0x8CA9, oldFbo);
         GL30.glBindVertexArray(oldVao);
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, oldArray);
         GL20.glUseProgram(oldProgram);
+    }
+
+    /** Vor jedem Hochladen von Pixeln. Was dafür umzustellen ist, fragt Flint erst hier ab, denn in den meisten Bildern wird nichts hochgeladen, und jede Abfrage kostet. */
+    private void load() {
+        if (loads) return;
+        loads = true; oldPbo = GL11.glGetInteger(0x88EF);
+        for (int i = 0; i < 4; i++) { unpack[i] = GL11.glGetInteger(UNPACK[i]); GL11.glPixelStorei(UNPACK[i], i == 3 ? 4 : 0); }
+        GL15.glBindBuffer(0x88EC, 0);
     }
 
     /** Nur zwischen begin() und end() aufrufen. */
     void draw(Tex t, float x, float y, float w, float h, float alpha) {
         if (t.id == 0) return;
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, t.id);
-        GL20.glUniform4f(uColor, alpha, alpha, alpha, alpha);
-        GL20.glUniform4f(uShape, 0, 0, -1, 0);
+        uniform(uColor, alpha, alpha, alpha, alpha);
+        uniform(uShape, 0, 0, -1, 0);
         quad(x, y, w, h);
     }
 
     /** Abgerundete Fläche mit Farbverlauf von oben nach unten (ARGB). line &gt; 0 zeichnet nur einen Rand in dieser Breite. */
     void round(float x, float y, float w, float h, float r, float line, int top, int bottom, float alpha) {
         color(uColor, top, alpha); color(uColor2, bottom, alpha);
-        GL20.glUniform4f(uShape, w, h, r, line);
+        uniform(uShape, w, h, r, line);
         quad(x, y, w, h);
     }
 
     /** Wie draw, aber Weiß wird zu dieser Farbe. */
     void tint(Tex t, float x, float y, float w, float h, int rgb, float alpha) {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, t.id);
-        color(uColor, 0xFF000000 | rgb, alpha); GL20.glUniform4f(uShape, 0, 0, -1, 0);
+        color(uColor, 0xFF000000 | rgb, alpha); uniform(uShape, 0, 0, -1, 0);
         quad(x, y, w, h);
     }
 
@@ -130,15 +137,23 @@ final class Gl {
         if (l < 1) return;
         float nx = -dy / l * breit, ny = dx / l * breit; // quer zum Strahl
         color(uColor, 0xFF000000 | rgb, alpha); color(uColor2, rgb, 0);
-        GL20.glUniform4f(uShape, 0, 0, -2, 0); GL20.glUniform2f(uSkew, dx / p.w * 2, -ny / p.h * 2);
+        uniform(uShape, 0, 0, -2, 0); GL20.glUniform2f(uSkew, dx / p.w * 2, -ny / p.h * 2);
         quad(x0 - nx / 2, y0 - ny / 2, nx, dy);
         GL20.glUniform2f(uSkew, 0, 0);
     }
 
-    private static void color(int uniform, int argb, float alpha) { float a = (argb >>> 24) / 255f * alpha; GL20.glUniform4f(uniform, (argb >> 16 & 255) / 255f * a, (argb >> 8 & 255) / 255f * a, (argb & 255) / 255f * a, a); }
+    private final float[][] sent = new float[16][4];
+
+    /** Die Werte gehören zu Flints eigenem Programm und bleiben darin stehen. Gleiche noch einmal zu schicken kostet nur Zeit. */
+    private void uniform(int u, float a, float b, float c, float d) {
+        if (u >= 0 && u < sent.length) { float[] s = sent[u]; if (s[0] == a && s[1] == b && s[2] == c && s[3] == d) return; s[0] = a; s[1] = b; s[2] = c; s[3] = d; }
+        GL20.glUniform4f(u, a, b, c, d);
+    }
+
+    private void color(int uniform, int argb, float alpha) { float a = (argb >>> 24) / 255f * alpha; uniform(uniform, (argb >> 16 & 255) / 255f * a, (argb >> 8 & 255) / 255f * a, (argb & 255) / 255f * a, a); }
 
     private void quad(float x, float y, float w, float h) {
-        GL20.glUniform4f(uRect, x / p.w * 2 - 1, 1 - y / p.h * 2, w / p.w * 2, -h / p.h * 2);
+        uniform(uRect, x / p.w * 2 - 1, 1 - y / p.h * 2, w / p.w * 2, -h / p.h * 2);
         GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, 4);
     }
 
@@ -147,7 +162,7 @@ final class Gl {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
         if (GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1000) != w || GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, 0x1001) != h) return false;
         ByteBuffer b = ByteBuffer.allocateDirect(argb.length * 4).order(ByteOrder.nativeOrder());
-        b.asIntBuffer().put(argb);
+        b.asIntBuffer().put(argb); load();
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, w, h, 0x80E1, 0x8367, b);
         return true;
     }
@@ -176,12 +191,13 @@ final class Gl {
     void write(int id, int[] argb, int w, int h) {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
         ByteBuffer b = ByteBuffer.allocateDirect(argb.length * 4).order(ByteOrder.nativeOrder());
-        b.asIntBuffer().put(argb);
+        b.asIntBuffer().put(argb); load();
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, w, h, 0x80E1, 0x8367, b);
     }
 
     /** Zeichnet ab hier nur noch in diesem Ausschnitt, w = 0 hebt das auf. */
     void clip(int x, int y, int w, int h) {
+        if (!clips) { clips = true; p.ints(0x0C10, scissor); } // SCISSOR_BOX
         if (w == 0) { GL11.glDisable(GL11.GL_SCISSOR_TEST); return; }
         GL11.glEnable(GL11.GL_SCISSOR_TEST); GL11.glScissor(x, p.h - y - h, w, h);
     }
@@ -196,7 +212,7 @@ final class Gl {
             if (pixels.capacity() < src.length * 4) pixels = ByteBuffer.allocateDirect(src.length * 4).order(ByteOrder.nativeOrder());
             pixels.clear();
             pixels.asIntBuffer().put(src);
-            pixels.limit(src.length * 4);
+            pixels.limit(src.length * 4); load();
             boolean fresh = id == 0;
             if (fresh) id = GL11.glGenTextures();
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);

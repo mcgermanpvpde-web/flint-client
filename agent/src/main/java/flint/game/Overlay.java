@@ -244,6 +244,7 @@ public final class Overlay implements Client {
 
     @Override public void world(Object pose, Object out, Object viewer, float part) {
         if (pose == null && Hooks.view && punkte.zeigt()) try { double[] at = game.between(viewer, part); punkte.blick.alt(p, at == null ? game.cameraPosition() : at); } catch (RuntimeException e) { Hooks.noView(e); }
+        if (!kosmetik.tiere()) return;
         if (pose != null && viewer != null) out = game.call(game.field(viewer, "renderBuffers"), "bufferSource");
         kosmetik.world(pose, out, pose == null ? game.between(viewer, part) : null);
     }

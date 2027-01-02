@@ -55,7 +55,7 @@ final class Modules {
     private final ArrayDeque<long[]> ticks = new ArrayDeque<>();
     private final float[] frameMs = new float[1024];
     private int frames, fps, frameAt;
-    private long fpsAt = System.nanoTime(), textAt, speedAt, lowAt, blindAt, last = System.nanoTime(), watchStart, watchTime;
+    private long fpsAt = System.nanoTime(), speedAt, lowAt, blindAt, taktAt, last = System.nanoTime(), watchStart, watchTime;
     private double speed, zoomNow = 1, zoomAt, zoomSpeed, baseFov, baseSens, wheel = 1, walked;
     private double[] speedPos, lastPos;
     private double savedGamma = Double.NaN;
@@ -173,7 +173,8 @@ final class Modules {
             if (cur <= 1) savedGamma = cur;
             brightSet = true; save();
         }
-        if (bright.on && g.option("gamma") != gamma) g.option("gamma", gamma);
+        boolean takt = now - taktAt >= 50_000_000L; if (takt) taktAt = now; // das Spiel rechnet 20-mal in der Sekunde, öfter ändert sich nichts
+        if (takt && bright.on && g.option("gamma") != gamma) g.option("gamma", gamma);
         if (!bright.on && brightSet) { g.option("gamma", Double.isNaN(savedGamma) ? .5 : savedGamma); brightSet = false; }
 
         g.rain(rain.on);
@@ -181,13 +182,14 @@ final class Modules {
         Hooks.noAppleSkin = !apple.on;
         Hooks.noFog = fog.on && g.world && !blind && fog.available.getAsBoolean();
         bild.tick();
-        moved(now);
+        if (takt) moved(now);
         boolean play = g.world && g.screen == null && !o.open();
         if (play) { toggle(sprinting); toggle(sneaking); paused = false; } else paused = true; // Fenster öffnen lässt alle Tasten los
     }
 
     /** Erstes Tippen hält die Taste fest, das nächste löst sie. Das Spiel meldet nur Loslassen: beim zweiten Mal ist Schluss. */
     private void toggle(Toggle t) {
+        if (!t.m.on && !t.on) return;
         boolean p = Boolean.TRUE.equals(g.pressed(t.key));
         if (!t.m.on) { if (t.on) g.press(t.key, t.on = false); }
         else if (!t.on) { if (p) { t.on = true; t.releases = 0; } }
@@ -318,14 +320,15 @@ final class Modules {
     void draw(Gl gl, boolean edit, int chat) {
         if (owner != gl) { owner = gl; vignette = null; for (Module m : all) { m.tex = null; m.shown = null; } } // Texturen gehören zum GL-Kontext
         long now = System.currentTimeMillis();
-        boolean fresh = now - textAt >= 200;
-        if (fresh) textAt = now;
         if (frametime.on && now - lowAt >= 500) { lowAt = now; frametimes(); }
         if (danger.on && !edit) danger(gl, now);
         int[] used = new int[5];
-        for (Module m : all) {
+        for (int i = 0; i < all.size(); i++) {
+            Module m = all.get(i);
             if (!m.on || !m.hud()) continue;
-            if (fresh || m.shown == null) {
+            long runde = now / 200 + (now % 200 + i * 200 / all.size()) / 200; // jedes Modul fünfmal in der Sekunde, aber nicht alle im selben Bild
+            if (runde != m.runde || m.shown == null) {
+                m.runde = runde;
                 String t = m.text.get();
                 if (t == null && edit) t = m.sample;
                 String key = t == null ? "" : t + "/" + color(m) + box(m);

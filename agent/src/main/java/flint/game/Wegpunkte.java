@@ -29,7 +29,7 @@ final class Wegpunkte {
         String welt, dim, name; int x, y, z, rgb; boolean an = true, tod; long zeit;
         /** Erst wer einmal weit weg war, kann wieder ankommen: gestorben ist man ja genau hier. */
         private boolean fort;
-        private Gl.Tex tex; private String shown; private long next; private float hell;
+        private Gl.Tex tex; private String shown; private long next; private float hell; private boolean nah; /** Wo er hier liegt, und wie weit weg von der Kamera */ private double[] at; private double weit;
 
         boolean gleich(Punkt p) { return zeit == p.zeit && welt.equals(p.welt) && tod == p.tod; }
     }
@@ -48,7 +48,9 @@ final class Wegpunkte {
     private boolean dead, broken, halb;
     private Object wer, wo;
     private double[] zuletzt, tatort;
-    private long wegBis;
+    private long wegBis, takt;
+    /** Die eigenen Punkte, die hier zu sehen sind */
+    private List<Punkt> sicht = new ArrayList<>();
     private String note;
     private Gl owner;
     private Gl.Tex noteTex, raute;
@@ -195,9 +197,12 @@ final class Wegpunkte {
     void tick() {
         long n = System.currentTimeMillis();
         look(false);
-        pings.values().removeIf(p -> p.zeit < n || !g.world);
-        if (!g.world) { welt = dim = null; level = wer = wo = null; zuletzt = tatort = null; dead = false; return; }
+        if (!pings.isEmpty()) pings.values().removeIf(p -> p.zeit < n || !g.world);
+        if (!g.world) { sicht = new ArrayList<>(); welt = dim = null; level = wer = wo = null; zuletzt = tatort = null; dead = false; return; }
         if (g.level != level || n >= nextWorld) { level = g.level; nextWorld = n + 500; welt = g.welt(); dim = g.dimension(); }
+        if (n - takt < 50 && g.player == wer && g.level == wo) return; // mehr als 20-mal in der Sekunde ändert sich nichts, eine neue Figur oder Welt zählt aber sofort
+        takt = n;
+        sicht.clear(); if (o.mods.points.on) for (Punkt p : alle) if (zuSehen(p) && (p.at = lage(p)) != null) sicht.add(p);
         Float hp = welt == null || dim == null || !o.mods.points.on && !o.mods.death.on ? null : g.health();
         // Wer sofort wiederbelebt wird, hat nie null Herzen: dann steht in derselben Welt plötzlich eine neue Figur, und zwar woanders.
         if (g.level != wo) halb = g.player == wer; // mitten im Wechsel der Dimension: die Welt ist schon neu, die Figur kommt noch
@@ -245,7 +250,7 @@ final class Wegpunkte {
         if (!now && n < nextLook) return;
         nextLook = n + 1000;
         try {
-            long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
+            long t = now ? Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0 : Waechter.zeit(file);
             if (t == seen && !broken) return;
             List<Punkt> neu = new ArrayList<>(); List<String> rest = new ArrayList<>();
             if (t > 0) lies(new String(Files.readAllBytes(file), StandardCharsets.UTF_8), neu, rest);
@@ -260,7 +265,7 @@ final class Wegpunkte {
             Path tmp = file.resolveSibling("wegpunkte.txt." + System.nanoTime() + ".tmp");
             Files.write(tmp, schreibe(alle, fremd).getBytes(StandardCharsets.UTF_8));
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            seen = Files.getLastModifiedTime(file).toMillis();
+            Waechter.merke(file, seen = Files.getLastModifiedTime(file).toMillis());
         } catch (IOException e) { System.err.println("[Flint] Wegpunkte nicht gespeichert: " + e); melde("Nicht gespeichert"); }
     }
 
@@ -348,7 +353,7 @@ final class Wegpunkte {
     }
 
     /** Gibt es etwas zu zeichnen? Dann braucht es die Matrizen. */
-    boolean zeigt() { if (zeigtPings()) return true; if (o.mods.points.on && welt != null) for (Punkt p : alle) if (zuSehen(p)) return true; return false; }
+    boolean zeigt() { return !sicht.isEmpty() || zeigtPings(); }
 
     private boolean zuSehen(Punkt p) { return o.mods.points.on && p.an && da(p) && (!p.tod || tode()); }
 
@@ -358,20 +363,17 @@ final class Wegpunkte {
         if (owner != gl) { owner = gl; noteTex = gl.new Tex(); noteShown = null; raute = null; pings.clear(); for (Punkt p : alle) { p.tex = null; p.shown = null; } }
         int s = o.mods.pixel(), w = o.w(), h = o.h();
         if (zeigt() && blick.bereit()) {
-            List<Object[]> l = new ArrayList<>();
-            for (Punkt p : alle) {
-                double[] at = zuSehen(p) ? lage(p) : null;
-                if (at != null) l.add(new Object[] {p, at, blick.weit(at[0], at[1], at[2])});
-            }
-            if (zeigtPings()) for (Punkt p : pings.values()) if (p.dim.equals(dim)) { double[] at = lage(p); l.add(new Object[] {p, at, blick.weit(at[0], at[1], at[2])}); }
-            l.sort((a, b) -> Double.compare((Double) b[2], (Double) a[2])); // ferne zuerst
+            List<Punkt> l = new ArrayList<>(sicht);
+            if (zeigtPings()) for (Punkt p : pings.values()) if (p.dim.equals(dim)) { p.at = lage(p); l.add(p); }
+            for (Punkt p : l) p.weit = blick.weit(p.at[0], p.at[1], p.at[2]);
+            if (l.size() > 1) l.sort((a, b) -> Double.compare(b.weit, a.weit)); // ferne zuerst
             if (l.size() > MOST) l = l.subList(l.size() - MOST, l.size());
             Punkt nah = null; double best = 22 * s;
-            for (Object[] e : l) { double[] at = (double[]) e[1], q = blick.punkt(at[0], at[1], at[2], w, h); if (q != null) { double d = Math.hypot(q[0] - w / 2d, q[1] - h / 2d); if (d <= best) { best = d; nah = (Punkt) e[0]; } } }
+            for (Punkt p : l) { double[] q = blick.punkt(p.at[0], p.at[1], p.at[2], w, h); if (q != null) { double d = Math.hypot(q[0] - w / 2d, q[1] - h / 2d); if (d <= best) { best = d; nah = p; } } }
             ziel = nah;
-            for (Object[] e : l) if (o.mods.pointBeam || ((Punkt) e[0]).welt.equals("ping")) strahl(gl, (Punkt) e[0], (double[]) e[1], s, w, h);
-            for (Object[] e : l) if (e[0] != ziel) marke(gl, (Punkt) e[0], (double[]) e[1], (Double) e[2], s, w, h);
-            for (Object[] e : l) if (e[0] == ziel) marke(gl, (Punkt) e[0], (double[]) e[1], (Double) e[2], s, w, h);
+            for (Punkt p : l) if (o.mods.pointBeam || p.welt.equals("ping")) strahl(gl, p, p.at, s, w, h);
+            for (Punkt p : l) if (p != ziel) marke(gl, p, p.at, p.weit, s, w, h);
+            if (ziel != null) marke(gl, ziel, ziel.at, ziel.weit, s, w, h);
         }
         long alt = System.currentTimeMillis() - noteAt;
         if (note != null && alt < 2200) {
@@ -405,11 +407,14 @@ final class Wegpunkte {
             raute.set(c);
         }
         long n = System.currentTimeMillis();
-        String dist = meter(d) + (p.dim.equals(dim) ? "" : " " + ort(p.dim)), key = name(p) + "\n" + dist + (an ? "\n" + p.x + " " + p.y + " " + p.z : "") + "\n" + p.rgb;
-        if (p.tex == null || !key.equals(p.shown) && (n >= p.next || an != (p.shown.split("\n").length == 4))) {
-            p.shown = key; p.next = n + 200;
-            if (p.tex == null) p.tex = gl.new Tex();
-            p.tex.set(schild(roh(p), dist, an ? p.x + " " + p.y + " " + p.z : null, Modules.COLORS[p.rgb]));
+        if (p.tex == null || p.shown == null || n >= p.next || an != p.nah) {
+            p.next = n + 200; p.nah = an;
+            String dist = meter(d) + (p.dim.equals(dim) ? "" : " " + ort(p.dim)), key = name(p) + "\n" + dist + (an ? "\n" + p.x + " " + p.y + " " + p.z : "") + "\n" + p.rgb;
+            if (p.tex == null || !key.equals(p.shown)) {
+                p.shown = key;
+                if (p.tex == null) p.tex = gl.new Tex();
+                p.tex.set(schild(roh(p), dist, an ? p.x + " " + p.y + " " + p.z : null, Modules.COLORS[p.rgb]));
+            }
         }
         int u = d > 400 && !an && s > 1 ? s - 1 : s, r = 9 * u; // weit weg etwas kleiner
         gl.tint(raute, (float) q[0] - r / 2f, (float) q[1] - r / 2f, r, r, Modules.COLORS[p.rgb], f);

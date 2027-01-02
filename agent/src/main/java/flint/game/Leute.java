@@ -273,7 +273,7 @@ final class Leute {
 
     private void read() {
         try {
-            long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
+            long t = Waechter.zeit(file);
             if (t == seen) return;
             Arrays.fill(who, 2); friends.clear(); ids.clear(); on = true; zeigen = false;
             if (t > 0) for (String l : new String(Files.readAllBytes(file), StandardCharsets.UTF_8).split("\\r?\\n")) {

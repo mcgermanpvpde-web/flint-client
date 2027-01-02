@@ -19,6 +19,10 @@ final class Blick {
     private static final double NAH = .05;
     private final Game g;
     private final Map<Class<?>, Field[]> cells = new HashMap<>();
+    /** Was renderLevel sonst noch bekommt, daran ist nichts zu holen */
+    private final java.util.Set<Class<?>> fremd = new java.util.HashSet<>();
+    /** JOML gibt alle 16 Zahlen auf einmal her, das geht viel schneller als Feld für Feld */
+    private final Map<Class<?>, java.lang.reflect.Method> ganz = new HashMap<>();
     private final FloatBuffer buffer = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
     private float[] sent;
     private double[] all, cam;
@@ -49,11 +53,11 @@ final class Blick {
     void sicht(Object[] args) {
         float[] proj = null, view = null; double[] at = null;
         for (Object a : args) {
-            if (a == null) continue;
+            if (a == null || fremd.contains(a.getClass())) continue;
             float[] m = matrix(a);
             if (m == null) { Object last = g.call(a, "last"); if (last != null) m = inner(last); }
             if (m == null) { Object v = g.field(a, "stateView"); if (v != null) { m = matrix(v); at = Game.vector(g.field(a, "statePos")); proj = sent; } }
-            if (m == null) continue;
+            if (m == null) { if (g.method(a, "last") == null && g.field(a, "stateView") == null) fremd.add(a.getClass()); continue; }
             if (Math.abs(m[11]) > .5 && Math.abs(m[15]) < .5) { if (proj == null) proj = m; } else if (view == null) view = m; // nur die Projektion teilt durch die Tiefe
         }
         if (at == null) at = g.cameraPosition();
@@ -118,6 +122,11 @@ final class Blick {
         if (f == NONE) return null;
         boolean joml = f[0].getDeclaringClass().getName().startsWith("org.joml.");
         float[] r = new float[16];
+        if (joml) try {
+            java.lang.reflect.Method all = ganz.get(m.getClass());
+            if (all == null) ganz.put(m.getClass(), all = m.getClass().getMethod("get", float[].class));
+            all.invoke(m, (Object) r); return r;
+        } catch (ReflectiveOperationException | RuntimeException e) { } // dann eben einzeln
         try { for (int i = 0; i < 16; i++) r[joml ? i : i % 4 * 4 + i / 4] = f[i].getFloat(m); } catch (IllegalAccessException e) { return null; }
         return r;
     }

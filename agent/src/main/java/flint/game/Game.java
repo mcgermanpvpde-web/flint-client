@@ -100,15 +100,16 @@ final class Game {
     /** Einmal pro Frame. */
     void update() {
         if (mc == null) { find(); return; }
-        options = field(mc, "options"); player = field(mc, "player");
+        if (options == null) options = field(mc, "options");
+        player = field(mc, "player");
         level = field(mc, "level"); world = player != null && level != null;
-        Object gui = field(mc, "gui");
-        Object holder = member(mc.getClass(), "screen", false) != null ? mc : gui; // ab 26.2 in Gui
+        Object gui = null, holder = mc;
+        if (member(mc.getClass(), "screen", false) == null) holder = gui = field(mc, "gui"); // ab 26.2 in Gui
         Object before = screen;
         screen = field(holder, "screen");
         if (screen != before) { chat = shows("chatScreen"); title = shows("titleScreen"); }
         Object hide = options == null ? null : field(options, "hideGui");
-        if (hide == null && gui != null) hide = field(field(gui, "hud"), "isHidden");
+        if (hide == null && (gui != null || (gui = field(mc, "gui")) != null)) hide = field(field(gui, "hud"), "isHidden");
         hidden = Boolean.TRUE.equals(hide);
         if (ziel != null) { if (world) ziel = null; else if (title && field(mc, "loading") == null) { String[] z = ziel.split(" "); ziel = null; try { verbinde(z[0], z[1], Integer.parseInt(z[2])); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { System.err.println("[Flint] Beitreten geht hier nicht: " + e); } } }
     }
@@ -172,20 +173,28 @@ final class Game {
     /** Wo die Kamera steht, ab 1.14 */
     double[] cameraPosition() { return vector(field(field(field(mc, "gameRenderer"), "mainCamera"), "cameraPos")); }
 
+    private static final String[] OLD = {"xo", "yo", "zo"}, NOW = {"x", "y", "z"};
+
     /** Bis 1.13 liegt der Nullpunkt an den Füßen des Betrachters. */
     double[] between(Object e, float part) {
         double[] r = new double[3];
-        for (int i = 0; i < 3; i++) { Object a = field(e, "xo yo zo".split(" ")[i]), b = field(e, "x y z".split(" ")[i]); if (a == null || b == null) return null; r[i] = (Double) a + ((Double) b - (Double) a) * part; }
+        for (int i = 0; i < 3; i++) { Object a = field(e, OLD[i]), b = field(e, NOW[i]); if (a == null || b == null) return null; r[i] = (Double) a + ((Double) b - (Double) a) * part; }
         return r;
     }
 
     /** x, y, z eines Vec3: seine ersten drei Kommazahlen */
     static double[] vector(Object v) {
         if (v == null) return null;
-        double[] r = new double[3]; int n = 0;
-        try { for (Field f : v.getClass().getDeclaredFields()) if (n < 3 && f.getType() == double.class && !Modifier.isStatic(f.getModifiers())) { f.setAccessible(true); r[n++] = f.getDouble(v); } } catch (IllegalAccessException e) { return null; }
-        return n == 3 ? r : null;
+        Field[] f = AXES.get(v.getClass());
+        if (f == null) {
+            java.util.List<Field> l = new java.util.ArrayList<>();
+            for (Field x : v.getClass().getDeclaredFields()) if (l.size() < 3 && x.getType() == double.class && !Modifier.isStatic(x.getModifiers())) { x.setAccessible(true); l.add(x); }
+            AXES.put(v.getClass(), f = l.toArray(new Field[0]));
+        }
+        try { return f.length == 3 ? new double[] {f[0].getDouble(v), f[1].getDouble(v), f[2].getDouble(v)} : null; } catch (IllegalAccessException e) { return null; }
     }
+
+    private static final Map<Class<?>, Field[]> AXES = new HashMap<>();
 
     private static java.lang.reflect.Constructor<?> box(Class<?> c) { try { return c.getConstructor(double.class, double.class, double.class, double.class, double.class, double.class); } catch (NoSuchMethodException e) { return null; } }
 
@@ -416,6 +425,7 @@ final class Game {
 
     /** Regen nur für die eigene Ansicht ausblenden. */
     void rain(boolean hide) {
+        if (!hide && savedRain == 0) return;
         Object r = field(level, "rain");
         if (!(r instanceof Float)) return;
         if (hide && (Float) r > 0) { savedRain = (Float) r; rainLevel = level; set(level, "rain", 0f); set(level, "rainOld", 0f); }

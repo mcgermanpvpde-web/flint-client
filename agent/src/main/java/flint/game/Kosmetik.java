@@ -39,7 +39,7 @@ final class Kosmetik {
 
     /** Je Art: Platz 0 ist "nichts" */
     private final List<List<Stuecke.Thing>> all;
-    private final Wearer me = new Wearer();
+    final Wearer me = new Wearer();
     private final int[] chosen = me.chosen;
     private final Overlay o;
     private final Game g;
@@ -84,7 +84,7 @@ final class Kosmetik {
     private long freiSeen = -1; private String freiFuer = "";
 
     private void lookFrei() throws IOException {
-        Path p = file.resolveSibling("freigaben.txt"); long t = p.toFile().lastModified(); String ich = g.uuid(); // 0 = fehlt
+        Path p = file.resolveSibling("freigaben.txt"); long t = Waechter.zeit(p); String ich = g.uuid();
         if (t == freiSeen && ich.equals(freiFuer)) return;
         frei.clear();
         if (t > 0 && ich.length() == 32) for (String l : Files.readAllLines(p)) { List<String> w = Arrays.asList(l.trim().split(" ")); if (w.indexOf(ich) > 0) frei.add(w.get(0)); }
@@ -199,7 +199,7 @@ final class Kosmetik {
     private void save(Map<String, String> m) {
         try {
             Zettel.setze(file, m); // alles andere, auch den Namen, hat vielleicht gerade der Launcher geändert
-            seen = Files.getLastModifiedTime(file).toMillis();
+            Waechter.merke(file, seen = Files.getLastModifiedTime(file).toMillis());
         } catch (IOException e) { System.err.println("[Flint] Garderobe nicht gespeichert: " + e); }
     }
 
@@ -218,7 +218,7 @@ final class Kosmetik {
         for (Leute.Mensch m : o.leute.all()) m.wearer.dress(m.entity);
         try {
             lookSkin(); lookCape(); lookFrei();
-            long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
+            long t = Waechter.zeit(file);
             if (t == seen) return;
             List<String> l = Zettel.lies(file);
             for (int k = 0; k < ARTEN.length; k++) { int i = find(k, Zettel.wert(l, ARTEN[k])); if (k == HAUSTIER && i != chosen[k]) me.pet = null; chosen[k] = i; }
@@ -234,7 +234,7 @@ final class Kosmetik {
     /** Der Launcher legt das eigene Bild fertig zugeschnitten als umhang.png ab: 20 x 32 Punkte. Alles andere gilt nicht. */
     private void lookCape() {
         Path p = ownCape();
-        long t = p.toFile().lastModified(); // 0 = fehlt
+        long t = Waechter.zeit(p);
         if (t == capeSeen) return;
         capeSeen = t; // auch ein kaputtes Bild nur einmal versuchen
         Stuecke.Thing own = all.get(UMHANG).get(all.get(UMHANG).size() - 1); java.awt.image.BufferedImage b = null;
@@ -259,7 +259,7 @@ final class Kosmetik {
     private void lookSkin() throws IOException {
         if (!g.world) return;
         Path p = file.resolveSibling("skin-" + g.uuid() + ".png");
-        long t = Files.exists(p) ? Files.getLastModifiedTime(p).toMillis() : 0;
+        long t = Waechter.zeit(p);
         if (t == skinSeen) return;
         if (skinSeen >= 0 && t > 0) try (java.io.InputStream in = Files.newInputStream(p)) {
             java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(in);
@@ -288,7 +288,7 @@ final class Kosmetik {
         boolean moved = level != g.level; level = g.level;
         if (moved) me.gone();
         if (o.grabbed() && (o.mouse(0) || o.mouse(1))) busyUntil = n + 900_000_000L;
-        me.tick(g.world ? g.player : null, dt, n < busyUntil);
+        if (me.wears() || !o.leute.all().isEmpty()) me.tick(g.world ? g.player : null, dt, n < busyUntil); else me.gone();
         for (Leute.Mensch m : o.leute.all()) { if (moved) m.wearer.gone(); m.wearer.tick(m.entity, dt, false); }
         spent += System.nanoTime() - n;
     }
@@ -318,26 +318,29 @@ final class Kosmetik {
 
         private void gone() { before = null; pet = null; }
 
+        /** Gibt es an dieser Figur irgendetwas zu zeichnen? */
+        boolean wears() { for (int k = 0; k < chosen.length; k++) if (thing(k) != null) return true; return false; }
+
         private void dress(Object who) { elytra = String.valueOf(g.item(who, "CHEST")).toLowerCase(Locale.ROOT).contains("elytra"); helmet = g.wears(who, "HEAD"); armor = !elytra && g.wears(who, "CHEST"); }
 
         private void tick(Object who, float dt, boolean busy) {
             double[] p = who == null ? null : g.position(who);
             if (p == null) { gone(); return; }
+            long now = System.nanoTime(); boolean seen = now - asked < 500_000_000L; // nur solange ihn jemand sieht, aus den eigenen Augen also nicht
             if (before == null) before = p.clone();
             double dx = p[0] - before[0], dy = p[1] - before[1], dz = p[2] - before[2], far = Math.sqrt(dx * dx + dz * dz);
             before = p.clone();
             if (far < 8 && dt > 0) { // die Position springt 20-mal in der Sekunde, geglättet wird daraus Tempo
                 float k = 1 - (float) Math.exp(-dt * 5);
                 back += ((float) (far / dt) - back) * k; rise += ((float) (dy / dt) - rise) * k; fall = -rise; phase += far * 3;
-                sway(dt);
+                if (seen) sway(dt);
             }
             if (this != me && me.before != null && dist(p, me.before) > FAR) { pet = null; return; }
             Stuecke.Thing w = thing(FLUEGEL), t = thing(HAUSTIER);
-            long now = System.nanoTime();
-            if (w != null && w.wings != null) {
+            if (seen && w != null && w.wings != null) {
                 if (now > nextAir) { nextAir = now + 100_000_000L; air = Boolean.TRUE.equals(g.free(p[0], p[1] - .4, p[2], .25, .35)) && !g.liquid(p[0], p[1], p[2], .25, .5); }
                 wing.tick(dt, back, rise, air, sneaks(body()));
-                if (now - asked < 500_000_000L) wing.stelle(w.wings, clock, feathers); // nur solange ihn jemand sieht
+                wing.stelle(w.wings, clock, feathers);
             }
             if (t == null) { pet = null; return; }
             if (pet == null) { pet = new Tier(welt, t.flies, System.identityHashCode(this)); pet.place(p, p[3]); }
@@ -435,7 +438,8 @@ final class Kosmetik {
     /** Alles, was man gerade trägt, an einer Figur, die still steht. Umhang und Flügel bewegen sich dabei weiter. tier: auch das Haustier, es steht dann neben der Figur. Ist das Modul aus, kommt nichts. */
     List<Lage> getragen(boolean tier) {
         List<Lage> r = new ArrayList<>(); Stuecke.Thing w = me.thing(FLUEGEL), hat = me.thing(KOPF), pet = me.thing(HAUSTIER);
-        if (w != null && w.wings != null) { me.asked = System.nanoTime(); if (me.feathers.n == 0) me.wing.stelle(w.wings, clock, me.feathers); }
+        me.asked = System.nanoTime();
+        if (w != null && w.wings != null && me.feathers.n == 0) me.wing.stelle(w.wings, clock, me.feathers);
         boolean helmet = me.helmet, armor = me.armor; me.helmet = me.armor = false;
         me.onBack((s, m) -> r.add(new Lage(s, m, false)), ONE, me.thing(UMHANG), w, me.thing(RUECKEN));
         if (hat != null) me.onHead((s, m) -> r.add(new Lage(s, m, true)), ONE, hat);
@@ -480,6 +484,9 @@ final class Kosmetik {
 
     /** Ein Körperteil von Minecraft: Drehung x, y, z und Drehpunkt */
     private static float[] joint(float[] m, float[] b) { return mul(mul(mul(move(m, b[3], b[4], b[5]), turn(2, b[2])), turn(1, b[1])), turn(0, b[0])); }
+
+    /** Hat gerade jemand ein Haustier? */
+    boolean tiere() { if (me.pet != null) return true; for (Leute.Mensch m : o.leute.all()) if (m.wearer.pet != null) return true; return false; }
 
     /** Beim Zeichnen der Welt, Nullpunkt ist die Kamera. cam ist nur bis 1.13 bekannt, danach kommt sie aus dem Spiel. */
     void world(Object pose, Object out, double[] cam) {

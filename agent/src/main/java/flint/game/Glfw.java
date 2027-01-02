@@ -10,15 +10,17 @@ final class Glfw extends Platform {
     private final double[] x = {0}, y = {0};
     private double sx = 1, sy = 1, savedX, savedY;
     private long win;
+    private int seit;
 
     Glfw(Overlay o) { super(o); }
 
     @Override void size(long window) {
         win = window;
+        GLFW.glfwGetFramebufferSize(window, a, b);
+        if (w == a[0] && h == b[0] && ++seit < 30) return; // das Verhältnis zur Fenstergröße ändert sich nur mit dem Bildschirm
+        seit = 0; w = a[0]; h = b[0];
         GLFW.glfwGetWindowSize(window, a, b);
         int ww = a[0], wh = b[0];
-        GLFW.glfwGetFramebufferSize(window, a, b);
-        w = a[0]; h = b[0];
         if (ww > 0 && wh > 0) { sx = w / (double) ww; sy = h / (double) wh; }
     }
 

@@ -51,7 +51,13 @@ final class Canvas {
     void clear() { Arrays.fill(px, 0); }
 
     void rect(int x, int y, int rw, int rh, int argb) {
-        int a = argb >>> 24, src = a << 24 | (argb >> 16 & 255) * a / 255 << 16 | (argb >> 8 & 255) * a / 255 << 8 | (argb & 255) * a / 255;
+        int a = argb >>> 24;
+        if (a == 255) { // deckt ganz, das ist jeder Buchstabe
+            int from = Math.max(0, x), to = Math.min(w, x + rw);
+            if (from < to) for (int j = Math.max(0, y); j < Math.min(h, y + rh); j++) Arrays.fill(px, j * w + from, j * w + to, argb);
+            return;
+        }
+        int src = a << 24 | (argb >> 16 & 255) * a / 255 << 16 | (argb >> 8 & 255) * a / 255 << 8 | (argb & 255) * a / 255;
         for (int j = Math.max(0, y); j < Math.min(h, y + rh); j++) for (int i = Math.max(0, x); i < Math.min(w, x + rw); i++) {
             int d = px[j * w + i], r = 0;
             for (int s = 0; s < 32; s += 8) r |= (src >>> s & 255) + (d >>> s & 255) * (255 - a) / 255 << s;
