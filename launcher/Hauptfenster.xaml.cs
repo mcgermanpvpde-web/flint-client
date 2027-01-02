@@ -446,7 +446,7 @@ public partial class Hauptfenster : Window
 
     void AusDatei(object s, RoutedEventArgs e)
     {
-        var wahl = new Microsoft.Win32.OpenFileDialog { Title = "Modpack auswählen", Filter = "Modpacks|*.mrpack;*.zip" };
+        var wahl = new Microsoft.Win32.OpenFileDialog { Title = "Modpack auswählen", Filter = "Modpacks|*.mrpack;*.noriskpack;*.zip" };
         if (wahl.ShowDialog(this) == true) Hole(() => core.InstallFile(wahl.FileName, null, versionen, ram, Fortschritt));
     }
 

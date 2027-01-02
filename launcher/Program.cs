@@ -41,10 +41,16 @@ static class Program
         Lege("b/minecraftinstance.json", """{"name":"Zwei","gameVersion":"1.20.1","baseModLoader":{"name":"forge-47.2.0"}}"""); Lege("c/minecraftinstance.json", """{"name":"Quilt","gameVersion":"1.20.1","baseModLoader":{"name":"quilt-0.1"}}"""); Lege("d/mmc-pack.json", "{kaputt");
         var fremde = string.Join("; ", Core.Instanzen([Path.Combine(mc, "fremd")]).OrderBy(f => f.Name).Select(f => $"{f.Name} {f.Version} {f.Loader} {f.LoaderVersion}"));
         if (fremde != "Mein Pack 1.21.1 Fabric 0.16.5; Zwei 1.20.1 Forge 47.2.0") wrong.Add((fremde, "andere Launcher", true));
-        var böse = Path.Combine(mc, "böse.mrpack");
-        using (var zip = System.IO.Compression.ZipFile.Open(böse, System.IO.Compression.ZipArchiveMode.Create))
-            foreach (var (n, t) in new[] { ("modrinth.index.json", """{"name":"Böse","files":[],"dependencies":{"minecraft":"1.21.1"}}"""), ("overrides/../../../raus.txt", "x") }) { using var w = new StreamWriter(zip.CreateEntry(n).Open()); w.Write(t); }
-        try { Task.Run(() => core.InstallFile(böse, null, [v], 0, new Progress<string>())).Wait(); wrong.Add(("Modpack", "Pfad", false)); } catch (AggregateException e) when (e.InnerException is InvalidDataException) { }
+        foreach (var (datei, inhalt) in new[] { ("modrinth.index.json", """{"name":"Böse","files":[],"dependencies":{"minecraft":"1.21.1"}}"""), ("profile.json", """{"name":"Böse","game_version":"1.21.1","loader":"vanilla"}""") })
+        {
+            var böse = Path.Combine(mc, "böse-" + datei + ".zip");
+            using (var zip = System.IO.Compression.ZipFile.Open(böse, System.IO.Compression.ZipArchiveMode.Create))
+                foreach (var (n, t) in new[] { (datei, inhalt), ("overrides/../../../raus.txt", "x") }) { using var w = new StreamWriter(zip.CreateEntry(n).Open()); w.Write(t); }
+            try { Task.Run(() => core.InstallFile(böse, null, [v], 0, new Progress<string>())).Wait(); wrong.Add((datei, "Pfad", false)); } catch (AggregateException e) when (e.InnerException is InvalidDataException) { }
+        }
+        // NoRisk-Pack: Ordner mit Mods anderer Versionen bleiben draußen, alles andere kommt mit
+        foreach (var (pfad, ziel) in new (string, string?)[] { ("mods/a.jar", "mods/a.jar"), ("custom_mods/a.jar", "mods/a.jar"), ("mods/nrc-1.21.11-fabric-981e/a.jar", null), ("mods/1.21.8-fabric/a.jar", null), ("mods/mcef-libraries/x/a.pak", null), ("mods/1.12.2/a.jar", "mods/1.12.2/a.jar"), ("mods/voxel/a.txt", "mods/voxel/a.txt"), ("config/1.21.8-fabric/a.json", "config/1.21.8-fabric/a.json") })
+            if (Core.NoRiskOrt(pfad, "1.12.2") != ziel) wrong.Add((pfad, "NoRisk-Pack", false));
         if (File.Exists(Path.Combine(mc, "raus.txt")) || Directory.Exists(core.InstanceDir("bose"))) wrong.Add(("Modpack", "Reste", false));
         // Serverliste: einmal eintragen, gelöscht bleibt gelöscht, eine beschädigte Datei bleibt, wie sie ist
         string ServerNach(byte[]? vorher, bool nochmal = false)

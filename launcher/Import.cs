@@ -61,13 +61,13 @@ public sealed partial class Core
     /// <summary>Eine Datei, die ein Paket mitbringt oder nachlädt. Mod ist gesetzt, wenn Flint sie später aktualisieren kann.</summary>
     sealed record Teil(string Pfad, string Url, string Sha1, Mod? Mod);
 
-    /// <summary>Macht aus einem .mrpack, einem CurseForge-Modpack oder einem Export von Prism und MultiMC ein neues Profil.</summary>
+    /// <summary>Macht aus einem .mrpack, einem .noriskpack, einem CurseForge-Modpack oder einem Export von Prism und MultiMC ein neues Profil.</summary>
     public async Task<(Profil, string)> InstallFile(string datei, string? name, List<McVersion> versionen, int ramGb, IProgress<string> log)
     {
         ZipArchive zip;
         try { zip = ZipFile.OpenRead(datei); } catch (InvalidDataException) { throw new IOException("Diese Datei ist kein Modpack."); }
         using var _ = zip;
-        var teile = new List<Teil>(); var fehlt = new List<string>(); string[] eigenes; string version, titel, lv; Loader loader;
+        var teile = new List<Teil>(); var fehlt = new List<string>(); string[] eigenes; string version, titel, lv, nachricht = "", warum = "Die Autoren erlauben das nur über die CurseForge-Seite."; Loader loader; Func<string, string?> ort = pfad => pfad;
         if (zip.GetEntry("modrinth.index.json") != null)
         {
             var i = Read(zip, "modrinth.index.json"); var braucht = i["dependencies"]!.AsObject();
@@ -103,7 +103,28 @@ public sealed partial class Core
             (version, loader, lv) = Komponenten(Read(zip, mmc.FullName));
             titel = zip.GetEntry(wurzel + "instance.cfg") is { } cfg ? InstanzName(new StreamReader(cfg.Open()).ReadToEnd()) ?? "Import" : "Import"; eigenes = [wurzel + ".minecraft/", wurzel + "minecraft/"];
         }
-        else throw new IOException("Diese Datei ist kein Modpack. Flint kennt .mrpack von Modrinth, .zip von CurseForge und Exporte von Prism und MultiMC.");
+        else if (zip.GetEntry("profile.json") != null && Read(zip, "profile.json") is var n && n["game_version"] != null)
+        {
+            version = (string)n["game_version"]!; titel = (string?)n["name"] ?? "NoRisk-Pack"; eigenes = ["overrides/"]; warum = "Flint kann sie nicht selbst holen.";
+            var s = n["settings"]; var lader = (string?)n["loader"] ?? "vanilla"; var fest = (bool?)s?["use_overwrite_loader_version"] == true ? (string?)s["overwrite_loader_version"] : null;
+            loader = lader == "vanilla" ? Loader.Vanilla : Lader(lader).Item1; lv = (fest ?? (string?)n["loader_version"] ?? "").Replace("(stable)", "").Trim();
+            var dabei = zip.Entries.Select(e => NoRiskOrt(e.FullName.StartsWith("overrides/") ? e.FullName["overrides/".Length..] : "", version)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase); var aus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in n["mods"]?.AsArray() ?? [])
+            {
+                var q = m!["source"]!; var art = (string)q["type"]!; if (art == "embedded") continue;
+                string[] Liste(string feld) => [.. (m[feld]?.AsArray() ?? []).Select(x => (string)x!)];
+                // für eine andere Version oder einen anderen Loader: das lädt auch der NoRisk Launcher nicht
+                var passt = (Liste("game_versions") is not { Length: > 0 } geht || geht.Concat(Liste("force_include_versions")).Contains(version)) && (Liste("mod_loaders") is { Length: > 0 } alle ? alle : [(string?)m["associated_loader"] ?? lader]).Contains(lader);
+                var an = (bool?)m["enabled"] != false && passt; var jar = (string?)m["file_name_override"] ?? (string?)q["file_name"]; var url = (string?)q["download_url"]; var sha1 = (string?)q["file_hash_sha1"] ?? "";
+                if (jar != null && (dabei.Contains("mods/" + jar) || dabei.Contains("mods/" + jar + Aus))) { if (!an) aus.Add("mods/" + jar); continue; } // liegt im Pack selbst
+                var da = art switch { "modrinth" => new Mod(Source.Modrinth, (string)q["project_id"]!, (string)q["version_id"]!, SafeName(jar!), url, sha1, false, !an), "curseforge" when HasCurseKey && url != null => new Mod(Source.CurseForge, (string)q["project_id"]!, (string)q["file_id"]!, SafeName(jar!), url, sha1, false, !an), _ => null };
+                if (da != null) teile.Add(new("mods/" + da.Datei, Adresse(da), sha1, da)); else if (an) fehlt.Add((string?)m["display_name"] ?? jar ?? art);
+            }
+            teile = [.. teile.DistinctBy(t => t.Pfad.ToLowerInvariant())];
+            ort = pfad => NoRiskOrt(pfad, version) is { } z ? aus.Contains(z) ? z + Aus : z : null;
+            if (n["selected_norisk_pack_id"] != null) nachricht = "Deine Mods sind da. Der NoRisk Client selbst steckt nicht in der Datei.";
+        }
+        else throw new IOException("Diese Datei ist kein Modpack. Flint kennt .mrpack von Modrinth, .noriskpack von NoRisk, .zip von CurseForge und Exporte von Prism und MultiMC.");
 
         var p = await Aufnehmen(name ?? titel, version, loader, lv, "Modpacks", versionen, ramGb, log, async dir =>
         {
@@ -117,10 +138,18 @@ public sealed partial class Core
             }
             await Parallel.ForEachAsync(teile, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (t, _) => { await Download(t.Url, Ziel(t.Pfad), t.Sha1); log.Report($"Lade Datei {Interlocked.Increment(ref n)} von {teile.Count} …"); });
             log.Report("Packe das Modpack aus …");
-            await Task.Run(() => { foreach (var vor in eigenes) foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(vor) && e.Name != "" && !e.Name.StartsWith("flint-"))) e.ExtractToFile(Ziel(e.FullName[vor.Length..]), true); });
+            await Task.Run(() => { foreach (var vor in eigenes) foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(vor) && e.Name != "" && !e.Name.StartsWith("flint-"))) if (ort(e.FullName[vor.Length..]) is { } wohin) e.ExtractToFile(Ziel(wohin), true); });
             return [.. teile.Select(t => t.Mod).OfType<Mod>()];
         });
-        return (p, fehlt.Count == 0 ? "" : $"Von Hand laden musst du noch: {string.Join(", ", fehlt)}. Die Autoren erlauben das nur über die CurseForge-Seite. Lege die Dateien über „Ordner“ zu den Mods.");
+        return (p, fehlt.Count == 0 ? nachricht : $"Von Hand laden musst du noch: {string.Join(", ", fehlt)}. {warum} Lege die Dateien über „Ordner“ zu den Mods.");
+    }
+
+    /// <summary>Wohin eine Datei aus einem .noriskpack gehört, null = weglassen. Der NoRisk Launcher sammelt unter „mods“ je Version einen Ordner mit geladenen Dateien, oft Hunderte Megabyte und von anderen Versionen. Was davon zum Profil gehört, steht in profile.json.</summary>
+    internal static string? NoRiskOrt(string pfad, string version)
+    {
+        if (pfad.StartsWith("custom_mods/")) return "mods/" + pfad["custom_mods/".Length..]; // so hieß der Ordner für eigene Mods früher
+        var t = pfad.Split('/');
+        return pfad == "" || t.Length > 2 && t[0] == "mods" && t[1] != version && (t[1] == "mcef-libraries" || Regex.IsMatch(t[1], @"^(nrc-)?\d[\w.-]*-(fabric|forge|neoforge|quilt|vanilla)(-[0-9a-f]+)?$")) ? null : pfad;
     }
 
     /// <summary>Gemeinsamer Rahmen für alles, was von außen kommt. Klappt etwas nicht, bleibt nichts Halbes liegen.</summary>

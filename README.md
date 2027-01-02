@@ -7,7 +7,7 @@ Website and download: https://germanpvp.de/flint/ (German and English)
 ## What it does
 
 - Each profile has its own mods, worlds and settings. Supported loaders are Vanilla, Fabric, Legacy Fabric, Forge and NeoForge.
-- Mods, modpacks, resource packs and shaders can be searched and installed from Modrinth and CurseForge, filtered by game version and loader.
+- Mods, modpacks, resource packs and shaders can be searched and installed from Modrinth and CurseForge, filtered by game version and loader. Pack files (.mrpack, .noriskpack, CurseForge .zip) can be imported as a new profile.
 - B opens the emote wheel: wave, dance, backflip and nine more, animated in Flint itself (`agent/src/main/java/flint/game/Emotes.java`). Other Flint users on the same server see them too, and in the wardrobe you choose who sees your cape, wings, hat, back item and pet (everyone with Flint by default). An otter marks Flint users in the tab list, only Flint users see it. A small relay passes this on, see `vermittler`. Up to 1.21.11 they need a mod loader.
 - The wardrobe changes your Minecraft skin and cape without starting the game, and has capes, wings, hats, back items and pets of its own. You can wear a cape made from your own picture (only you see it) and name your pet. A running game picks up the change at once. Flint's own items are drawn by `dev/kosmetik.py` and need a mod loader up to 1.21.11.
 - Right Shift opens the in-game menu with 41 modules such as FPS, coordinates and zoom. Right-click a module to change its settings.
