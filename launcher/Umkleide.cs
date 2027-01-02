@@ -14,7 +14,7 @@ public partial class Hauptfenster
     /// <summary>Farben der Umhänge des Kontos, je Adresse</summary>
     readonly Dictionary<string, List<int[]>> umhänge = [];
     readonly Dictionary<string, ImageSource> stückBilder = [];
-    Dictionary<string, string> wahl = Stück.Arten.Append("name").ToDictionary(a => a, _ => "");
+    Dictionary<string, string> wahl = Stück.Leer();
     bool zieht;
     int spiele;
 
@@ -44,14 +44,14 @@ public partial class Hauptfenster
 
     Dictionary<string, Panel> WerRegale => new() { ["umhang"] = WerUmhang, ["fluegel"] = WerFlügel, ["haustier"] = WerHaustier, ["kopf"] = WerKopf, ["ruecken"] = WerRücken };
 
-    void MerkeTeilen() { try { teilen.Merke(data); FreundMeldung.Text = ""; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { FreundMeldung.Text = "Das ließ sich nicht speichern: " + e.Message; } }
+    void MerkeTeilen() { try { teilen.Merke(data); FreundMeldung.Text = ""; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { FreundMeldung.Text = Ü("Das ließ sich nicht speichern: ") + e.Message; } }
 
     /// <summary>Wer was sieht. Ohne Vermittler gibt es nichts auszuwählen.</summary>
     void ZeigeTeilen()
     {
         if (Core.Vermittler == "") return;
         teilen = Teilen.Lies(data); TeilenTeil.Visibility = Visibility.Visible;
-        FlintHinweis.Text = "Läuft Minecraft gerade, wechseln die Sachen dort sofort mit. Daneben stellst du ein, wer sie sieht. Deine Emotes sehen alle mit Flint.";
+        FlintHinweis.Text = Ü("Läuft Minecraft gerade, wechseln die Sachen dort sofort mit. Daneben stellst du ein, wer sie sieht. Deine Emotes sehen alle mit Flint.");
         foreach (var (art, regal) in WerRegale)
         {
             regal.Children.Clear(); regal.IsEnabled = teilen.An;
@@ -78,7 +78,7 @@ public partial class Hauptfenster
     void FreundGeklickt(object s, RoutedEventArgs e)
     {
         var name = FreundName.Text.Trim();
-        if (name.Length is < 3 or > 16 || name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '_'))) { FreundMeldung.Text = "Ein Minecraft-Name hat 3 bis 16 Buchstaben, Ziffern oder Unterstriche."; return; }
+        if (name.Length is < 3 or > 16 || name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '_'))) { FreundMeldung.Text = Ü("Ein Minecraft-Name hat 3 bis 16 Buchstaben, Ziffern oder Unterstriche."); return; }
         if (!teilen.Freunde.Contains(name, StringComparer.OrdinalIgnoreCase)) teilen.Freunde.Add(name);
         FreundName.Text = ""; MerkeTeilen(); ZeigeFreunde();
     }
@@ -87,7 +87,7 @@ public partial class Hauptfenster
     {
         var an = NetzAn.IsChecked == true; if (an == teilen.An) return;
         teilen.An = an; MerkeTeilen(); foreach (var r in WerRegale.Values) r.IsEnabled = an;
-        if (an && spiele > 0 && FreundMeldung.Text == "") FreundMeldung.Text = "Gilt spätestens, wenn du Minecraft neu startest.";
+        if (an && spiele > 0 && FreundMeldung.Text == "") FreundMeldung.Text = Ü("Gilt spätestens, wenn du Minecraft neu startest.");
     }
 
     void ZeigeRegale()
@@ -96,26 +96,30 @@ public partial class Hauptfenster
         foreach (var (art, regal) in Regale)
         {
             regal.Children.Clear();
-            void Nimm(string id) { wahl[art] = id; MerkeStück(art, id); Drehe(art is not ("haustier" or "kopf")); ZeigeKleider(); }
-            regal.Children.Add(Teil(art, art switch { "umhang" or "kopf" => "Keiner", "fluegel" => "Keine", _ => "Keins" }, null, wahl[art] == "", () => Nimm("")));
-            foreach (var s in Stück.Alle.Where(s => s.Art == art)) regal.Children.Add(Teil(art, s.Name, stückBilder.TryGetValue(art + s.Id, out var b) ? b : stückBilder[art + s.Id] = Schneider.Bildchen(s), wahl[art] == s.Id, () => Nimm(s.Id)));
-            if (art == "umhang" && Eigenbild.Zeilen(data) is { } meiner) regal.Children.Add(Teil(art, "Eigener", Schneider.Bildchen(new() { Art = art, Zeilen = meiner }), wahl[art] == Eigenbild.Id, () => Nimm(Eigenbild.Id)));
+            void Nimm(string id) { wahl[art] = id; MerkeStück(art, id); Drehe(art is not ("haustier" or "kopf")); ZeigeKleider(); ZeigeOutfits(); }
+            regal.Children.Add(Teil(art, art switch { "umhang" or "kopf" => Ü("Keiner"), "fluegel" => Ü("Keine"), _ => Ü("Keins") }, null, wahl[art] == "", () => Nimm("")));
+            foreach (var s in Stück.Alle.Where(s => s.Art == art).OrderByDescending(s => IstFavorit(art, s.Id))) regal.Children.Add(MitHerz(Teil(art, Ü(s.Name), Kachelbild(s), wahl[art] == s.Id, () => Nimm(s.Id)), art, s.Id));
+            if (art == "umhang" && Eigenbild.Zeilen(data) is { } meiner) regal.Children.Add(Teil(art, Ü("Eigener"), Schneider.Bildchen(new() { Art = art, Zeilen = meiner }), wahl[art] == Eigenbild.Id, () => Nimm(Eigenbild.Id)));
         }
-        EigenWeg.Visibility = Eigenbild.Da(data) ? Visibility.Visible : Visibility.Collapsed; EigenWählen.Content = Eigenbild.Da(data) ? "Eigenes Bild austauschen" : "Eigenes Bild auswählen";
+        EigenWeg.Visibility = Eigenbild.Da(data) ? Visibility.Visible : Visibility.Collapsed; EigenWählen.Content = Eigenbild.Da(data) ? Ü("Eigenes Bild austauschen") : Ü("Eigenes Bild auswählen");
         if (Stück.Tiername(TierName.Text) != wahl["name"]) TierName.Text = wahl["name"];
-        ZeigeSkins(); ZeigeKontoumhänge();
+        ZeigeOutfits(); ZeigeSkins(); ZeigeKontoumhänge();
     }
 
-    void MerkeStück(string art, string wert)
+    ImageSource Kachelbild(Stück s) => stückBilder.TryGetValue(s.Art + s.Id, out var b) ? b : stückBilder[s.Art + s.Id] = Schneider.Bildchen(s);
+
+    void MerkeStück(string art, string wert) => MerkeStücke(new() { [art] = wert });
+
+    void MerkeStücke(Dictionary<string, string> neu)
     {
-        try { Stück.Merke(data, art, wert); KleiderMeldung.Text = ""; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { KleiderMeldung.Text = "Das ließ sich nicht speichern: " + e.Message; }
+        try { Stück.Merke(data, neu); KleiderMeldung.Text = ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { KleiderMeldung.Text = Ü("Das ließ sich nicht speichern: ") + e.Message; }
     }
 
     /// <summary>Der Umhang aus einem eigenen Bild. Er gilt sofort, ein laufendes Spiel schaut alle paar Zehntelsekunden nach.</summary>
     void EigenGewählt(object s, RoutedEventArgs e)
     {
-        var d = new Microsoft.Win32.OpenFileDialog { Title = "Bild für deinen Umhang auswählen", Filter = "Bilder (*.png, *.jpg, *.bmp)|*.png;*.jpg;*.jpeg;*.bmp" };
+        var d = new Microsoft.Win32.OpenFileDialog { Title = Ü("Bild für deinen Umhang auswählen"), Filter = Ü("Bilder (*.png, *.jpg, *.bmp)|*.png;*.jpg;*.jpeg;*.bmp") };
         if (d.ShowDialog(this) != true) return;
         try { Eigenbild.Übernimm(data, d.FileName); EigenMeldung.Text = ""; wahl["umhang"] = Eigenbild.Id; MerkeStück("umhang", Eigenbild.Id); Drehe(true); ZeigeKleider(); ZeigeRegale(); }
         catch (Exception x) when (x is InvalidDataException or IOException or UnauthorizedAccessException) { EigenMeldung.Text = x.Message; }
@@ -128,7 +132,7 @@ public partial class Hauptfenster
             if (wahl["umhang"] == Eigenbild.Id) { wahl["umhang"] = ""; MerkeStück("umhang", ""); }
             Eigenbild.Entferne(data); EigenMeldung.Text = "";
         }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { EigenMeldung.Text = "Das Bild ließ sich nicht entfernen: " + x.Message; }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { EigenMeldung.Text = Ü("Das Bild ließ sich nicht entfernen: ") + x.Message; }
         ZeigeKleider(); ZeigeRegale();
     }
 
@@ -139,7 +143,7 @@ public partial class Hauptfenster
         wahl["name"] = name; MerkeStück("name", name);
     }
 
-    void Drehe(bool hinten) { Bühne.Hinten = hinten; Umdrehen.Content = hinten ? "Von vorn zeigen" : "Von hinten zeigen"; if (!läuft) Bühne.Bewege(0); }
+    void Drehe(bool hinten) { Bühne.Hinten = hinten; Umdrehen.Content = hinten ? Ü("Von vorn zeigen") : Ü("Von hinten zeigen"); if (!läuft) Bühne.Bewege(0); }
 
     void UmdrehenGeklickt(object s, RoutedEventArgs e) => Drehe(!Bühne.Hinten);
 
@@ -159,25 +163,25 @@ public partial class Hauptfenster
             ImageSource bild; byte[] png;
             try { png = File.ReadAllBytes(datei); bild = Schneider.Vorderseite(Bild(datei), Core.IstSchmal(datei)); } catch (Exception e) when (e is IOException or NotSupportedException or FormatException or ArgumentException or IndexOutOfRangeException) { continue; } // beschädigt
             var da = trägt != null && png.AsSpan().SequenceEqual(trägt) && Core.IstSchmal(datei) == schmal;
-            var b = Teil("skin", da ? "Trägst du" : "Anziehen", bild, da, () => _ = Zieh(png, Core.IstSchmal(datei)));
-            var weg = new MenuItem { Header = "Aus der Sammlung entfernen" }; weg.Click += (_, _) => { File.Delete(datei); ZeigeSkins(); };
+            var b = Teil("skin", da ? Ü("Trägst du") : Ü("Anziehen"), bild, da, () => _ = Zieh(png, Core.IstSchmal(datei)));
+            var weg = new MenuItem { Header = Ü("Aus der Sammlung entfernen") }; weg.Click += (_, _) => { File.Delete(datei); ZeigeSkins(); };
             if (!da) b.ContextMenu = new ContextMenu { Items = { weg } };
             Skins.Children.Add(b);
         }
-        if (trägt != null) foreach (var s in new[] { false, true }) Arme.Children.Add(Wahl("arme", s ? "Schmale Arme" : "Breite Arme", s == schmal, () => { var alt = core.SkinListe().Find(d => Core.IstSchmal(d) != s && File.ReadAllBytes(d).AsSpan().SequenceEqual(trägt)); _ = Zieh(trägt, s, alt); }));
+        if (trägt != null) foreach (var s in new[] { false, true }) Arme.Children.Add(Wahl("arme", s ? Ü("Schmale Arme") : Ü("Breite Arme"), s == schmal, () => { var alt = core.SkinListe().Find(d => Core.IstSchmal(d) != s && File.ReadAllBytes(d).AsSpan().SequenceEqual(trägt)); _ = Zieh(trägt, s, alt); }));
     }
 
     void SkinWählen(object s, RoutedEventArgs e)
     {
-        var d = new Microsoft.Win32.OpenFileDialog { Title = "Skin auswählen", Filter = "Skin (*.png)|*.png" };
+        var d = new Microsoft.Win32.OpenFileDialog { Title = Ü("Skin auswählen"), Filter = "Skin (*.png)|*.png" };
         if (d.ShowDialog(this) != true) return;
         try
         {
             var png = File.ReadAllBytes(d.FileName); var b = Bild(d.FileName);
-            if (b is not { PixelWidth: 64, PixelHeight: 32 or 64 }) { SkinAntwort.Text = $"Das ist kein Minecraft-Skin. Er muss 64 × 64 Pixel groß sein, dieses Bild hat {b.PixelWidth} × {b.PixelHeight}."; return; }
+            if (b is not { PixelWidth: 64, PixelHeight: 32 or 64 }) { SkinAntwort.Text = Üf($"Das ist kein Minecraft-Skin. Er muss 64 × 64 Pixel groß sein, dieses Bild hat {b.PixelWidth} × {b.PixelHeight}."); return; }
             _ = Zieh(png, b.PixelHeight == 64 && Szene.Punkte(b)[20 * 64 + 54] >>> 24 == 0); // bei schmalen Armen bleibt dieser Punkt leer
         }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException or NotSupportedException or FormatException) { SkinAntwort.Text = "Das Bild lässt sich nicht öffnen: " + x.Message; }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or NotSupportedException or FormatException) { SkinAntwort.Text = Ü("Das Bild lässt sich nicht öffnen: ") + x.Message; }
     }
 
     /// <summary>Gibt dem Konto diesen Skin. Erst wenn Mojang zustimmt, gilt er auch hier. alt: derselbe Skin mit anderen Armen, den er in der Sammlung ersetzt.</summary>
@@ -188,7 +192,7 @@ public partial class Hauptfenster
         if (core.Angemeldet()?.Id != konto?.Id) return ""; // inzwischen abgemeldet
         core.Sammle(png, schmal); if (alt != null) File.Delete(alt);
         core.MerkeSkin(png, schmal, konto!.Id); Drehe(false); ZeigeSkin();
-        return "Angezogen." + (spiele > 0 ? schmal == vorher ? " Im laufenden Spiel siehst du ihn gleich, andere Spieler, sobald du den Server neu betrittst." : " Die andere Armbreite zeigt das laufende Spiel erst nach einem Neustart." : "");
+        return Ü("Angezogen.") + (spiele > 0 ? schmal == vorher ? Ü(" Im laufenden Spiel siehst du ihn gleich, andere Spieler, sobald du den Server neu betrittst.") : Ü(" Die andere Armbreite zeigt das laufende Spiel erst nach einem Neustart.") : "");
     });
 
     void ZeigeKontoumhänge()
@@ -196,22 +200,22 @@ public partial class Hauptfenster
         KontoUmhänge.Children.Clear();
         KontoUmhangTeil.Visibility = kleidung != null ? Visibility.Visible : Visibility.Collapsed;
         if (kleidung is not { } k) return;
-        KontoUmhangText.Text = k.Umhänge.Count == 0 ? "Zu deinem Konto gehört noch keiner. Minecraft verschenkt sie manchmal bei Aktionen." : "Diese gehören deinem Minecraft-Konto, alle Spieler sehen sie. Ein laufendes Spiel zeigt den Wechsel erst nach einem Neustart.";
+        KontoUmhangText.Text = k.Umhänge.Count == 0 ? Ü("Zu deinem Konto gehört noch keiner. Minecraft verschenkt sie manchmal bei Aktionen.") : Ü("Diese gehören deinem Minecraft-Konto, alle Spieler sehen sie. Ein laufendes Spiel zeigt den Wechsel erst nach einem Neustart.");
         if (k.Umhänge.Count == 0) return;
-        KontoUmhänge.Children.Add(Teil("kontoumhang", "Keiner", null, !k.Umhänge.Any(u => u.An), () => _ = Umhang(null)));
+        KontoUmhänge.Children.Add(Teil("kontoumhang", Ü("Keiner"), null, !k.Umhänge.Any(u => u.An), () => _ = Umhang(null)));
         foreach (var u in k.Umhänge) KontoUmhänge.Children.Add(Teil("kontoumhang", u.Name, umhänge.TryGetValue(u.Bild, out var z) ? Schneider.Bildchen(new() { Art = "umhang", Zeilen = z }) : null, u.An, () => _ = Umhang(u.Id)));
     }
 
-    Task Umhang(string? id) => Ändere(UmhangAntwort, async () => { kleidung = await core.SetzeUmhang(id); Drehe(true); return wahl["umhang"] != "" ? "Gespeichert. Du selbst siehst weiter den Umhang von Flint, bis du dort „Keiner“ wählst." : "Gespeichert."; });
+    Task Umhang(string? id) => Ändere(UmhangAntwort, async () => { kleidung = await core.SetzeUmhang(id); Drehe(true); return wahl["umhang"] != "" ? Ü("Gespeichert. Du selbst siehst weiter den Umhang von Flint, bis du dort „Keiner“ wählst.") : Ü("Gespeichert."); });
 
     /// <summary>Eine Änderung nach der anderen. Klappt sie nicht, springt die Auswahl zurück.</summary>
     async Task Ändere(TextBlock meldung, Func<Task<string>> tun)
     {
         if (zieht) return;
-        zieht = true; PGarderobe.IsEnabled = false; meldung.Text = "Einen Moment …";
+        zieht = true; PGarderobe.IsEnabled = false; meldung.Text = Ü("Einen Moment …");
         try { meldung.Text = await tun(); }
-        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.TooManyRequests) { meldung.Text = "Mojang erlaubt nur wenige Wechsel hintereinander. Warte kurz und versuche es dann noch einmal."; }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { meldung.Text = "Mojang ist gerade nicht erreichbar: " + e.Message; }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.TooManyRequests) { meldung.Text = Ü("Mojang erlaubt nur wenige Wechsel hintereinander. Warte kurz und versuche es dann noch einmal."); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { meldung.Text = Ü("Mojang ist gerade nicht erreichbar: ") + e.Message; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { meldung.Text = e.Message; }
         finally { zieht = false; PGarderobe.IsEnabled = true; if (PGarderobe.IsVisible) ZeigeRegale(); ZeigeKleider(); }
     }

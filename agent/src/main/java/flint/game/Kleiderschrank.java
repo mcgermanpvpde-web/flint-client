@@ -100,7 +100,7 @@ final class Kleiderschrank extends Menu.Seite {
         for (Kosmetik.Outfit a : k.outfits) {
             int kx = nr % REIHE * (KB + LUECKE), ky = nr++ / REIHE * (KH + LUECKE);
             menu.add(Menu.TILE, kx, ky, KB, KH, a.name, "", a == jetzt, () -> { k.trage(a); angezogen(); });
-            l.center(Punkteseite.kurz(a.name, KB - 1), kx + KB / 2, ky + KH - 11, a == jetzt ? Menu.ACCENT : Menu.TEXT);
+            l.center(Punkteseite.kurz(Sprache.roh(a.name), KB - 1), kx + KB / 2, ky + KH - 11, a == jetzt ? Menu.ACCENT : Menu.TEXT);
         }
         if (jetzt == null && nr < Kosmetik.OUTFITS) {
             int kx = nr % REIHE * (KB + LUECKE), ky = nr++ / REIHE * (KH + LUECKE);

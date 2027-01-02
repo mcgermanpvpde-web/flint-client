@@ -51,12 +51,12 @@ public sealed partial class Core
             try
             {
                 c.Response.StatusCode = unsere ? 200 : 404; c.Response.ContentType = "text/html; charset=utf-8";
-                if (unsere) await c.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("<!doctype html><title>Flint Client</title><body style=\"font:18px system-ui;background:#14100e;color:#fff;display:grid;place-items:center;height:90vh\">Du kannst dieses Fenster schließen und zu Flint zurückkehren."));
+                if (unsere) await c.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("<!doctype html><title>Flint Client</title><body style=\"font:18px system-ui;background:#14100e;color:#fff;display:grid;place-items:center;height:90vh\">" + Ü("Du kannst dieses Fenster schließen und zu Flint zurückkehren.")));
                 c.Response.Close();
             }
             catch (HttpListenerException) { } // Browser schon zu, die Antwort haben wir trotzdem
             if (!unsere) continue;
-            if (antwort["code"] is not { } code) throw new IOException(antwort["error"] == "access_denied" ? "Die Anmeldung wurde abgebrochen." : $"Microsoft hat die Anmeldung abgelehnt ({antwort["error"]}).");
+            if (antwort["code"] is not { } code) throw new IOException(antwort["error"] == "access_denied" ? Ü("Die Anmeldung wurde abgebrochen.") : Üf($"Microsoft hat die Anmeldung abgelehnt ({antwort["error"]})."));
             return await Löse(new() { ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = hier, ["code_verifier"] = geheim });
         }
     }
@@ -64,7 +64,7 @@ public sealed partial class Core
     /// <summary>Das angemeldete Konto mit einem Schlüssel, der noch mindestens zwölf Stunden gilt.</summary>
     public async Task<Konto> Frisch()
     {
-        var k = Angemeldet() ?? throw new IOException("Bitte melde dich zuerst an.");
+        var k = Angemeldet() ?? throw new IOException(Ü("Bitte melde dich zuerst an."));
         if (k.Bis > DateTime.UtcNow.AddHours(12)) return k;
         try { return await Löse(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = k.Refresh }); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return k; } // ohne Internet geht der Einzelspieler auch mit dem alten
@@ -77,17 +77,17 @@ public sealed partial class Core
         var (_, ms) = await Rede(Microsoft + "token", new FormUrlEncodedContent(nachweis));
         if ((string?)ms?["access_token"] is not { } zugang)
         {
-            if ((string?)ms?["error"] is not ("invalid_grant" or "interaction_required")) throw new IOException($"Microsoft hat die Anmeldung abgelehnt ({(string?)ms?["error"]}).");
-            Abmelden(); throw new IOException("Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.");
+            if ((string?)ms?["error"] is not ("invalid_grant" or "interaction_required")) throw new IOException(Üf($"Microsoft hat die Anmeldung abgelehnt ({(string?)ms?["error"]})."));
+            Abmelden(); throw new IOException(Ü("Deine Anmeldung ist abgelaufen. Bitte melde dich neu an."));
         }
         var (xbox, _) = await Xbox("user.auth.xboxlive.com/user/authenticate", "http://auth.xboxlive.com", new { AuthMethod = "RPS", SiteName = "user.auth.xboxlive.com", RpsTicket = "d=" + zugang });
         var (xsts, wer) = await Xbox("xsts.auth.xboxlive.com/xsts/authorize", "rp://api.minecraftservices.com/", new { SandboxId = "RETAIL", UserTokens = new[] { xbox } });
         var (stand, spiel) = await Rede(Dienste + "authentication/login_with_xbox", Text(new { identityToken = $"XBL3.0 x={wer};{xsts}" }));
-        if ((string?)spiel?["access_token"] is not { } token) throw new IOException(stand == HttpStatusCode.Forbidden ? "Mojang hat Flint für die Anmeldung noch nicht freigeschaltet." : $"Minecraft hat die Anmeldung abgelehnt ({(int)stand}).");
+        if ((string?)spiel?["access_token"] is not { } token) throw new IOException(stand == HttpStatusCode.Forbidden ? Ü("Mojang hat Flint für die Anmeldung noch nicht freigeschaltet.") : Üf($"Minecraft hat die Anmeldung abgelehnt ({(int)stand})."));
         var (_, liste) = await Rede(Dienste + "entitlements/mcstore", null, token);
-        if (liste?["items"]?.AsArray().Any(i => Besitz.Contains((string?)i!["name"])) != true) throw new IOException("Zu diesem Microsoft-Konto gehört kein Minecraft: Java Edition.");
+        if (liste?["items"]?.AsArray().Any(i => Besitz.Contains((string?)i!["name"])) != true) throw new IOException(Ü("Zu diesem Microsoft-Konto gehört kein Minecraft: Java Edition."));
         var (_, profil) = await Rede(Dienste + "minecraft/profile", null, token);
-        if ((string?)profil?["id"] is not { Length: 32 } id || (string?)profil["name"] is not { } name) throw new IOException("Dieses Konto hat noch keinen Minecraft-Namen. Lege ihn auf minecraft.net fest und melde dich dann neu an.");
+        if ((string?)profil?["id"] is not { Length: 32 } id || (string?)profil["name"] is not { } name) throw new IOException(Ü("Dieses Konto hat noch keinen Minecraft-Namen. Lege ihn auf minecraft.net fest und melde dich dann neu an."));
         var k = new Konto(id, name, (string?)ms["refresh_token"] ?? nachweis["refresh_token"], token, DateTime.UtcNow.AddSeconds((int)spiel["expires_in"]!));
         Verschlüssele(KontoDatei, JsonSerializer.Serialize(k));
         return k;
@@ -98,12 +98,12 @@ public sealed partial class Core
         var (_, x) = await Rede("https://" + adresse, Text(new { Properties = angaben, RelyingParty = wofür, TokenType = "JWT" }));
         return (string?)x?["Token"] is { } t ? (t, (string)x["DisplayClaims"]!["xui"]![0]!["uhs"]!) : throw new IOException((long?)x?["XErr"] switch
         {
-            2148916233 => "Dieses Microsoft-Konto hat noch kein Xbox-Profil. Melde dich einmal auf xbox.com an, danach klappt es hier.",
-            2148916238 => "Dieses Konto gehört jemandem unter 18. Ein Erwachsener muss es erst zu einer Microsoft-Familie hinzufügen.",
-            2148916236 or 2148916237 => "Xbox verlangt für dieses Konto eine Altersprüfung. Die geht auf xbox.com.",
-            2148916235 => "Xbox ist in dem Land dieses Kontos nicht verfügbar.",
-            2148916227 => "Dieses Konto ist bei Xbox gesperrt.",
-            var nr => $"Xbox hat die Anmeldung abgelehnt ({nr}).",
+            2148916233 => Ü("Dieses Microsoft-Konto hat noch kein Xbox-Profil. Melde dich einmal auf xbox.com an, danach klappt es hier."),
+            2148916238 => Ü("Dieses Konto gehört jemandem unter 18. Ein Erwachsener muss es erst zu einer Microsoft-Familie hinzufügen."),
+            2148916236 or 2148916237 => Ü("Xbox verlangt für dieses Konto eine Altersprüfung. Die geht auf xbox.com."),
+            2148916235 => Ü("Xbox ist in dem Land dieses Kontos nicht verfügbar."),
+            2148916227 => Ü("Dieses Konto ist bei Xbox gesperrt."),
+            var nr => Üf($"Xbox hat die Anmeldung abgelehnt ({nr})."),
         });
     }
 

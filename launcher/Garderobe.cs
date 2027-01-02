@@ -85,15 +85,18 @@ public sealed class Stück
         return b.ToString()[..Math.Min(16, b.Length)].Trim();
     }
 
-    /// <summary>Was gerade angezogen ist, je Art eine Kennung oder leer, und unter „name“, wie das Haustier heißt. Das Spiel schaut mehrmals in der Sekunde in dieselbe Datei.</summary>
+    public static Dictionary<string, string> Leer() => Arten.Concat(["name", "favoriten", "outfits"]).ToDictionary(a => a, _ => "");
+
+    /// <summary>Was gerade angezogen ist, je Art eine Kennung oder leer, und unter „name“, wie das Haustier heißt. Favoriten und Outfits siehe Outfits.cs. Das Spiel schaut mehrmals in der Sekunde in dieselbe Datei.</summary>
     public static Dictionary<string, string> Auswahl(string data)
     {
-        var r = Arten.Append("name").ToDictionary(a => a, _ => "");
+        var r = Leer();
         try
         {
             foreach (var z in File.ReadAllLines(Path.Combine(data, "kosmetik.txt")))
                 if (z.Split('=', 2) is not [var a, var id]) continue;
                 else if (a == "name") r[a] = Tiername(id);
+                else if (a is "favoriten" or "outfits") r[a] = id.Trim();
                 else if (r.ContainsKey(a) && (Alle.Any(s => s.Art == a && s.Id == id) || a == "umhang" && id == Eigenbild.Id && Eigenbild.Da(data))) r[a] = id;
         }
         catch (IOException) { } // noch nie etwas ausgesucht
@@ -101,7 +104,9 @@ public sealed class Stück
     }
 
     /// <summary>Ändert nur diese eine Angabe, alles andere hat vielleicht gerade das Spiel geschrieben.</summary>
-    public static void Merke(string data, string art, string wert) => Zettel.Setze(Path.Combine(data, "kosmetik.txt"), new() { [art] = wert });
+    public static void Merke(string data, string art, string wert) => Merke(data, new() { [art] = wert });
+
+    public static void Merke(string data, Dictionary<string, string> neu) => Zettel.Setze(Path.Combine(data, "kosmetik.txt"), neu);
 }
 
 /// <summary>Eine Datei aus Zeilen „name=wert“, die Launcher und Spiel beide schreiben. Geändert wird nur, was man nennt. Alles andere bleibt stehen, auch was diese Fassung nicht kennt. Wie Zettel.java.</summary>
@@ -141,18 +146,18 @@ public sealed partial class Core
 
     static Kleidung Lies((HttpStatusCode Stand, JsonNode? J) antwort)
     {
-        if (antwort.Stand == HttpStatusCode.Unauthorized) throw new IOException("Deine Anmeldung gilt nicht mehr. Melde dich in den Optionen ab und wieder an.");
-        if (antwort.Stand != HttpStatusCode.OK || antwort.J is not { } j) throw new IOException($"Mojang hat das abgelehnt ({(string?)antwort.J?["errorMessage"] ?? ((int)antwort.Stand).ToString()}).");
+        if (antwort.Stand == HttpStatusCode.Unauthorized) throw new IOException(Ü("Deine Anmeldung gilt nicht mehr. Melde dich in den Optionen ab und wieder an."));
+        if (antwort.Stand != HttpStatusCode.OK || antwort.J is not { } j) throw new IOException(Üf($"Mojang hat das abgelehnt ({(string?)antwort.J?["errorMessage"] ?? ((int)antwort.Stand).ToString()})."));
         static bool An(JsonNode? n) => (string?)n?["state"] == "ACTIVE";
         static string Adresse(JsonNode? n) => ((string?)n?["url"] ?? "").Replace("http://", "https://");
         var skin = j["skins"]?.AsArray().FirstOrDefault(An);
-        return new(Adresse(skin), (string?)skin?["variant"] == "SLIM", [.. (j["capes"]?.AsArray() ?? []).Select(c => new Kontoumhang((string)c!["id"]!, (string?)c["alias"] ?? "Umhang", Adresse(c), An(c)))]);
+        return new(Adresse(skin), (string?)skin?["variant"] == "SLIM", [.. (j["capes"]?.AsArray() ?? []).Select(c => new Kontoumhang((string)c!["id"]!, (string?)c["alias"] ?? Ü("Umhang"), Adresse(c), An(c)))]);
     }
 
     /// <summary>Lädt eine Skin- oder Umhang-Textur, nur von Mojang.</summary>
     public async Task<byte[]> HoleTextur(string url)
     {
-        if (new Uri(url) is not { Host: "textures.minecraft.net", Scheme: "https" }) throw new IOException("Unerwartete Skin-Adresse: " + url);
+        if (new Uri(url) is not { Host: "textures.minecraft.net", Scheme: "https" }) throw new IOException(Ü("Unerwartete Skin-Adresse: ") + url);
         return await Http.GetByteArrayAsync(Ort(url));
     }
 

@@ -138,7 +138,7 @@ public partial class Hauptfenster
     void ZeigeServer()
     {
         var da = Server.Zerlege(Lieblingsserver) != null; ServerFeld.Visibility = Visibility.Collapsed; ServerTeil.Visibility = Visibility.Visible;
-        ServerName.Text = da ? Lieblingsserver : "Lieblingsserver"; ServerText.Text = da ? "Wird gefragt …" : "Trage mit dem Stift eine Adresse ein"; ServerText.ToolTip = null; ServerPunkt.Fill = Brushes.Gray;
+        ServerName.Text = da ? Lieblingsserver : Ü("Lieblingsserver"); ServerText.Text = da ? Ü("Wird gefragt …") : Ü("Trage mit dem Stift eine Adresse ein"); ServerText.ToolTip = null; ServerPunkt.Fill = Brushes.Gray;
         Beitreten.Visibility = da ? Visibility.Visible : Visibility.Collapsed; serverWann = default; FrageServer();
     }
 
@@ -148,7 +148,7 @@ public partial class Hauptfenster
         if (!Favorit.IsVisible || !IsActive || DateTime.Now - serverWann < TimeSpan.FromSeconds(20) || Server.Zerlege(Lieblingsserver) is not { } a) return;
         serverWann = DateTime.Now; var nr = ++serverFrage; var r = await Server.Frage(a.Host, a.Port); if (nr != serverFrage) return; // inzwischen eine andere Adresse
         ServerPunkt.Fill = r == null ? Brushes.IndianRed : Brushes.LimeGreen;
-        ServerText.Text = r == null ? "Gerade nicht erreichbar" : $"{r.Online} von {r.Plätze} online" + (r.Ms > 0 ? $", {r.Ms} ms" : ""); ServerText.ToolTip = r is { Version: not "" } ? "Version: " + r.Version : null;
+        ServerText.Text = r == null ? Ü("Gerade nicht erreichbar") : Üf($"{r.Online} von {r.Plätze} online") + (r.Ms > 0 ? $", {r.Ms} ms" : ""); ServerText.ToolTip = r is { Version: not "" } ? "Version: " + r.Version : null;
     }
 
     void ServerÄndern(object s, RoutedEventArgs e)
@@ -159,7 +159,7 @@ public partial class Hauptfenster
     void ServerSpeichern(object s, RoutedEventArgs e)
     {
         var t = ServerAdresse.Text.Trim();
-        if (t != "" && Server.Zerlege(t) == null) { Meldung.Text = "Das ist keine Serveradresse. Sie sieht zum Beispiel so aus: germanpvp.de"; return; }
+        if (t != "" && Server.Zerlege(t) == null) { Meldung.Text = Ü("Das ist keine Serveradresse. Sie sieht zum Beispiel so aus: germanpvp.de"); return; }
         Schreibe("server.txt", t); if (!beschäftigt) Meldung.Text = ""; serverFrage++; ZeigeServer();
     }
 

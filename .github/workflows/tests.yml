@@ -1,0 +1,41 @@
+# Prüft jede Änderung, bevor sie jemand veröffentlicht: baut alles und lässt die Tests laufen. Veröffentlicht wird hier nichts.
+name: Tests
+on:
+  push:
+    branches: ['**', '!claude/*-ergebnis', '!claude/*-bilder']
+    paths-ignore: ['**.md', 'seite/**', 'FASSUNG.txt']
+  pull_request:
+    paths-ignore: ['**.md', 'seite/**', 'FASSUNG.txt']
+permissions:
+  contents: read
+concurrency: # kommt schnell etwas nach, zählt nur das Neueste
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  client:
+    name: Launcher und Spiel
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd agent && JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew assemble
+      - run: dotnet publish launcher -c Release -o dist
+      - run: dist/FlintClient.exe --selbsttest
+  sprache:
+    name: Englisch vollständig
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 dev/sprache.py
+  vermittler:
+    name: Vermittler
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vermittler
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm test

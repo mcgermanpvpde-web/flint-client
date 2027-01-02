@@ -21,18 +21,20 @@ final class Punkteseite extends Menu.Seite {
 
     @Override Menu.Seite davor() { return p == null ? null : new Punkteseite(o, menu, null); }
 
-    @Override String titel() { return p == null ? "Wegpunkte" : kurz(Wegpunkte.name(p), 120); }
+    @Override String titel() { return p == null ? "Wegpunkte" : kurz(Wegpunkte.roh(p), 120); }
 
     @Override String zeile() {
         if (p == null) return kurz(w.weltName(), 200) + (w.dim == null ? "" : ", " + Wegpunkte.ort(w.dim));
         String d = w.weit(p);
         if (!w.da(p)) return "Liegt in einem anderen Bereich dieses Servers";
-        return Wegpunkte.ort(p.dim) + (d.isEmpty() ? "" : ", " + d + " entfernt");
+        return Wegpunkte.ort(p.dim) + (d.isEmpty() ? "" : ", " + d + " " + Sprache.t("entfernt"));
     }
 
     private void sage(String s) { sagt = s; sagtBis = System.currentTimeMillis() + 4000; menu.neu(); }
 
-    @Override String tipp() { return System.currentTimeMillis() < sagtBis ? sagt : feld != KEINS ? "Enter übernimmt, Esc verwirft" : p != null ? "Esc führt zurück zur Liste" : "Nur du siehst diese Punkte"; }
+    @Override String sagt() { return System.currentTimeMillis() < sagtBis ? sagt : ""; }
+
+    @Override String tipp() { return feld != KEINS ? "Enter übernimmt, Esc verwirft" : p != null ? "Esc führt zurück zur Liste" : "Nur du siehst diese Punkte"; }
 
     @Override int hoechstens() { return (p == null ? w.hier().size() + 5 : 7) * 25; }
 
@@ -42,16 +44,16 @@ final class Punkteseite extends Menu.Seite {
         if (!o.mods.points.on) menu.button(c, i++, "Die Anzeige ist aus", "Schaltet das Modul Wegpunkte ein", "Einschalten", () -> { o.mods.points.on = true; o.mods.save(); });
         menu.button(c, i++, "Neuer Punkt", "Setzt einen Punkt genau hier", "Hier setzen", () -> { Wegpunkte.Punkt n = w.setze(); if (n != null) menu.open(new Punkteseite(o, menu, n)); });
         menu.button(c, i++, "Punkt von Freunden", "Erst den geteilten Text im Chat oder in Discord kopieren", "Einfügen", () -> { Wegpunkte.Punkt n = w.einfuegen(o.p.paste()); if (n == null) sage("In der Zwischenablage steht kein Wegpunkt"); else { Punkteseite s = new Punkteseite(o, menu, n); menu.open(s); s.sage("Eingefügt"); } });
-        if (w.weg != null) menu.button(c, i++, kurz(Wegpunkte.name(w.weg), 110) + " gelöscht", "Holt den gelöschten Punkt zurück", "Rückgängig", w::zurueck);
+        if (w.weg != null) menu.button(c, i++, kurz(Wegpunkte.roh(w.weg), 110) + " " + Sprache.t("gelöscht"), "Holt den gelöschten Punkt zurück", "Rückgängig", w::zurueck);
         List<Wegpunkte.Punkt> l = w.hier();
         if (l.isEmpty()) { c.text(LEER, 9, i * 25 + 7, Menu.DIM); menu.fits(LEER, Menu.LW - 9); return ++i * 25; }
         for (Wegpunkte.Punkt q : l) {
             int y = i++ * 25; String d = w.weit(q), name = Wegpunkte.name(q); boolean da = w.da(q); if (!da) d = "woanders"; else if (d.isEmpty()) d = kurz(Wegpunkte.ort(q.dim), 60);
             menu.add(Menu.ROW, 0, y, Menu.LW, 22, name, "", false, null);
             c.rect(9, y + 7, 8, 8, 0xFF000000 | Modules.COLORS[q.rgb]); c.frame(8, y + 6, 10, 10, 0x60000000);
-            c.text(kurz(name, 190 - Canvas.width(d) - 28), 23, y + 7, q.an && da ? 0xFFFFFF : Menu.DIM); c.text(d, 192 - Canvas.width(d), y + 7, Menu.DIM);
+            c.text(kurz(Sprache.roh(name), 190 - Canvas.width(d) - 28), 23, y + 7, q.an && da ? 0xFFFFFF : Menu.DIM); c.text(d, 192 - Canvas.width(d), y + 7, Menu.DIM);
             menu.add(Menu.BUTTON, 199, y + 3, 34, 16, "Zeigen " + name, q.an ? "Blendet den Punkt aus" : "Zeigt den Punkt in der Welt", q.an, () -> w.aendere(q, z -> z.an = !z.an)); Menu.label(c, q.an ? "An" : "Aus", 216, y + 7, q.an);
-            menu.add(Menu.BUTTON, 237, y + 3, 64, 16, "Ändern " + name, q.x + " " + q.y + " " + q.z + " in " + Wegpunkte.ort(q.dim), false, () -> menu.open(new Punkteseite(o, menu, q))); c.center("Ändern", 269, y + 7, 0xFFFFFF);
+            menu.add(Menu.BUTTON, 237, y + 3, 64, 16, "Ändern " + name, q.x + " " + q.y + " " + q.z + ", " + Wegpunkte.ort(q.dim), false, () -> menu.open(new Punkteseite(o, menu, q))); c.center("Ändern", 269, y + 7, 0xFFFFFF);
         }
         return i * 25 - 3;
     }
@@ -108,7 +110,8 @@ final class Punkteseite extends Menu.Seite {
 
     static String kurz(String s, int room) {
         if (Canvas.width(s) <= room) return s;
-        while (!s.isEmpty() && Canvas.width(s + "..") > room) s = s.substring(0, s.length() - 1);
-        return s + "..";
+        s = Sprache.t(s);
+        while (!s.isEmpty() && Canvas.width(Sprache.roh(s + "..")) > room) s = s.substring(0, s.length() - 1);
+        return Sprache.roh(s + "..");
     }
 }

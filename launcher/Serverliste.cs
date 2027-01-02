@@ -38,7 +38,7 @@ static class Serverliste
             if (liste is not { } l) return [.. alt[..(n.Ort - 1)], .. Liste(eintrag), .. alt[(n.Ort - 1)..]];
             return [.. alt[..l.Art], 10, .. Vier(l.Zahl + 1), .. alt[(l.Art + 5)..l.Ende], .. eintrag, .. alt[l.Ende..]];
         }
-        catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException) { throw new InvalidDataException("servers.dat ist beschädigt.", e); } // die Datei hört mittendrin auf
+        catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException) { throw new InvalidDataException(Ü("servers.dat ist beschädigt."), e); } // die Datei hört mittendrin auf
     }
 
     static bool Unserer(string ip) => ip.Trim().ToLowerInvariant().Split(':')[0].TrimEnd('.') is Adresse or "mc.germanpvp.de";
@@ -97,11 +97,14 @@ static class Serverliste
 
 public sealed partial class Core
 {
+    /// <summary>Der Schalter in den Optionen. Aus: Die Serverliste bleibt, wie sie ist.</summary>
+    internal bool ServerEintragen { get { try { return File.ReadAllText(Path.Combine(data, "serverliste.txt")).Trim() != "aus"; } catch (IOException) { return true; } } }
+
     /// <summary>Einmal je Profil. Wer den Eintrag löscht, bekommt ihn nicht wieder: flint-server.txt merkt sich, dass er schon da war.</summary>
     internal void TrageServerEin(Profil p)
     {
         string dir = InstanceDir(p.Id), datei = Path.Combine(dir, "servers.dat"), merker = Path.Combine(dir, "flint-server.txt");
-        if (File.Exists(merker) || Serverliste.Für(p.V) is not { } adresse || Läuft(p.Id)) return; // ein laufendes Spiel überschreibt die Liste
+        if (File.Exists(merker) || Serverliste.Für(p.V) is not { } adresse || Läuft(p.Id) || !ServerEintragen) return; // ein laufendes Spiel überschreibt die Liste
         try
         {
             if (Serverliste.Ergänze(File.Exists(datei) ? File.ReadAllBytes(datei) : null, adresse) is { } neu) Tausche(datei, neu);

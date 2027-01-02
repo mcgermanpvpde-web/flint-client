@@ -14,7 +14,7 @@ namespace FlintClient;
 public sealed record Eintrag(McVersion V)
 {
     public string Titel => V.Id;
-    public string Datum => V.Date.ToString("d. MMM yyyy", Core.Deutsch);
+    public string Datum => V.Date.ToString("d. MMM yyyy", Sprache.Land);
 }
 
 /// <summary>Ein Profil in der Übersicht und in der Auswahl unten</summary>
@@ -24,8 +24,8 @@ public sealed record Karte(Profil P, string Kurz, string Status, ImageSource? Bi
     public BitmapScalingMode Kanten => Für(P);
     /// <summary>Blöcke bleiben pixelig, das Bild eines Modpacks nicht.</summary>
     public static BitmapScalingMode Für(Profil p) => p.Bild == Core.EigenesBild ? BitmapScalingMode.HighQuality : BitmapScalingMode.NearestNeighbor;
-    public string SpielenName => $"{Titel} spielen";
-    public string BearbeitenName => $"{Titel} bearbeiten";
+    public string SpielenName => Üf($"{Titel} spielen");
+    public string BearbeitenName => Üf($"{Titel} bearbeiten");
     // Für Vorleseprogramme: ein lesbarer Name, und gleiche Zeilen gelten nicht als dieselbe, sonst merkt sich Windows die Knöpfe der vorigen Liste
     public bool Equals(Karte? x) => ReferenceEquals(this, x); public override int GetHashCode() => base.GetHashCode();
     public override string ToString() => Titel;
@@ -36,7 +36,7 @@ public sealed record Kachel(Inhalt X, ImageSource? Bild, Mod? Neuer)
 {
     static Visibility Wenn(bool da) => da ? Visibility.Visible : Visibility.Collapsed;
     public string Titel => X.Name;
-    public string Zusatz => X.Zusatz != "" ? X.Zusatz : "wählen";
+    public string Zusatz => X.Zusatz != "" ? X.Zusatz : Ü("wählen");
     public string Buchstabe => Bild == null && Titel.Length > 0 && Pixel.Kennt(Titel[..1].ToUpper()) ? Titel[..1].ToUpper() : "";
     public bool An => X.An == true;
     public double Deckkraft => X.An == false ? .55 : 1;
@@ -47,10 +47,10 @@ public sealed record Kachel(Inhalt X, ImageSource? Bild, Mod? Neuer)
     public Visibility FassungDa => Wenn(X.Mod != null);
     public Visibility ZusatzDa => Wenn(X.Mod == null && X.Zusatz != "");
     public Visibility WegDa => Wenn(X.An != null);
-    public string SchalterName => $"{Titel} eingeschaltet";
-    public string UpdateName => $"{Titel} aktualisieren auf {Neuer?.File}";
-    public string FassungName => $"{Titel}: Fassung wählen";
-    public string WegName => $"{Titel} entfernen";
+    public string SchalterName => Üf($"{Titel} eingeschaltet");
+    public string UpdateName => Üf($"{Titel} aktualisieren auf {Neuer?.File}");
+    public string FassungName => Üf($"{Titel}: Fassung wählen");
+    public string WegName => Üf($"{Titel} entfernen");
     public bool Equals(Kachel? x) => ReferenceEquals(this, x); public override int GetHashCode() => base.GetHashCode();
     public override string ToString() => Titel;
 }
@@ -98,8 +98,9 @@ public partial class Hauptfenster : Window
         InitializeComponent();
         ansicht = PListe;
         ram = int.TryParse(Lies("ram.txt"), out var r) ? r : 0;
-        SchließtAn.IsChecked = Schließt;
-        foreach (var an in new[] { true, false }) Animation.Children.Add(Wahl("bewegt", an ? "Bewegt" : "Standbild", an == Bewegt, () => { Schreibe("bewegt.txt", an ? "an" : "aus"); Bewegung(); }));
+        SchließtAn.IsChecked = Schließt; EintragAn.IsChecked = core.ServerEintragen;
+        foreach (var (id, name) in Sprache.Alle) Sprachen.Children.Add(Wahl("sprache", name, id == (Englisch ? "en" : "de"), () => Schreibe("sprache.txt", id)));
+        foreach (var an in new[] { true, false }) Animation.Children.Add(Wahl("bewegt", an ? Ü("Bewegt") : Ü("Standbild"), an == Bewegt, () => { Schreibe("bewegt.txt", an ? "an" : "aus"); Bewegung(); }));
         SpielerName.Text = Lies("spieler.txt"); Datenordner.Text = data;
         ZeigeKonto();
         BaueServer();
@@ -126,9 +127,9 @@ public partial class Hauptfenster : Window
     async Task Laden()
     {
         Aktiv(false);
-        Meldung.Text = "Lade Versionsliste …";
+        Meldung.Text = Ü("Lade Versionsliste …");
         try { versionen = await core.Versions(); Meldung.Text = ""; }
-        catch (Exception e) { Meldung.Text = "Versionsliste nicht erreichbar: " + e.Message; }
+        catch (Exception e) { Meldung.Text = Ü("Versionsliste nicht erreichbar: ") + e.Message; }
         LiesProfile();
         if ((profile.FirstOrDefault() ?? (versionen.Find(v => v.Type == "release") is { } neu ? Core.Standard(neu, neu.Loaders[0]) : null)) is { } p) Wähle(p);
         Aktiv(true);
@@ -137,8 +138,8 @@ public partial class Hauptfenster : Window
     async Task SucheFassung()
     {
         var text = "";
-        try { if (await Task.Run(core.LadeFassung) is { } nummer) text = $"Flint {nummer} ist geladen und beim nächsten Öffnen da."; }
-        catch (UnauthorizedAccessException) { text = "Es gibt eine neue Version von Flint. In diesem Ordner darf Flint sich nicht selbst erneuern, lege FlintClient.exe zum Beispiel auf den Desktop."; }
+        try { if (await Task.Run(core.LadeFassung) is { } nummer) text = Üf($"Flint {nummer} ist geladen und beim nächsten Öffnen da."); }
+        catch (UnauthorizedAccessException) { text = Ü("Es gibt eine neue Version von Flint. In diesem Ordner darf Flint sich nicht selbst erneuern, lege FlintClient.exe zum Beispiel auf den Desktop."); }
         catch (Exception) { } // kein Internet oder GitHub gestört: Flint läuft einfach so weiter
         if (text != "" && !beschäftigt) Meldung.Text = text;
     }
@@ -235,12 +236,12 @@ public partial class Hauptfenster : Window
 
     static string LoaderName(Loader l) => l switch { Loader.LegacyFabric => "Legacy Fabric", _ => "" + l };
 
-    static string Vor(DateTime? wann) => wann is not { } w ? "Noch nie gespielt" : (DateTime.Now - w) switch
+    static string Vor(DateTime? wann) => wann is not { } w ? Ü("Noch nie gespielt") : (DateTime.Now - w) switch
     {
-        { TotalMinutes: < 2 } => "Gerade eben", { TotalHours: < 1 } t => $"Vor {(int)t.TotalMinutes} Minuten", { TotalHours: < 2 } => "Vor einer Stunde", { TotalDays: < 1 } t => $"Vor {(int)t.TotalHours} Stunden", { TotalDays: < 2 } => "Gestern", { TotalDays: < 30 } t => $"Vor {(int)t.TotalDays} Tagen", _ => "Am " + w.ToString("d. MMMM yyyy", Core.Deutsch),
+        { TotalMinutes: < 2 } => Ü("Gerade eben"), { TotalHours: < 1 } t => Üf($"Vor {(int)t.TotalMinutes} Minuten"), { TotalHours: < 2 } => Ü("Vor einer Stunde"), { TotalDays: < 1 } t => Üf($"Vor {(int)t.TotalHours} Stunden"), { TotalDays: < 2 } => Ü("Gestern"), { TotalDays: < 30 } t => Üf($"Vor {(int)t.TotalDays} Tagen"), _ => "Am " + w.ToString("d. MMMM yyyy", Sprache.Land),
     };
 
-    Karte Zeichne(Profil p) { var (kurz, stand) = ($"{p.V.Id}, {LoaderName(p.Loader)}", core.Installed(p.Id) ? Vor(core.Gespielt(p.Id).Zuletzt) : "Nicht installiert"); return new(p, kurz, $"{kurz}, {char.ToLower(stand[0])}{stand[1..]}", Bildchen(p)); }
+    Karte Zeichne(Profil p) { var (kurz, stand) = ($"{p.V.Id}, {LoaderName(p.Loader)}", core.Installed(p.Id) ? Vor(core.Gespielt(p.Id).Zuletzt) : Ü("Nicht installiert")); return new(p, kurz, $"{kurz}, {char.ToLower(stand[0])}{stand[1..]}", Bildchen(p)); }
 
     void ProfileFiltern(object s, TextChangedEventArgs e) { ProfilSucheHinweis.Visibility = ProfilSuche.Text == "" ? Visibility.Visible : Visibility.Hidden; ZeigeKarten(); }
 
@@ -251,8 +252,8 @@ public partial class Hauptfenster : Window
         Gruppen.Children.Clear();
         foreach (var g in gruppen.Prepend(""))
         {
-            var k = new RadioButton { Style = (Style)Resources["Punkt"], GroupName = "gruppe", Tag = g == "" ? "▦" : "⌸", Content = new TextBlock { Text = g == "" ? "Alle" : g, TextTrimming = TextTrimming.CharacterEllipsis }, DataContext = "" + profile.Count(p => g == "" || p.Gruppe == g), IsChecked = g == gruppe };
-            System.Windows.Automation.AutomationProperties.SetName(k, g == "" ? "Alle Profile" : "Gruppe " + g);
+            var k = new RadioButton { Style = (Style)Resources["Punkt"], GroupName = "gruppe", Tag = g == "" ? "▦" : "⌸", Content = new TextBlock { Text = g == "" ? Ü("Alle") : g, TextTrimming = TextTrimming.CharacterEllipsis }, DataContext = "" + profile.Count(p => g == "" || p.Gruppe == g), IsChecked = g == gruppe };
+            System.Windows.Automation.AutomationProperties.SetName(k, g == "" ? Ü("Alle Profile") : Ü("Gruppe ") + g);
             k.Checked += (_, _) => { gruppe = g; ZeigeKarten(); }; // die Knöpfe bleiben stehen, sonst verliert die Tastatur den Fokus
             Gruppen.Children.Add(k);
         }
@@ -262,7 +263,7 @@ public partial class Hauptfenster : Window
     void ZeigeKarten()
     {
         Karten.ItemsSource = profile.Where(p => (gruppe == "" || p.Gruppe == gruppe) && (p.Name + " " + p.V.Id + " " + p.Loader).Contains(ProfilSuche.Text.Trim(), StringComparison.OrdinalIgnoreCase)).Select(Zeichne).ToList();
-        KeinProfil.Text = Karten.Items.Count > 0 ? "" : profile.Count == 0 ? "Hier erscheinen deine Profile. Jedes hat eigene Mods, Welten und Einstellungen." : "Dazu gibt es kein Profil.";
+        KeinProfil.Text = Karten.Items.Count > 0 ? "" : profile.Count == 0 ? Ü("Hier erscheinen deine Profile. Jedes hat eigene Mods, Welten und Einstellungen.") : Ü("Dazu gibt es kein Profil.");
     }
 
     void ProfilÖffnen(object s, RoutedEventArgs e) { Wähle(((Karte)((Button)s).Tag).P); ZeigProfil("mods"); }
@@ -307,7 +308,7 @@ public partial class Hauptfenster : Window
         foreach (var b in p?.Bild == Core.EigenesBild ? Core.Blöcke.Prepend(Core.EigenesBild) : Core.Blöcke)
         {
             var bild = b == Core.EigenesBild ? Bildchen(p!) : Block(b); var k = new RadioButton { Content = bild, IsChecked = b == neuesBild, Style = (Style)Resources["Block"] };
-            System.Windows.Automation.AutomationProperties.SetName(k, "Bild " + b);
+            System.Windows.Automation.AutomationProperties.SetName(k, Ü("Bild ") + b);
             void Nimm() { neuesBild = b; NeuesBild.Source = bild; RenderOptions.SetBitmapScalingMode(NeuesBild, b == Core.EigenesBild ? BitmapScalingMode.HighQuality : BitmapScalingMode.NearestNeighbor); }
             if (b == neuesBild) Nimm();
             k.Checked += (_, _) => Nimm(); Bilder.Children.Add(k);
@@ -321,7 +322,7 @@ public partial class Hauptfenster : Window
     {
         schritt = neu;
         foreach (FrameworkElement x in Schritte.Children) x.Visibility = x == neu ? Visibility.Visible : Visibility.Collapsed;
-        DialogTitel.Text = (string)neu.Tag; var frage = neu == WFrage || neu == WAbsturz; Zurück.Content = neu == WFrage ? "Abbrechen" : neu == WAbsturz ? "Schließen" : "Zurück"; Fertig.IsDefault = !frage; Fertig.Content = frage ? frageKnopf : alt != null ? "Speichern" : neu == WDetails ? "Profil erstellen" : "Weiter";
+        DialogTitel.Text = (string)neu.Tag; var frage = neu == WFrage || neu == WAbsturz; Zurück.Content = neu == WFrage ? Ü("Abbrechen") : neu == WAbsturz ? Ü("Schließen") : Ü("Zurück"); Fertig.IsDefault = !frage; Fertig.Content = frage ? frageKnopf : alt != null ? Ü("Speichern") : neu == WDetails ? Ü("Profil erstellen") : Ü("Weiter");
         Fuß.Visibility = neu == WNeu ? Visibility.Collapsed : Visibility.Visible; Zurück.Visibility = alt != null && neu == WVersion ? Visibility.Collapsed : Visibility.Visible; Fertig.Visibility = neu == WPakete || neu == WLauncher ? Visibility.Collapsed : Visibility.Visible;
         if (neu == WVersion) Zeige(); else if (neu == WLoader) ZeigeLoader(); else if (neu == WDetails) ZeigeDetails();
         if (ansicht != Dialog || SProfile.IsChecked != true) Zeig(Dialog);
@@ -358,7 +359,7 @@ public partial class Hauptfenster : Window
         bool Passt(McVersion v) => FRelease.IsChecked == true ? v.Type == "release" : FSnapshot.IsChecked == true ? v.Type == "snapshot" : v.Type.StartsWith("old_");
         var liste = versionen.Where(v => Passt(v) && v.Id.Contains(Suche.Text.Trim(), StringComparison.OrdinalIgnoreCase)).Select(v => new Eintrag(v)).ToList();
         füllt = true; Liste.ItemsSource = liste; Liste.SelectedItem = liste.Find(e => e.V == neueVersion); füllt = false;
-        NichtsGefunden.Text = versionen.Count == 0 ? "Die Versionsliste ist gerade nicht erreichbar. Prüfe dein Internet und öffne Flint noch einmal." : "Dazu gibt es keine Version.";
+        NichtsGefunden.Text = versionen.Count == 0 ? Ü("Die Versionsliste ist gerade nicht erreichbar. Prüfe dein Internet und öffne Flint noch einmal.") : Ü("Dazu gibt es keine Version.");
         NichtsGefunden.Visibility = liste.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -373,7 +374,7 @@ public partial class Hauptfenster : Window
         foreach (var (l, bild) in new[] { (Loader.Vanilla, "grass_block_side"), (v.Loaders.Contains(Loader.LegacyFabric) ? Loader.LegacyFabric : Loader.Fabric, "loom_front"), (Loader.Forge, "anvil"), (Loader.NeoForge, "smithing_table_front") })
         {
             var da = v.Loaders.Contains(l);
-            var k = new RadioButton { Content = LoaderName(l), DataContext = !da ? "Nicht verfügbar" : l == v.Loaders[0] && l != Loader.Vanilla ? "Empfohlen" : l == Loader.Vanilla ? "Ohne Mods" : "Verfügbar", Tag = Block(bild), IsEnabled = da, IsChecked = l == neuerLoader, Style = (Style)Resources["Loaderkachel"] };
+            var k = new RadioButton { Content = LoaderName(l), DataContext = !da ? Ü("Nicht verfügbar") : l == v.Loaders[0] && l != Loader.Vanilla ? Ü("Empfohlen") : l == Loader.Vanilla ? Ü("Ohne Mods") : Ü("Verfügbar"), Tag = Block(bild), IsEnabled = da, IsChecked = l == neuerLoader, Style = (Style)Resources["Loaderkachel"] };
             System.Windows.Automation.AutomationProperties.SetName(k, (string)k.Content);
             k.Checked += (_, _) => { NimmVersion(v, l); ZeigeLoaderText(); }; LoaderWahl.Children.Add(k);
         }
@@ -382,14 +383,14 @@ public partial class Hauptfenster : Window
 
     void ZeigeLoaderText()
     {
-        FassungText.Text = neueFassung == "" ? $"{LoaderName(neuerLoader)}, immer die empfohlene Fassung" : $"{LoaderName(neuerLoader)} {neueFassung}";
+        FassungText.Text = neueFassung == "" ? Üf($"{LoaderName(neuerLoader)}, immer die empfohlene Fassung") : $"{LoaderName(neuerLoader)} {neueFassung}";
         LoaderFassung.Visibility = neuerLoader == Loader.Vanilla ? Visibility.Collapsed : Visibility.Visible;
         Info.Text = neuerLoader switch
         {
-            Loader.Forge => "Die passenden Performance-Mods kommen automatisch dazu. Forge lebt von Spenden: patreon.com/LexManos",
-            Loader.LegacyFabric => "Für diese alte Version gibt es kaum Performance-Mods. Das Flint-Menü und schnelle Java-Einstellungen bekommst du trotzdem.",
-            Loader.Vanilla => "Minecraft ohne Mods. Das Flint-Menü ist trotzdem dabei" + (neueVersion!.Date > new DateTime(2025, 12, 12) ? "." : ", aber Module wie Koordinaten und Zoom brauchen in dieser Version einen Mod-Loader."), // erst nach 1.21.11 liefert Mojang lesbare Namen
-            _ => "Die passenden Performance-Mods kommen automatisch dazu.",
+            Loader.Forge => Ü("Die passenden Performance-Mods kommen automatisch dazu. Forge lebt von Spenden: patreon.com/LexManos"),
+            Loader.LegacyFabric => Ü("Für diese alte Version gibt es kaum Performance-Mods. Das Flint-Menü und schnelle Java-Einstellungen bekommst du trotzdem."),
+            Loader.Vanilla => Ü("Minecraft ohne Mods. Das Flint-Menü ist trotzdem dabei") + (neueVersion!.Date > new DateTime(2025, 12, 12) ? "." : Ü(", aber Module wie Koordinaten und Zoom brauchen in dieser Version einen Mod-Loader.")), // erst nach 1.21.11 liefert Mojang lesbare Namen
+            _ => Ü("Die passenden Performance-Mods kommen automatisch dazu."),
         };
     }
 
@@ -397,8 +398,8 @@ public partial class Hauptfenster : Window
     {
         var (v, l) = (neueVersion!, neuerLoader); var menü = Menü(s);
         void Eintrag(string text, string fassung) { var i = new MenuItem { Header = text, IsEnabled = fassung != neueFassung }; i.Click += (_, _) => { neueFassung = fassung; ZeigeLoaderText(); }; menü.Items.Add(i); }
-        try { var alle = await Core.LoaderVersions(v, l); menü.Items.Clear(); Eintrag("Immer die empfohlene Fassung", ""); foreach (var f in alle.Take(80)) Eintrag(f, f); }
-        catch (Exception f) when (f is HttpRequestException or TaskCanceledException or IOException) { menü.IsOpen = false; Meldung.Text = "Die Fassungen lassen sich nicht laden: " + f.Message; }
+        try { var alle = await Core.LoaderVersions(v, l); menü.Items.Clear(); Eintrag(Ü("Immer die empfohlene Fassung"), ""); foreach (var f in alle.Take(80)) Eintrag(f, f); }
+        catch (Exception f) when (f is HttpRequestException or TaskCanceledException or IOException) { menü.IsOpen = false; Meldung.Text = Ü("Die Fassungen lassen sich nicht laden: ") + f.Message; }
     }
 
     int Standardram(McVersion v) => ram != 0 ? ram : Core.Empfohlen(v, neuerLoader);
@@ -408,12 +409,12 @@ public partial class Hauptfenster : Window
         var v = neueVersion!; var name = $"{LoaderName(neuerLoader)} {v.Id}";
         if (ProfilName.Text == "" || ProfilName.Text == vorschlag) ProfilName.Text = vorschlag = name;
         RamRegler.Maximum = Math.Max(2, Core.PcRam >> 30); RamRegler.Value = neuerRam != 0 ? neuerRam : Standardram(v); ZeigeRam();
-        FlintText.Text = (alt?.Paket == true ? "Das Flint-Menü" : neuerLoader == Loader.Vanilla ? "Das Flint-Menü" : "Performance-Mods und das Flint-Menü") + ", das du im Spiel mit der rechten Umschalttaste öffnest";
+        FlintText.Text = (alt?.Paket == true ? Ü("Das Flint-Menü") : neuerLoader == Loader.Vanilla ? Ü("Das Flint-Menü") : Ü("Performance-Mods und das Flint-Menü")) + Ü(", das du im Spiel mit der rechten Umschalttaste öffnest");
     }
 
     void RamGewählt(object s, RoutedPropertyChangedEventArgs<double> e) { if (neueVersion is { } v) { neuerRam = (int)e.NewValue == Standardram(v) ? 0 : (int)e.NewValue; ZeigeRam(); } }
 
-    void ZeigeRam() => RamText.Text = $"{(int)RamRegler.Value} GB" + ((int)RamRegler.Value == Core.Empfohlen(neueVersion!, neuerLoader) ? $", empfohlen für deinen PC mit {Math.Round(Core.PcRam / (double)(1 << 30))} GB" : "");
+    void ZeigeRam() => RamText.Text = $"{(int)RamRegler.Value} GB" + ((int)RamRegler.Value == Core.Empfohlen(neueVersion!, neuerLoader) ? Üf($", empfohlen für deinen PC mit {Math.Round(Core.PcRam / (double)(1 << 30))} GB") : "");
 
     async void ProfilSpeichern(bool sicher = false)
     {
@@ -421,15 +422,15 @@ public partial class Hauptfenster : Window
         var name = ProfilName.Text.Trim() is { Length: > 0 } n ? n : Core.Standard(v, neuerLoader).Name; var vorher = alt;
         var p = new Profil(vorher?.Id ?? core.NeueId(name), name, v, neuerLoader, ProfilGruppe.Text.Trim(), neuesBild, neueFassung, neuerRam, FlintAn.IsChecked == true, vorher?.Paket == true);
         var da = vorher != null && core.Installed(p.Id); var wechsel = da && (vorher!.V != p.V || vorher.Loader != p.Loader); var umbau = wechsel || da && (vorher!.LoaderVersion != p.LoaderVersion || vorher.Flint != p.Flint);
-        if (!sicher && da && vorher!.V != p.V && Directory.Exists(Path.Combine(core.InstanceDir(p.Id), "saves"))) { Frage("Version ändern?", $"In diesem Profil liegen Welten. Minecraft wandelt sie beim Öffnen in {v.Id} um. Zurück geht das nicht, und mit einer älteren Version können sie kaputtgehen. Am sichersten kopierst du das Profil vorher.", "Trotzdem ändern", () => ProfilSpeichern(true)); return; }
+        if (!sicher && da && vorher!.V != p.V && Directory.Exists(Path.Combine(core.InstanceDir(p.Id), "saves"))) { Frage(Ü("Version ändern?"), Üf($"In diesem Profil liegen Welten. Minecraft wandelt sie beim Öffnen in {v.Id} um. Zurück geht das nicht, und mit einer älteren Version können sie kaputtgehen. Am sichersten kopierst du das Profil vorher."), Ü("Trotzdem ändern"), () => ProfilSpeichern(true)); return; }
         if (!umbau) core.Save(p); // beim Umbau erst, wenn die neue Version wirklich da ist
         if (vorher == null) Merke(p.Id);
         LiesProfile(); Wähle(p); ZeigProfil(vorher == null ? "mods" : bereich);
         if (vorher != null && !umbau) { if (da) await Arbeite(() => core.WriteProfile(p, ram)); return; }
         var hinweis = "";
         if (!await Arbeite(async () => hinweis = await core.Install(p, ram, Fortschritt, wechsel))) return;
-        if (wechsel && hinweis == "" && core.Inhalte(p, "mods").Any(x => x.Mod == null && x.An == true)) hinweis = $"Selbst hineingelegte Mods tauscht Flint nicht aus. Prüfe, ob sie zu {v.Id} mit {LoaderName(p.Loader)} passen.";
-        Meldung.Text = hinweis != "" ? hinweis : $"{name} ist fertig.";
+        if (wechsel && hinweis == "" && core.Inhalte(p, "mods").Any(x => x.Mod == null && x.An == true)) hinweis = Üf($"Selbst hineingelegte Mods tauscht Flint nicht aus. Prüfe, ob sie zu {v.Id} mit {LoaderName(p.Loader)} passen.");
+        Meldung.Text = hinweis != "" ? hinweis : Üf($"{name} ist fertig.");
     }
 
     // ---- Profile von außen: Modpacks, Dateien, andere Launcher ----
@@ -441,30 +442,30 @@ public partial class Hauptfenster : Window
         Zeig(PListe); (Profil P, string Hinweis) neu = default;
         if (!await Arbeite(async () => neu = await tun())) return;
         Merke(neu.P.Id); LiesProfile(); Wähle(neu.P); ZeigProfil("mods");
-        Meldung.Text = neu.Hinweis != "" ? neu.Hinweis : $"{neu.P.Name} ist fertig.";
+        Meldung.Text = neu.Hinweis != "" ? neu.Hinweis : Üf($"{neu.P.Name} ist fertig.");
     }
 
     void AusModpack(object s, RoutedEventArgs e) => Schritt(WPakete);
 
     void AusDatei(object s, RoutedEventArgs e)
     {
-        var wahl = new Microsoft.Win32.OpenFileDialog { Title = "Modpack auswählen", Filter = "Modpacks|*.mrpack;*.noriskpack;*.zip" };
+        var wahl = new Microsoft.Win32.OpenFileDialog { Title = Ü("Modpack auswählen"), Filter = "Modpacks|*.mrpack;*.noriskpack;*.zip" };
         if (wahl.ShowDialog(this) == true) Hole(() => core.InstallFile(wahl.FileName, null, versionen, ram, Fortschritt));
     }
 
     async void AusLauncher(object s, RoutedEventArgs e)
     {
-        Schritt(WLauncher); Fremde.ItemsSource = null; FremdHinweis.Text = "Suche …";
-        ZeigeFremde(await Task.Run(() => Core.Instanzen(Core.Launcherordner)), "Auf diesem PC liegen keine Profile von CurseForge oder Prism am üblichen Ort. Wähle den Ordner selbst, auch der von MultiMC geht.");
+        Schritt(WLauncher); Fremde.ItemsSource = null; FremdHinweis.Text = Ü("Suche …");
+        ZeigeFremde(await Task.Run(() => Core.Instanzen(Core.Launcherordner)), Ü("Auf diesem PC liegen keine Profile von CurseForge oder Prism am üblichen Ort. Wähle den Ordner selbst, auch der von MultiMC geht."));
     }
 
     async void FremdOrdner(object s, RoutedEventArgs e)
     {
-        var wahl = new Microsoft.Win32.OpenFolderDialog { Title = "Ordner des Launchers oder eines Profils auswählen" };
-        if (wahl.ShowDialog(this) == true) ZeigeFremde(await Task.Run(() => Core.Instanzen([wahl.FolderName])), $"In „{wahl.FolderName}“ gibt es keine Profile von CurseForge, Prism oder MultiMC.");
+        var wahl = new Microsoft.Win32.OpenFolderDialog { Title = Ü("Ordner des Launchers oder eines Profils auswählen") };
+        if (wahl.ShowDialog(this) == true) ZeigeFremde(await Task.Run(() => Core.Instanzen([wahl.FolderName])), Üf($"In „{wahl.FolderName}“ gibt es keine Profile von CurseForge, Prism oder MultiMC."));
     }
 
-    void ZeigeFremde(List<Fremd> liste, string keine) { Fremde.ItemsSource = liste; FremdHinweis.Text = liste.Count == 0 ? keine : "Flint kopiert Mods, Welten und Einstellungen. Das Original bleibt, wie es ist."; }
+    void ZeigeFremde(List<Fremd> liste, string keine) { Fremde.ItemsSource = liste; FremdHinweis.Text = liste.Count == 0 ? keine : Ü("Flint kopiert Mods, Welten und Einstellungen. Das Original bleibt, wie es ist."); }
 
     void FremdÜbernehmen(object s, RoutedEventArgs e) { var f = (Fremd)((Button)s).Tag; Hole(async () => (await core.Übernimm(f, versionen, ram, Fortschritt), "")); }
 
@@ -484,40 +485,40 @@ public partial class Hauptfenster : Window
     {
         var lauf = ++paketlauf; var a = PCurse.IsChecked == true ? Source.CurseForge : Source.Modrinth; var gesperrt = a == Source.CurseForge && !core.HasCurseKey;
         if (!weiter) { pakete.Clear(); Pakete.ItemsSource = null; PaketRaum.ScrollToTop(); }
-        MehrPakete.Visibility = Visibility.Collapsed; ZumSchlüssel.Visibility = gesperrt ? Visibility.Visible : Visibility.Collapsed; PaketHinweis.Text = gesperrt ? OhneSchlüssel : "Suche …";
+        MehrPakete.Visibility = Visibility.Collapsed; ZumSchlüssel.Visibility = gesperrt ? Visibility.Visible : Visibility.Collapsed; PaketHinweis.Text = gesperrt ? OhneSchlüssel : Ü("Suche …");
         if (gesperrt || versionen.Count == 0) return;
         try
         {
             var neu = await core.Search(a, PaketSuche.Text, versionen[0], Loader.Vanilla, pakete.Count, Art.Modpacks);
             if (lauf != paketlauf) return;
-            pakete.AddRange(neu); PaketHinweis.Text = pakete.Count == 0 ? "Dazu gibt es kein Modpack." : ""; MehrPakete.Visibility = neu.Count == Core.PageSize ? Visibility.Visible : Visibility.Collapsed;
+            pakete.AddRange(neu); PaketHinweis.Text = pakete.Count == 0 ? Ü("Dazu gibt es kein Modpack.") : ""; MehrPakete.Visibility = neu.Count == Core.PageSize ? Visibility.Visible : Visibility.Collapsed;
             Pakete.ItemsSource = pakete.Select(h => Treffer(h, false)).ToList();
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { if (lauf == paketlauf) PaketHinweis.Text = "Suche fehlgeschlagen: " + e.Message; }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { if (lauf == paketlauf) PaketHinweis.Text = Ü("Suche fehlgeschlagen: ") + e.Message; }
     }
 
-    static Zeile Treffer(Hit h, bool da) => new(h.Title, $"   {Zahl(h.Downloads)} Downloads", h.Text, h.Icon is { } i && i.StartsWith("https://") ? i : null, da ? "Installiert" : h.Blocked ? "Seite öffnen" : "Installieren", !da, h);
+    static Zeile Treffer(Hit h, bool da) => new(h.Title, $"   {Zahl(h.Downloads)} Downloads", h.Text, h.Icon is { } i && i.StartsWith("https://") ? i : null, da ? Ü("Installiert") : h.Blocked ? Ü("Seite öffnen") : Ü("Installieren"), !da, h);
 
     /// <summary>Ein Menü unter dem Knopf, das sich gleich füllt</summary>
-    static ContextMenu Menü(object knopf) { var m = new ContextMenu { PlacementTarget = (UIElement)knopf, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, IsOpen = true }; m.Items.Add(new MenuItem { Header = "Lade Fassungen …", IsEnabled = false }); return m; }
+    static ContextMenu Menü(object knopf) { var m = new ContextMenu { PlacementTarget = (UIElement)knopf, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, IsOpen = true }; m.Items.Add(new MenuItem { Header = Ü("Lade Fassungen …"), IsEnabled = false }); return m; }
 
     async void ProfilKopieren(object s, RoutedEventArgs e)
     {
         Profil? neu = null;
         if (!await Arbeite(async () => neu = await core.Copy(P!, Fortschritt))) return;
-        Merke(neu!.Id); LiesProfile(); Wähle(neu); Meldung.Text = $"{neu.Name} ist fertig.";
+        Merke(neu!.Id); LiesProfile(); Wähle(neu); Meldung.Text = Üf($"{neu.Name} ist fertig.");
     }
 
     void ProfilLöschen(object s, RoutedEventArgs e)
     {
-        if (P is { } p) Frage("Profil löschen?", $"„{p.Name}“ kommt mit allen Mods, Welten und Screenshots in den Papierkorb.", "Löschen", () => Lösche(p));
+        if (P is { } p) Frage(Ü("Profil löschen?"), Üf($"„{p.Name}“ kommt mit allen Mods, Welten und Screenshots in den Papierkorb."), Ü("Löschen"), () => Lösche(p));
     }
 
     void Lösche(Profil p)
     {
         if (!LauncherZu(() => Lösche(p))) return;
-        try { core.Delete(p); Meldung.Text = $"{p.Name} liegt im Papierkorb."; }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException or OperationCanceledException) { Meldung.Text = "Nicht gelöscht: " + x.Message; }
+        try { core.Delete(p); Meldung.Text = Üf($"{p.Name} liegt im Papierkorb."); }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or OperationCanceledException) { Meldung.Text = Ü("Nicht gelöscht: ") + x.Message; }
         P = null; LiesProfile(); var ergebnis = Meldung.Text;
         if ((profile.FirstOrDefault() ?? (versionen.Find(v => v.Type == "release") is { } neu ? Core.Standard(neu, neu.Loaders[0]) : null)) is { } nächstes) Wähle(nächstes);
         Zeig(PListe); Meldung.Text = ergebnis;
@@ -543,9 +544,9 @@ public partial class Hauptfenster : Window
         if (P is not { } p) return;
         Pfad.Text = "/   " + p.Name; Male(KopfBild, p);
         var fremd = !Pixel.Kennt(p.Name); KopfName.Text = fremd ? "" : p.Name; KopfNameFremd.Text = fremd ? p.Name : "";
-        KopfVersion.Content = p.V.Id; KopfLoader.Content = $"{LoaderName(p.Loader)} {p.LoaderVersion}".Trim(); KopfGruppe.Content = p.Gruppe != "" ? p.Gruppe : "Keine Gruppe";
+        KopfVersion.Content = p.V.Id; KopfLoader.Content = $"{LoaderName(p.Loader)} {p.LoaderVersion}".Trim(); KopfGruppe.Content = p.Gruppe != "" ? p.Gruppe : Ü("Keine Gruppe");
         var (zuletzt, dauer) = core.Gespielt(p.Id);
-        ZuletztText.Text = Vor(zuletzt); DauerText.Text = dauer.TotalMinutes < 1 ? "Noch keine" : dauer.TotalHours < 1 ? $"{(int)dauer.TotalMinutes} Minuten" : $"{(int)dauer.TotalHours} Std. {dauer.Minutes} Min.";
+        ZuletztText.Text = Vor(zuletzt); DauerText.Text = dauer.TotalMinutes < 1 ? Ü("Noch keine") : dauer.TotalHours < 1 ? $"{(int)dauer.TotalMinutes} Minuten" : $"{(int)dauer.TotalHours} Std. {dauer.Minutes} Min.";
         var (eigene, feste, groß) = await Task.Run(() => { var fest = core.Mods(p.Id).Count(m => m.Preset); var ordner = Path.Combine(core.InstanceDir(p.Id), "mods"); return ((Directory.Exists(ordner) ? Directory.GetFiles(ordner).Count(f => f.EndsWith(".jar") || f.EndsWith(".jar" + Core.Aus)) : 0) - fest, fest, core.Größe(p.Id)); });
         if (P?.Id != p.Id) return;
         BMods.DataContext = eigene > 0 ? "" + eigene : ""; BFlint.DataContext = feste > 0 ? "" + feste : "";
@@ -576,32 +577,32 @@ public partial class Hauptfenster : Window
         Anbieterwahl.Visibility = art != null && !ohneLoader ? Visibility.Visible : Visibility.Collapsed;
         Neu.Visibility = b == "flint" && !ohneLoader && p.Flint && !p.Paket ? Visibility.Visible : Visibility.Collapsed;
         ModOrdner.Visibility = b != "flint" && anbieter == null ? Visibility.Visible : Visibility.Collapsed;
-        ModSucheHinweis.Text = anbieter == null ? "Suchen" : $"Suchen für {p.V.Id}" + (b == "mods" ? $" mit {LoaderName(p.Loader)}" : "");
+        ModSucheHinweis.Text = anbieter == null ? Ü("Suchen") : Üf($"Suchen für {p.V.Id}") + (b == "mods" ? Üf($" mit {LoaderName(p.Loader)}") : "");
         var gesperrt = anbieter == Source.CurseForge && !core.HasCurseKey && !ohneLoader;
         Mehr.Visibility = Hinzufügen.Visibility = Visibility.Collapsed; ZeigeUpdates(p, false);
-        ModHinweis.Text = ohneLoader ? "Dieses Profil hat keinen Mod-Loader, deshalb laufen darin keine Mods." + (p.V.Loaders.Length > 1 ? " Oben beim Namen kannst du einen auswählen." : "") : gesperrt ? OhneSchlüssel : "";
+        ModHinweis.Text = ohneLoader ? Ü("Dieses Profil hat keinen Mod-Loader, deshalb laufen darin keine Mods.") + (p.V.Loaders.Length > 1 ? Ü(" Oben beim Namen kannst du einen auswählen.") : "") : gesperrt ? OhneSchlüssel : "";
         if (anbieter != null || ohneLoader) Kacheln.ItemsSource = null;
         if (anbieter == null || ohneLoader || gesperrt) ModListe.ItemsSource = null;
-        if (gesperrt) { Hinzufügen.Content = "Schlüssel eintragen"; Hinzufügen.Visibility = Visibility.Visible; }
+        if (gesperrt) { Hinzufügen.Content = Ü("Schlüssel eintragen"); Hinzufügen.Visibility = Visibility.Visible; }
         if (ohneLoader || gesperrt) return;
         if (anbieter is { } a) { await ZeigeTreffer(p, a, art!.Value, lauf, weiter); return; }
 
         List<(Inhalt X, ImageSource? Bild)> alles;
         try { alles = await Task.Run(() => core.Inhalte(p, b).AsParallel().AsOrdered().Select(x => (x, Klein(x.Bild))).ToList()); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or AggregateException) { if (lauf == suchlauf) ModHinweis.Text = "Der Ordner lässt sich gerade nicht lesen: " + e.Message; return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or AggregateException) { if (lauf == suchlauf) ModHinweis.Text = Ü("Der Ordner lässt sich gerade nicht lesen: ") + e.Message; return; }
         if (lauf != suchlauf) return; // inzwischen etwas anderes gewählt
         var liste = alles.Where(x => x.X.Name.Contains(ModSuche.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         void Fülle() { var neu = updates.GetValueOrDefault(p.Id + "/" + Updateordner(b)); Kacheln.ItemsSource = liste.Select(x => new Kachel(x.X, x.Bild, neu?.GetValueOrDefault(Core.OhneAus(x.X.Pfad)))).ToList(); ZeigeUpdates(p, true); }
         Fülle();
-        if (alles.Count == 0 && art != null && core.Installed(p.Id)) { Hinzufügen.Content = art switch { Art.Mods => "Mods hinzufügen", Art.Resourcepacks => "Texturen hinzufügen", _ => "Shader hinzufügen" }; Hinzufügen.Visibility = Visibility.Visible; }
-        if (liste.Count == 0) ModHinweis.Text = alles.Count > 0 ? "Dazu gibt es hier nichts." : !core.Installed(p.Id) ? beschäftigt ? "Das Profil wird gerade eingerichtet …" : "Dieses Profil ist noch nicht installiert." : b switch
+        if (alles.Count == 0 && art != null && core.Installed(p.Id)) { Hinzufügen.Content = art switch { Art.Mods => Ü("Mods hinzufügen"), Art.Resourcepacks => Ü("Texturen hinzufügen"), _ => Ü("Shader hinzufügen") }; Hinzufügen.Visibility = Visibility.Visible; }
+        if (liste.Count == 0) ModHinweis.Text = alles.Count > 0 ? Ü("Dazu gibt es hier nichts.") : !core.Installed(p.Id) ? beschäftigt ? Ü("Das Profil wird gerade eingerichtet …") : Ü("Dieses Profil ist noch nicht installiert.") : b switch
         {
-            "mods" => "Noch keine eigenen Mods." + (p.Flint && !p.Paket ? " Die Performance-Mods sind schon dabei, du findest sie unter „Flint Client“." : ""),
-            "flint" => p.Paket ? "Dieses Profil ist fertig zusammengestellt zu dir gekommen, deshalb mischt Flint keine eigenen Mods hinein." + (p.Flint ? " Das Flint-Menü öffnest du im Spiel trotzdem mit der rechten Umschalttaste." : "") : !p.Flint ? "Flint ist für dieses Profil ausgeschaltet. Einschalten kannst du es oben neben „Spielen“." : "Für diese Version gibt es keine Performance-Mods.",
-            "resourcepacks" => "Noch keine Texturen.",
-            "shaderpacks" => "Noch keine Shader. Zum Spielen damit braucht das Profil Iris, Oculus oder OptiFine.",
-            "datapacks" => "Noch keine Datenpakete. Sie gehören immer zu einer Welt: Lege sie dort in den Ordner „datapacks“.",
-            "saves" => "Noch keine Welten.", "screenshots" => "Noch keine Screenshots. Im Spiel machst du sie mit F2.", _ => "Noch keine Protokolle. Sie entstehen beim Spielen.",
+            "mods" => Ü("Noch keine eigenen Mods.") + (p.Flint && !p.Paket ? Ü(" Die Performance-Mods sind schon dabei, du findest sie unter „Flint Client“.") : ""),
+            "flint" => p.Paket ? Ü("Dieses Profil ist fertig zusammengestellt zu dir gekommen, deshalb mischt Flint keine eigenen Mods hinein.") + (p.Flint ? Ü(" Das Flint-Menü öffnest du im Spiel trotzdem mit der rechten Umschalttaste.") : "") : !p.Flint ? Ü("Flint ist für dieses Profil ausgeschaltet. Einschalten kannst du es oben neben „Spielen“.") : Ü("Für diese Version gibt es keine Performance-Mods."),
+            "resourcepacks" => Ü("Noch keine Texturen."),
+            "shaderpacks" => Ü("Noch keine Shader. Zum Spielen damit braucht das Profil Iris, Oculus oder OptiFine."),
+            "datapacks" => Ü("Noch keine Datenpakete. Sie gehören immer zu einer Welt: Lege sie dort in den Ordner „datapacks“."),
+            "saves" => Ü("Noch keine Welten."), "screenshots" => Ü("Noch keine Screenshots. Im Spiel machst du sie mit F2."), _ => Ü("Noch keine Protokolle. Sie entstehen beim Spielen."),
         };
         if (DateTime.UtcNow - gefragt > TimeSpan.FromHours(1)) { updates = []; gefragt = DateTime.UtcNow; }
         if (Updateordner(b) is not { Length: > 0 } ordner || updates.ContainsKey(p.Id + "/" + ordner) || beschäftigt) return;
@@ -616,17 +617,17 @@ public partial class Hauptfenster : Window
         {
             if (!weiter) { treffer.Clear(); ModListe.ItemsSource = null; }
             gesucht = "";
-            ModHinweis.Text = "Suche …";
+            ModHinweis.Text = Ü("Suche …");
             try
             {
                 var neu = await core.Search(a, ModSuche.Text, p.V, p.Loader, treffer.Count, art);
                 if (lauf != suchlauf) return;
                 treffer.AddRange(neu); mehrDa = neu.Count == Core.PageSize; gesucht = ziel;
-                ModHinweis.Text = treffer.Count == 0 ? $"Nichts gefunden, das zu {p.V.Id} passt." : "";
+                ModHinweis.Text = treffer.Count == 0 ? Üf($"Nichts gefunden, das zu {p.V.Id} passt.") : "";
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
             {
-                if (lauf == suchlauf) ModHinweis.Text = "Suche fehlgeschlagen: " + e.Message;
+                if (lauf == suchlauf) ModHinweis.Text = Ü("Suche fehlgeschlagen: ") + e.Message;
                 return;
             }
         }
@@ -640,11 +641,11 @@ public partial class Hauptfenster : Window
     async void ModKnopf(object s, RoutedEventArgs e)
     {
         var z = (Zeile)((Button)s).Tag;
-        if (ansicht == Dialog) { if (z.Hit.Blocked) { Öffne(z.Hit.Page); Meldung.Text = "Der Autor erlaubt Downloads nur über die CurseForge-Seite. Lade das Modpack dort und wähle es dann unter „Aus einer Datei“."; } else Hole(() => core.InstallPack(z.Hit, versionen, ram, Fortschritt)); return; }
+        if (ansicht == Dialog) { if (z.Hit.Blocked) { Öffne(z.Hit.Page); Meldung.Text = Ü("Der Autor erlaubt Downloads nur über die CurseForge-Seite. Lade das Modpack dort und wähle es dann unter „Aus einer Datei“."); } else Hole(() => core.InstallPack(z.Hit, versionen, ram, Fortschritt)); return; }
         var p = P!; var hinweis = ""; var art = Suchbar ?? Art.Mods;
-        if (z.Hit.Blocked) { Öffne(z.Hit.Page); Meldung.Text = "Der Autor erlaubt Downloads nur über die CurseForge-Seite. Lade die Datei dort und lege sie über „Ordner“ zu den anderen."; return; }
+        if (z.Hit.Blocked) { Öffne(z.Hit.Page); Meldung.Text = Ü("Der Autor erlaubt Downloads nur über die CurseForge-Seite. Lade die Datei dort und lege sie über „Ordner“ zu den anderen."); return; }
         if (await Arbeite(async () => { if (art == Art.Mods) hinweis = await core.AddMod(p, z.Hit.Source, z.Hit.Project, ram, Fortschritt); else await core.AddPack(p, art, z.Hit.Source, z.Hit.Project, Fortschritt); }))
-            Meldung.Text = hinweis != "" ? hinweis : art == Art.Mods ? $"{z.Titel} ist installiert und beim nächsten Spielstart dabei." : $"{z.Titel} ist installiert. Wähle es im Spiel in den Grafikeinstellungen aus.";
+            Meldung.Text = hinweis != "" ? hinweis : art == Art.Mods ? Üf($"{z.Titel} ist installiert und beim nächsten Spielstart dabei.") : Üf($"{z.Titel} ist installiert. Wähle es im Spiel in den Grafikeinstellungen aus.");
     }
 
     static Inhalt X(object s) => ((Kachel)((FrameworkElement)s).Tag).X;
@@ -663,13 +664,13 @@ public partial class Hauptfenster : Window
     async void Wegwerfen(object s, RoutedEventArgs e)
     {
         var p = P!; var x = X(s);
-        if (await Arbeite(async () => { if (x.Mod is { } m) await core.RemoveMod(p, m, Fortschritt); else Core.Wirf(x); })) Meldung.Text = $"{x.Name} ist entfernt.";
+        if (await Arbeite(async () => { if (x.Mod is { } m) await core.RemoveMod(p, m, Fortschritt); else Core.Wirf(x); })) Meldung.Text = Üf($"{x.Name} ist entfernt.");
     }
 
     async void Tausche(Inhalt x, Mod neu)
     {
         var p = P!; var hinweis = "";
-        if (await Arbeite(async () => hinweis = await core.ChangeMod(p, x.Mod!, neu, Fortschritt))) Meldung.Text = hinweis != "" ? hinweis : $"{x.Name} ist jetzt {neu.File}.";
+        if (await Arbeite(async () => hinweis = await core.ChangeMod(p, x.Mod!, neu, Fortschritt))) Meldung.Text = hinweis != "" ? hinweis : Üf($"{x.Name} ist jetzt {neu.File}.");
     }
 
     async void FassungWählen(object s, RoutedEventArgs e)
@@ -679,9 +680,9 @@ public partial class Hauptfenster : Window
         {
             var alle = await core.Fassungen(P!, x.Mod!); menü.Items.Clear();
             foreach (var m in alle.Take(40)) { var i = new MenuItem { Header = m.File, IsEnabled = m.Id != x.Mod!.Id }; i.Click += (_, _) => Tausche(x, m); menü.Items.Add(i); }
-            if (alle.Count == 0) menü.Items.Add(new MenuItem { Header = "Für diese Version gibt es keine.", IsEnabled = false });
+            if (alle.Count == 0) menü.Items.Add(new MenuItem { Header = Ü("Für diese Version gibt es keine."), IsEnabled = false });
         }
-        catch (Exception f) when (f is HttpRequestException or TaskCanceledException or IOException) { menü.IsOpen = false; Meldung.Text = "Die Fassungen lassen sich nicht laden: " + f.Message; }
+        catch (Exception f) when (f is HttpRequestException or TaskCanceledException or IOException) { menü.IsOpen = false; Meldung.Text = Ü("Die Fassungen lassen sich nicht laden: ") + f.Message; }
     }
 
     void KachelÖffnen(object s, RoutedEventArgs e) => Öffne(X(s).Pfad);
@@ -689,7 +690,7 @@ public partial class Hauptfenster : Window
     void SchlüsselSpeichern(object s, RoutedEventArgs e)
     {
         if (SchlüsselFeld.Password.Trim() == "") return;
-        core.SaveCurseKey(SchlüsselFeld.Password); SchlüsselFeld.Clear(); gesucht = ""; SchlüsselMeldung.Text = "Gespeichert. CurseForge kannst du jetzt in jedem Profil benutzen.";
+        core.SaveCurseKey(SchlüsselFeld.Password); SchlüsselFeld.Clear(); gesucht = ""; SchlüsselMeldung.Text = Ü("Gespeichert. CurseForge kannst du jetzt in jedem Profil benutzen.");
     }
 
     void SchlüsselSeite(object s, RoutedEventArgs e) => Öffne("https://console.curseforge.com/#/api-keys");
@@ -697,7 +698,7 @@ public partial class Hauptfenster : Window
 
     void OtterSeite(object s, RoutedEventArgs e) => Öffne("https://mcmodels.net/products/11051/sleepy-the-otter");
 
-    const string OhneSchlüssel = "CurseForge verlangt einen eigenen Schlüssel. Den trägst du einmal in den Optionen ein, danach geht es hier genauso wie bei Modrinth.";
+    static string OhneSchlüssel => Ü("CurseForge verlangt einen eigenen Schlüssel. Den trägst du einmal in den Optionen ein, danach geht es hier genauso wie bei Modrinth.");
 
     /// <summary>Der Knopf unter einem leeren Bereich: Mods suchen oder erst den Schlüssel eintragen.</summary>
     void HinzufügenGeklickt(object s, RoutedEventArgs e) { if (Anbieter == Source.CurseForge) ZuOptionen(s, e); else TModrinth.IsChecked = true; }
@@ -711,31 +712,31 @@ public partial class Hauptfenster : Window
         Profilwahl.IsEnabled = Anlegen.IsEnabled = Schritte.IsEnabled = Karten.IsEnabled = Kacheln.IsEnabled = ModListe.IsEnabled = Fertig.IsEnabled = Einstellen.IsEnabled = KopfVersion.IsEnabled = KopfLoader.IsEnabled = KopfGruppe.IsEnabled = Weg.IsEnabled = an; Spielen.IsEnabled = Beitreten.IsEnabled = an && P != null; Doppeln.IsEnabled = Neu.IsEnabled = an && da; ModOrdner.IsEnabled = ProfilOrdner.IsEnabled = Ordner.IsEnabled = da;
         Balken.Visibility = an ? Visibility.Collapsed : Visibility.Visible;
         ZeigeKnopf();
-        ProfilTitel.Text = P?.Name ?? "Kein Profil"; Blockbild.Source = null; if (P is { } p) Male(Blockbild, p);
-        ProfilText.Text = P == null ? "" : $"{P.V.Id}, {LoaderName(P.Loader)}" + (da ? "" : ", nicht installiert");
+        ProfilTitel.Text = P?.Name ?? Ü("Kein Profil"); Blockbild.Source = null; if (P is { } p) Male(Blockbild, p);
+        ProfilText.Text = P == null ? "" : $"{P.V.Id}, {LoaderName(P.Loader)}" + (da ? "" : Ü(", nicht installiert"));
     }
 
     bool Abgemeldet => Core.AppId != "" && core.Angemeldet() == null;
 
-    void ZeigeKnopf() => Spielen.Content = Abgemeldet ? "Anmelden" : P == null || Installiert ? "Spielen" : "Installieren";
+    void ZeigeKnopf() => Spielen.Content = Abgemeldet ? Ü("Anmelden") : P == null || Installiert ? Ü("Spielen") : Ü("Installieren");
 
     async Task<bool> Arbeite(Func<Task> tun)
     {
         Aktiv(false);
         try { await tun(); return true; }
-        catch (Exception e) { Meldung.Text = "Das hat nicht geklappt: " + e.Message; return false; }
+        catch (Exception e) { Meldung.Text = Ü("Das hat nicht geklappt: ") + e.Message; return false; }
         finally { updates = []; LiesProfile(); Aktiv(true); if (PListe.IsVisible) ZeigeProfile(); if (PProfil.IsVisible) { ZeigeKopf(); ZeigeInhalt(); } }
     }
 
     IProgress<string> Fortschritt => new Progress<string>(t => { if (beschäftigt) Meldung.Text = t; }); // späte Meldungen nach dem Ende verwerfen
 
-    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.MitSicherung(p, [], () => core.Install(p, ram, Fortschritt)))) Meldung.Text = hinweis != "" ? hinweis : $"Mod-Loader und Mods in {p.Name} sind neu eingerichtet."; }
+    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.MitSicherung(p, [], () => core.Install(p, ram, Fortschritt)))) Meldung.Text = hinweis != "" ? hinweis : Üf($"Mod-Loader und Mods in {p.Name} sind neu eingerichtet."); }
 
     /// <summary>Ein laufender Launcher überschreibt seine Profildatei beim Beenden. Dann bitten wir ihn zu schließen und versuchen es danach noch einmal.</summary>
     bool LauncherZu(Action nochmal)
     {
         if (Process.GetProcessesByName("MinecraftLauncher").Length == 0) return true;
-        Frage("Launcher schließen", "Der Minecraft Launcher ist noch offen. Schließe ihn, sonst übernimmt er die Änderung nicht.", "Weiter", nochmal);
+        Frage(Ü("Launcher schließen"), Ü("Der Minecraft Launcher ist noch offen. Schließe ihn, sonst übernimmt er die Änderung nicht."), Ü("Weiter"), nochmal);
         return false;
     }
 
@@ -746,7 +747,7 @@ public partial class Hauptfenster : Window
         if (P is not { } p || !LauncherZu(() => Start(s, e))) return;
         if (!await Arbeite(() => core.Installed(p.Id) ? core.WriteProfile(p, ram) : core.Install(p, ram, Fortschritt))) return;
         Merke(p.Id); LiesProfile(); Aktiv(true);
-        Meldung.Text = ÖffneLauncher() ? $"Der Minecraft Launcher öffnet sich. „{Core.ProfileName(p)}“ ist dort schon ausgewählt." : "Installiert. Zum Spielen fehlt noch der Minecraft Launcher von Mojang, du findest ihn auf der Startseite.";
+        Meldung.Text = ÖffneLauncher() ? Üf($"Der Minecraft Launcher öffnet sich. „{Core.ProfileName(p)}“ ist dort schon ausgewählt.") : Ü("Installiert. Zum Spielen fehlt noch der Minecraft Launcher von Mojang, du findest ihn auf der Startseite.");
     }
 
     /// <summary>Laden und starten ohne den offiziellen Launcher</summary>
@@ -757,7 +758,7 @@ public partial class Hauptfenster : Window
         {
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
             konto = await core.Frisch(); seit = DateTime.Now; spiel = await Task.Run(() => core.Starte(p, ram, konto, log, server)); spiele++;
-            Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
+            Merke(p.Id); Meldung.Text = Üf($"{p.Name} startet …");
             await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
         });
         if (spiel == null) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
@@ -771,10 +772,10 @@ public partial class Hauptfenster : Window
     async Task Melde()
     {
         anmeldung?.Cancel(); var diese = anmeldung = new();
-        Meldung.Text = "Melde dich in deinem Browser mit deinem Microsoft-Konto an.";
-        try { Meldung.Text = $"Angemeldet als {(await core.Anmelden(Öffne, diese.Token)).Name}."; }
+        Meldung.Text = Ü("Melde dich in deinem Browser mit deinem Microsoft-Konto an.");
+        try { Meldung.Text = Üf($"Angemeldet als {(await core.Anmelden(Öffne, diese.Token)).Name}."); }
         catch (OperationCanceledException) when (diese.IsCancellationRequested) { return; }
-        catch (Exception x) when (x is HttpRequestException or TaskCanceledException or IOException) { Meldung.Text = x is IOException ? x.Message : "Die Anmeldung geht gerade nicht: " + x.Message; Activate(); return; }
+        catch (Exception x) when (x is HttpRequestException or TaskCanceledException or IOException) { Meldung.Text = x is IOException ? x.Message : Ü("Die Anmeldung geht gerade nicht: ") + x.Message; Activate(); return; }
         Activate(); Ordne(); await LadeSkin();
     }
 
@@ -835,7 +836,7 @@ public partial class Hauptfenster : Window
             if (kleidung == null) await core.LoadSkin(konto?.Id ?? await core.FindPlayer(wer));
             ZeigeSkin(); SkinMeldung.Text = ""; LiesWahl();
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException) { SkinMeldung.Text = e is System.Text.Json.JsonException ? "Mojang hat zu diesem Konto noch keinen Skin." : "Der Skin lässt sich gerade nicht laden: " + e.Message; } // bis dahin gilt der zuletzt geladene
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException) { SkinMeldung.Text = e is System.Text.Json.JsonException ? Ü("Mojang hat zu diesem Konto noch keinen Skin.") : Ü("Der Skin lässt sich gerade nicht laden: ") + e.Message; } // bis dahin gilt der zuletzt geladene
     }
 
     /// <summary>Name von Hand, nur solange die Anmeldung beim offiziellen Launcher liegt</summary>
@@ -845,9 +846,9 @@ public partial class Hauptfenster : Window
     {
         var konto = core.Account(); var name = konto?.Name ?? Eingetragen; var eigene = Core.AppId != "";
         ZeigeKnopf(); Name.Text = name == "" ? "Steve" : name;
-        Konto.Text = konto != null ? "Microsoft-Konto" : "Nicht angemeldet";
-        if (eigene) { KontoTitel.Text = "Dein Konto"; KontoKnopf.Visibility = Visibility.Visible; KontoKnopf.Content = konto != null ? "Abmelden" : "Mit Microsoft anmelden"; }
-        KontoText.Text = eigene ? konto != null ? $"Du bist als {konto.Value.Name} angemeldet." : "Melde dich mit dem Microsoft-Konto an, dem dein Minecraft gehört. Das passiert in deinem Browser, Flint bekommt dein Passwort nicht zu sehen." : konto != null ? $"Kommt automatisch von deinem Microsoft-Konto ({konto.Value.Name})." : "Sobald du im Minecraft Launcher mit deinem Microsoft-Konto angemeldet bist, erscheint hier automatisch dein Skin. Bis dahin kannst du deinen Namen eintragen.";
+        Konto.Text = konto != null ? "Microsoft-Konto" : Ü("Nicht angemeldet");
+        if (eigene) { KontoTitel.Text = Ü("Dein Konto"); KontoKnopf.Visibility = Visibility.Visible; KontoKnopf.Content = konto != null ? Ü("Abmelden") : Ü("Mit Microsoft anmelden"); }
+        KontoText.Text = eigene ? konto != null ? Üf($"Du bist als {konto.Value.Name} angemeldet.") : Ü("Melde dich mit dem Microsoft-Konto an, dem dein Minecraft gehört. Das passiert in deinem Browser, Flint bekommt dein Passwort nicht zu sehen.") : konto != null ? Üf($"Kommt automatisch von deinem Microsoft-Konto ({konto.Value.Name}).") : Ü("Sobald du im Minecraft Launcher mit deinem Microsoft-Konto angemeldet bist, erscheint hier automatisch dein Skin. Bis dahin kannst du deinen Namen eintragen.");
         NameFeld.Visibility = eigene || konto != null ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -904,6 +905,6 @@ public partial class Hauptfenster : Window
         catch (Exception x) when (x is HttpRequestException or TaskCanceledException or IOException) { SkinMeldung.Text = x.Message; return; }
         Schreibe("spieler.txt", name); // erst merken, wenn es den Namen gibt
         await LadeSkin(true);
-        if (SkinMeldung.Text == "" && name != "") SkinMeldung.Text = "Geladen.";
+        if (SkinMeldung.Text == "" && name != "") SkinMeldung.Text = Ü("Geladen.");
     }
 }

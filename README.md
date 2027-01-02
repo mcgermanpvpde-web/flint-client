@@ -12,6 +12,9 @@ Website and download: https://germanpvp.de/flint/ (German and English)
 - The wardrobe changes your Minecraft skin and cape without starting the game, and has capes, wings, hats, back items and pets of its own. You can wear a cape made from your own picture (only you see it) and name your pet. A running game picks up the change at once. Flint's own items are drawn by `dev/kosmetik.py` and need a mod loader up to 1.21.11.
 - Right Shift opens the in-game menu with 41 modules such as FPS, coordinates and zoom. Right-click a module to change its settings. N sets a waypoint where you stand. On servers Flint keeps the waypoints of lobby and game worlds apart where Minecraft can tell them apart (1.15 to 1.21.11 at least), and death points can be turned off there.
 - The start page shows your favourite server with its player count. One click starts the selected profile and joins it. Flint asks the server the same way Minecraft's server list does, without your name or account. The address is in `server.txt` in the Flint folder.
+- The wardrobe remembers whole outfits, marks favourites (right-click) and can roll a random outfit, in the launcher and in the game. Waypoints can be shared as text: copy, send, paste.
+- Flint adds germanpvp.de to a profile's server list once, on its first start. A switch in the options turns that off.
+- Launcher and in-game menu are in German and English. Flint follows the Windows language until you choose one in the options. The code holds the German texts, `agent/src/main/resources/flint/en.txt` the English ones for both, and `python3 dev/sprache.py` lists what is missing.
 
 Flint updates itself: on start it looks for a newer release in this repository, checks its SHA-256 and swaps the file when the window is closed.
 
@@ -41,7 +44,7 @@ dotnet publish -c Release -o ../dist
 ../dist/FlintClient.exe --selbsttest
 ```
 
-A local build has version 0.0.0 and never updates itself. Pushing a tag such as `v1.0.1` builds and publishes a release (`.github/workflows/release.yml`).
+A local build has version 0.0.0 and never updates itself. Pushing a tag such as `v1.0.1` builds and publishes a release (`.github/workflows/release.yml`). Every push and pull request is built and tested first (`.github/workflows/tests.yml`).
 
 The otter on the home page and the otter pet in the wardrobe (`launcher/otter.json`) are a [model by Nocsy](https://mcmodels.net/products/11051/sleepy-the-otter) and Joshua, used with permission from Nocsy. It is not part of Flint, so please ask before reusing it.
 

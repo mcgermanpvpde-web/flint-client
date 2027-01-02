@@ -84,7 +84,7 @@ public sealed partial class Core
     /// <summary>Spielt Updates ein, alle zusammen und mit neuen Abhängigkeiten. Liefert einen Hinweis, wenn etwas nicht passt.</summary>
     public async Task<string> Aktualisiere(Profil p, string ordner, Dictionary<string, Mod> was, IProgress<string> log)
     {
-        log.Report("Lade die Updates …");
+        log.Report(Ü("Lade die Updates …"));
         if (ordner != "mods") { await AktualisierePakete(p, ordner, was, log); return ""; }
         var ids = was.Values.Where(m => m.Source == Source.Modrinth).Select(m => $"\"{Uri.EscapeDataString(m.Id)}\"").ToList(); // mit den Abhängigkeiten, die stehen nicht in der gemerkten Antwort
         var voll = ids.Count == 0 ? [] : (await Json($"{Modrinth}/versions?ids=[{string.Join(',', ids)}]")).AsArray().Select(x => FromModrinth(x!)).ToList();
@@ -104,15 +104,15 @@ public sealed partial class Core
         if (nicht.Count > 0)
         {
             var merk = Merk(p.Id); if (merk[ordner] is JsonObject hier) { var l = hier["nicht"] as JsonArray ?? []; foreach (var n in nicht) l.Add(n.Id); hier["nicht"] = l.DeepClone(); WriteAtomic(UpdateDatei(p.Id), merk.ToJsonString()); }
-            if (hinweis == "") return $"{string.Join(", ", nicht.Select(n => n.File))} verträgt sich nicht mit den anderen Mods, dort bleibt die alte Fassung.";
+            if (hinweis == "") return Üf($"{string.Join(", ", nicht.Select(n => n.File))} verträgt sich nicht mit den anderen Mods, dort bleibt die alte Fassung.");
         }
-        return hinweis != "" ? hinweis + " Mit „Rückgängig“ ist alles wie vorher." : "";
+        return hinweis != "" ? hinweis + Ü(" Mit „Rückgängig“ ist alles wie vorher.") : "";
     }
 
     /// <summary>Führt etwas aus, das den Mods-Ordner ändert, und hebt auf, was dabei verschwindet.</summary>
     internal async Task<string> MitSicherung(Profil p, Dictionary<string, Mod> übernommen, Func<Task<string>> tun)
     {
-        if (Läuft(p.Id)) throw new IOException("In diesem Profil läuft noch ein Spiel. Schließe es zuerst.");
+        if (Läuft(p.Id)) throw new IOException(Ü("In diesem Profil läuft noch ein Spiel. Schließe es zuerst."));
         string mods = Path.Combine(InstanceDir(p.Id), "mods"), neu = Altes(p.Id, "mods") + ".neu"; if (Directory.Exists(neu)) Directory.Delete(neu, true);
         Directory.CreateDirectory(mods); Directory.CreateDirectory(neu);
         var vorher = Mods(p.Id); var lose = übernommen.Where(u => !vorher.Any(m => m.File.Equals(u.Key, StringComparison.OrdinalIgnoreCase))).ToList(); // Flint noch unbekannt
@@ -153,7 +153,7 @@ public sealed partial class Core
     /// <summary>Holt die Dateien vor dem letzten Update zurück. Was der Spieler seitdem selbst geändert hat, bleibt: Ein entfernter Mod kommt nicht wieder, ein ausgeschalteter bleibt aus.</summary>
     public void Nimm(Profil p, string ordner)
     {
-        if (Läuft(p.Id)) throw new IOException("In diesem Profil läuft noch ein Spiel. Schließe es zuerst.");
+        if (Läuft(p.Id)) throw new IOException(Ü("In diesem Profil läuft noch ein Spiel. Schließe es zuerst."));
         string ziel = Path.Combine(InstanceDir(p.Id), ordner), alt = Altes(p.Id, ordner); var liste = ordner == "mods" ? Mods(p.Id) : [];
         foreach (var t in Lies(p.Id, ordner))
         {
@@ -173,10 +173,10 @@ public sealed partial class Core
 
     async Task AktualisierePakete(Profil p, string ordner, Dictionary<string, Mod> was, IProgress<string> log)
     {
-        if (Läuft(p.Id)) throw new IOException("In diesem Profil läuft noch ein Spiel. Schließe es zuerst.");
+        if (Läuft(p.Id)) throw new IOException(Ü("In diesem Profil läuft noch ein Spiel. Schließe es zuerst."));
         string ziel = Path.Combine(InstanceDir(p.Id), ordner), neu = Altes(p.Id, ordner) + ".neu"; if (Directory.Exists(neu)) Directory.Delete(neu, true);
         Directory.CreateDirectory(neu); var wechsel = new List<Tausch>(); var geladen = Directory.CreateDirectory(Path.Combine(neu, "geladen")).FullName;
-        try { foreach (var m in was.Values) { log.Report($"Lade {m.File} …"); await Download(Adresse(m), Path.Combine(geladen, SafeName(m.File, ".zip")), m.Sha1); } } catch { Directory.Delete(neu, true); throw; }
+        try { foreach (var m in was.Values) { log.Report(Üf($"Lade {m.File} …")); await Download(Adresse(m), Path.Combine(geladen, SafeName(m.File, ".zip")), m.Sha1); } } catch { Directory.Delete(neu, true); throw; }
         foreach (var (alt, m) in was)
         {
             if (Dateien(p.Id, ordner).Find(f => Blank(f).Equals(alt, StringComparison.OrdinalIgnoreCase)) is not { } da) continue;
@@ -235,14 +235,14 @@ public partial class Hauptfenster
         var zurück = ordner == "" ? null : core.Rücknehmbar(p.Id, ordner); if (zurück is { } z && DateTime.Now - z.Wann > TimeSpan.FromDays(7)) zurück = null; // danach will das niemand mehr
         Updateleiste.Visibility = zeigen && (n > 0 || zurück != null) ? Visibility.Visible : Visibility.Collapsed;
         AlleUpdates.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; Rückgängig.Visibility = zurück != null ? Visibility.Visible : Visibility.Collapsed;
-        var (eins, viele) = ordner switch { "mods" => ("Ein Mod", "Mods"), "resourcepacks" => ("Ein Paket", "Pakete"), _ => ("Ein Shader", "Shader") };
-        var dort = ordner == "mods" && n > 0 ? updates[p.Id + "/mods"].Values.Count(m => m.Preset != (bereich == "flint")) : 0; var unter = bereich == "flint" ? "unter „Mods“" : "unter „Flint Client“"; // eigene und mitgelieferte Mods liegen in einem Ordner, stehen aber auf zwei Seiten
-        UpdateText.Text = n > 0 ? (n == 1 ? "Ein Update ist da" : $"{n} Updates sind da") + (dort == 0 ? "." : dort == n ? $", {unter}." : $", {dort} davon {unter}.") : zurück is { } w ? w.Zahl == 1 ? $"{eins} wurde aktualisiert. {Vor(w.Wann)}." : $"{w.Zahl} {viele} wurden aktualisiert. {Vor(w.Wann)}." : "";
+        var (eins, viele) = ordner switch { "mods" => (Ü("Ein Mod"), "Mods"), "resourcepacks" => (Ü("Ein Paket"), Ü("Pakete")), _ => (Ü("Ein Shader"), Ü("Shader")) };
+        var dort = ordner == "mods" && n > 0 ? updates[p.Id + "/mods"].Values.Count(m => m.Preset != (bereich == "flint")) : 0; var unter = bereich == "flint" ? Ü("unter „Mods“") : Ü("unter „Flint Client“"); // eigene und mitgelieferte Mods liegen in einem Ordner, stehen aber auf zwei Seiten
+        UpdateText.Text = n > 0 ? (n == 1 ? Ü("Ein Update ist da") : Üf($"{n} Updates sind da")) + (dort == 0 ? "." : dort == n ? $", {unter}." : Üf($", {dort} davon {unter}.")) : zurück is { } w ? w.Zahl == 1 ? Üf($"{eins} wurde aktualisiert. {Vor(w.Wann)}.") : Üf($"{w.Zahl} {viele} wurden aktualisiert. {Vor(w.Wann)}.") : "";
     }
 
-    void EinenAktualisieren(object s, RoutedEventArgs e) { var k = (Kachel)((FrameworkElement)s).Tag; Spiele(new() { [Core.OhneAus(k.X.Pfad)] = k.Neuer! }, $"{k.Titel} ist jetzt {k.Neuer!.File}."); }
+    void EinenAktualisieren(object s, RoutedEventArgs e) { var k = (Kachel)((FrameworkElement)s).Tag; Spiele(new() { [Core.OhneAus(k.X.Pfad)] = k.Neuer! }, Üf($"{k.Titel} ist jetzt {k.Neuer!.File}.")); }
 
-    void AlleAktualisieren(object s, RoutedEventArgs e) { if (updates.GetValueOrDefault(P!.Id + "/" + Updateordner(bereich)) is { Count: > 0 } u) Spiele(u, u.Count == 1 ? "Das Update ist drin." : $"{u.Count} Updates sind drin."); }
+    void AlleAktualisieren(object s, RoutedEventArgs e) { if (updates.GetValueOrDefault(P!.Id + "/" + Updateordner(bereich)) is { Count: > 0 } u) Spiele(u, u.Count == 1 ? Ü("Das Update ist drin.") : Üf($"{u.Count} Updates sind drin.")); }
 
     async void Spiele(Dictionary<string, Mod> was, string fertig)
     {
@@ -253,6 +253,6 @@ public partial class Hauptfenster
     async void ZurückNehmen(object s, RoutedEventArgs e)
     {
         var p = P!; var ordner = Updateordner(bereich);
-        if (await Arbeite(() => Task.Run(() => core.Nimm(p, ordner)))) Meldung.Text = "Alles ist wieder wie vor dem Update.";
+        if (await Arbeite(() => Task.Run(() => core.Nimm(p, ordner)))) Meldung.Text = Ü("Alles ist wieder wie vor dem Update.");
     }
 }

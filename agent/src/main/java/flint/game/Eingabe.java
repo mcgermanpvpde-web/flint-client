@@ -24,7 +24,7 @@ final class Eingabe {
 
     /** wert steht da, solange niemand tippt, leer blass, wenn es keinen gibt. Liefert, was zu sehen ist. */
     String male(Canvas c, int x, int y, boolean an, String wert, String leer) {
-        String s = an ? alles ? text : text + "_" : wert.isEmpty() ? leer : wert;
+        String s = an ? Sprache.roh(alles ? text : text + "_") : wert.isEmpty() ? leer : Sprache.roh(wert);
         if (an && alles) c.rect(x + 4, y + 3, Canvas.width(s) + 2, 10, 0x80F2762E);
         c.text(s, x + 5, y + 4, an || !wert.isEmpty() ? 0xFFFFFF : Menu.DIM);
         return s;

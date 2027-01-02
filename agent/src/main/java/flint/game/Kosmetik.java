@@ -510,7 +510,7 @@ final class Kosmetik {
         if (!petName.equals(signed)) {
             signed = petName; sign.n = 0; sign.licht = 15; sign.plain = true; int wide = Canvas.width(petName), h = 9;
             for (int layer = 0; layer < 2; layer++) { // hinten der Schatten, einen Punkt weiter rechts unten
-                Canvas c = new Canvas(wide + 1, h); c.plain(petName, layer == 0 ? 1 : 0, layer == 0 ? 1 : 0, 0xFFFFFF);
+                Canvas c = new Canvas(wide + 1, h); c.plain(Sprache.roh(petName), layer == 0 ? 1 : 0, layer == 0 ? 1 : 0, 0xFFFFFF);
                 for (int y = 0; y < h; y++) for (int x = 0; x < c.w; x++) {
                     int from = x; while (x < c.w && c.px[y * c.w + x] != 0) x++;
                     if (x > from) Stuecke.quad(sign, from - wide / 2f, h - y, layer * .4f, x - from, 0, 0, 0, -1, 0, 0, 0, 1, layer == 0 ? 0x3F3F3F : 0xFFFFFF);

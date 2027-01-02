@@ -36,16 +36,16 @@ public static class Eigenbild
         int[] px;
         try
         {
-            if (new FileInfo(quelle).Length > 30_000_000) throw new InvalidDataException("Das Bild ist zu groß. Nimm eines unter 30 MB.");
+            if (new FileInfo(quelle).Length > 30_000_000) throw new InvalidDataException(Ü("Das Bild ist zu groß. Nimm eines unter 30 MB."));
             var roh = File.ReadAllBytes(quelle); if (roh.Length > 4 && roh[0] == 0x89 && roh.AsSpan().IndexOf("IEND"u8) < 0) throw new FormatException(); // Windows füllt ein abgebrochenes PNG sonst still mit Schwarz
             using var s = new MemoryStream(roh);
             var kopf = BitmapDecoder.Create(s, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0]; // erst nur die Maße, ohne die Punkte zu entpacken
             int b = kopf.PixelWidth, h = kopf.PixelHeight;
-            if (b > 8192 || h > 8192) throw new InvalidDataException($"Das Bild ist zu groß ({b} × {h}). Erlaubt sind bis zu 8192 Pixel je Seite.");
-            if (b < 10 || h < 16) throw new InvalidDataException($"Das Bild ist zu klein ({b} × {h}). Ein Umhang braucht mindestens 10 × 16 Pixel.");
+            if (b > 8192 || h > 8192) throw new InvalidDataException(Üf($"Das Bild ist zu groß ({b} × {h}). Erlaubt sind bis zu 8192 Pixel je Seite."));
+            if (b < 10 || h < 16) throw new InvalidDataException(Üf($"Das Bild ist zu klein ({b} × {h}). Ein Umhang braucht mindestens 10 × 16 Pixel."));
             px = Zuschnitt(Szene.Punkte(kopf), b, h);
         }
-        catch (Exception e) when (e is not InvalidDataException && Kaputt(e)) { throw new InvalidDataException("Diese Datei lässt sich nicht als Bild öffnen. Vielleicht ist sie beschädigt."); }
+        catch (Exception e) when (e is not InvalidDataException && Kaputt(e)) { throw new InvalidDataException(Ü("Diese Datei lässt sich nicht als Bild öffnen. Vielleicht ist sie beschädigt.")); }
         var p = new PngBitmapEncoder(); p.Frames.Add(BitmapFrame.Create(Szene.Male(Breit, Hoch, (x, y) => px[y * Breit + x]))); using var m = new MemoryStream(); p.Save(m);
         Core.Tausche(Datei(data), m.ToArray());
     }

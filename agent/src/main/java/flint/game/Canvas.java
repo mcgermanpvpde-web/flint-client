@@ -46,7 +46,7 @@ final class Canvas {
         return b;
     }
 
-    static int width(String s) { int n = 0; for (int i = 0; i < s.length(); i++) n += WIDTH[s.charAt(i) & 255]; return n - 1; }
+    static int width(String s) { s = Sprache.t(s); int n = 0; for (int i = 0; i < s.length(); i++) n += WIDTH[s.charAt(i) & 255]; return n - 1; }
 
     void clear() { Arrays.fill(px, 0); }
 
@@ -64,10 +64,10 @@ final class Canvas {
     /** Text mit Minecraft-Schatten, y ist die Oberkante. */
     void text(String s, int x, int y, int rgb) { text(s, x, y, rgb, 1); }
 
-    void text(String s, int x, int y, int rgb, int size) { glyphs(s, x + size, y + size, 0xFF000000 | rgb >> 2 & 0x3F3F3F, size); glyphs(s, x, y, 0xFF000000 | rgb, size); }
+    void text(String s, int x, int y, int rgb, int size) { s = Sprache.t(s); glyphs(s, x + size, y + size, 0xFF000000 | rgb >> 2 & 0x3F3F3F, size); glyphs(s, x, y, 0xFF000000 | rgb, size); }
 
     /** Dunkler Text auf heller Fläche, ohne Schatten */
-    void plain(String s, int x, int y, int rgb) { glyphs(s, x, y, 0xFF000000 | rgb, 1); }
+    void plain(String s, int x, int y, int rgb) { glyphs(Sprache.t(s), x, y, 0xFF000000 | rgb, 1); }
 
     /** Symbol aus Zeilen mit # und Punkt */
     void icon(String rows, int x, int y, int rgb) { String[] r = rows.split(" "); for (int j = 0; j < r.length; j++) for (int i = 0; i < r[j].length(); i++) if (r[j].charAt(i) == '#') rect(x + i, y + j, 1, 1, 0xFF000000 | rgb); }
