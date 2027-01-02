@@ -13,7 +13,7 @@ const pixel = t => `<span class="v">${t}</span><span class="px" aria-hidden="tru
 const leer = fs.mkdtempSync(path.join(os.tmpdir(), 'flint-seite-')), liste = execFileSync(exe, ['--list', '--mc', leer, '--data', leer], { encoding: 'utf8' }).trim().split(/\r?\n/).map(z => z.split('\t')[2].split(' ')); fs.rmSync(leer, { recursive: true });
 const balken = [['Vanilla', 'Vanilla'], ['Fabric', 'Fabric'], ['Legacy Fabric', 'LegacyFabric'], ['Forge', 'Forge'], ['NeoForge', 'NeoForge']].map(([n, l]) => [n, liste.filter(x => x.includes(l)).length]);
 const version = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${exe}').VersionInfo.FileVersion`], { encoding: 'utf8' }).trim().replace(/\.0$/, ''); assert(version > '0.0.0', 'eigener Bau, nur Dateien von GitHub anbieten');
-const werte = { hash, version, alle: liste.length, datei: `https://germanpvp.de/flint/FlintClient.exe?v=${hash.slice(0, 8)}`, groesse: (b.length / 1e6).toFixed(1).replace('.', ',') + ' MB', datum: fs.statSync(exe).mtime.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }),
+const werte = { hash, version, alle: liste.length, datei: `https://germanpvp.de/flint/FlintSetup.exe?v=${hash.slice(0, 8)}`, ohne: `https://germanpvp.de/flint/FlintClient.exe?v=${hash.slice(0, 8)}`, groesse: (b.length / 1e6).toFixed(1).replace('.', ',') + ' MB', datum: fs.statSync(exe).mtime.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }),
   bild: sha(Buffer.concat(bilder.map(n => fs.readFileSync(path.join(von, n))))).slice(0, 8), balken: balken.map(([n, z]) => `<span>${n}</span><span><i style="width:${(z / liste.length * 100).toFixed(1)}%"></i></span><b>${z}</b>`).join('') };
 const vorlage = fs.readFileSync(path.join(von, 'index.html'), 'utf8'), fülle = (t, werte) => t.replace(/\[\[(.+?)\]\]/g, (_, t) => pixel(t)).replace(/\{\{(\w+)\}\}/g, (_, k) => { assert(werte[k] !== undefined, 'unbekannt: ' + k); return werte[k]; });
 // Die englische Seite entsteht aus der deutschen: en.json sagt, welcher Text wodurch ersetzt wird.
@@ -23,7 +23,7 @@ assert(balken.every(([, z]) => z > 0), 'ein Mod-Loader hat keine Versionen');
 
 fs.mkdirSync(ziel, { recursive: true });
 for (const n of bilder) fs.copyFileSync(path.join(von, n), path.join(ziel, n));
-fs.copyFileSync(exe, path.join(ziel, 'FlintClient.neu')); fs.renameSync(path.join(ziel, 'FlintClient.neu'), path.join(ziel, 'FlintClient.exe')); // nie eine halbe Datei anbieten
+for (const n of ['FlintClient', 'FlintSetup']) { fs.copyFileSync(exe, path.join(ziel, n + '.neu')); fs.renameSync(path.join(ziel, n + '.neu'), path.join(ziel, n + '.exe')); } // dieselbe Datei, als Setup installiert sie sich. Nie eine halbe anbieten
 fs.writeFileSync(path.join(ziel, 'en.html'), fülle(en, { ...werte, groesse: werte.groesse.replace(',', '.'), datum: fs.statSync(exe).mtime.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }) }));
 fs.writeFileSync(path.join(ziel, 'index.html'), fülle(vorlage, werte)); // zuletzt, dann passt alles zusammen
 console.log(ziel, werte.groesse, hash, balken.map(x => x.join(' ')).join(', '), 'von', liste.length);

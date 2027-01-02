@@ -15,6 +15,6 @@ RewriteRule ^(index\.html)?$ https://germanpvp.de/flint/en.html [R=302,L]
 <FilesMatch "^(index|en)\.html$">
 Header set Cache-Control "no-cache"
 </FilesMatch>
-<Files "FlintClient.exe">
+<FilesMatch "^Flint(Client|Setup)\.exe$">
 Header set Cache-Control "max-age=300"
-</Files>
+</FilesMatch>
