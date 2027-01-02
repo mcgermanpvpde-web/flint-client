@@ -12,7 +12,7 @@ public sealed partial class Core
 {
     sealed record Datei(string Url, string Pfad, string Sha1, long? Größe);
 
-    public async Task<Process> Starte(Profil p, int ramGb, Konto konto, IProgress<string> log)
+    public async Task<Process> Starte(Profil p, int ramGb, Konto konto, IProgress<string> log, string? server = null)
     {
         string id = File.ReadAllText(Path.Combine(InstanceDir(p.Id), "flint-version.txt")), spiel = InstanceDir(p.Id), libs = Path.Combine(mc, "libraries"), natives = Path.Combine(data, "natives", id);
         string Version(string v, string endung) => Path.Combine(mc, "versions", v, v + endung);
@@ -88,11 +88,12 @@ public sealed partial class Core
                 else if (Gilt(a!["rules"])) foreach (var x in a["value"] as JsonArray ?? [a["value"]!.DeepClone()]) yield return (string)x!;
         }
         var neu = Erbe("arguments") != null;
+        var (vorn, hinten) = server != null && Server.Zerlege(server) is { } dorthin ? await Task.Run(() => NachServer(dorthin, kette.Any(j => j.ToJsonString().Contains("quickPlayMultiplayer")), p)) : ([], []);
         string[] vorlage =
         [
-            .. Argumente(p, ramGb, (int?)Erbe("javaVersion")?["majorVersion"] ?? 8).Split(' '), .. protokollDatei != "" ? [(string)protokoll!["argument"]!] : Array.Empty<string>(),
+            .. Argumente(p, ramGb, (int?)Erbe("javaVersion")?["majorVersion"] ?? 8).Split(' '), .. vorn, .. protokollDatei != "" ? [(string)protokoll!["argument"]!] : Array.Empty<string>(),
             .. neu ? Liste("jvm") : ["-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump", "-Djava.library.path=${natives_directory}", "-cp", "${classpath}"], // der seltsame Name schaltet im Intel-Treiber die schnellen Einstellungen ein
-            (string)Erbe("mainClass")!, .. (string?)Erbe("minecraftArguments") is { } alte ? alte.Split(' ') : Liste("game"),
+            (string)Erbe("mainClass")!, .. (string?)Erbe("minecraftArguments") is { } alte ? alte.Split(' ') : Liste("game"), .. hinten,
         ];
         var start = new ProcessStartInfo(java[..^"java.exe".Length] + "javaw.exe") { WorkingDirectory = spiel, UseShellExecute = false };
         foreach (var a in vorlage) start.ArgumentList.Add(Regex.Replace(a, @"\$\{(\w+)\}", m => werte.GetValueOrDefault(m.Groups[1].Value, m.Value)));
@@ -100,6 +101,15 @@ public sealed partial class Core
         TrageServerEin(p);
         var lauf = Process.Start(start)!; MerkeLauf(p.Id, lauf);
         return lauf;
+    }
+
+    /// <summary>Argumente, mit denen Minecraft gleich auf einen Server geht: für Java und fürs Spiel. Ab 1.20 sucht es ihn selbst, bis 1.19 braucht es den aufgelösten Ort, und vor 1.6 kann es das noch nicht.</summary>
+    internal static (string[] Java, string[] Spiel) NachServer((string Host, int Port) a, bool schnell, Profil p)
+    {
+        var adresse = a.Port == 0 ? a.Host : $"{a.Host}:{a.Port}";
+        if (schnell) return ([], ["--quickPlayMultiplayer", adresse]);
+        if (p.V.Date < new DateTime(2013, 7, 1)) return ([], []);
+        var (host, port) = Server.Löse(a.Host, a.Port); return (p.Flint ? ["-Dflint.server=" + adresse] : [], ["--server", host, "--port", "" + port]); // das Spiel merkt sich dort keine Adresse, Flints Wegpunkte brauchen sie
     }
 
     /// <summary>Wartet, bis das Spiel ein Fenster hat. Bis 1.8.9 schreibt Minecraft beim Starten den Schlüssel des Kontos in sein Protokoll. Weil man Protokolle gern weitergibt, wird er dort überschrieben, das Spiel schreibt dahinter weiter.</summary>

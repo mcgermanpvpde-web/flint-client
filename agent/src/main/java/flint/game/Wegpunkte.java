@@ -65,10 +65,22 @@ final class Wegpunkte {
     /** Die Punkte dieser Welt, die eigene Dimension zuerst, neue oben */
     List<Punkt> hier() {
         List<Punkt> r = new ArrayList<>();
-        for (Punkt p : alle) if (p.welt.equals(welt)) r.add(p);
-        r.sort((a, b) -> a.dim.equals(dim) != b.dim.equals(dim) ? a.dim.equals(dim) ? -1 : 1 : a.dim.equals(b.dim) ? Long.compare(b.zeit, a.zeit) : a.dim.compareTo(b.dim));
+        for (Punkt p : alle) if (dort(p)) r.add(p);
+        r.sort((a, b) -> da(a) != da(b) ? da(a) ? -1 : 1 : a.dim.equals(dim) != b.dim.equals(dim) ? a.dim.equals(dim) ? -1 : 1 : a.dim.equals(b.dim) ? Long.compare(b.zeit, a.zeit) : a.dim.compareTo(b.dim));
         return r;
     }
+
+    /** Adresse ohne den Bereich dahinter */
+    private static String basis(String w) { int i = w.startsWith("server:") ? w.indexOf('#') : -1; return i < 0 ? w : w.substring(0, i); }
+
+    /** Gehört der Punkt zu diesem Server oder dieser Welt? */
+    private boolean dort(Punkt p) { return welt != null && (p.welt.equals(welt) || basis(p.welt).equals(basis(welt))); }
+
+    /** Liegt er auch im selben Bereich? Punkte von früher haben keinen und gelten überall auf dem Server. */
+    boolean da(Punkt p) { return dort(p) && (!o.mods.pointSplit || p.welt.equals(welt) || p.welt.equals(basis(p.welt)) || welt.equals(basis(welt))); }
+
+    /** Merkt sich Flint hier Tode? */
+    private boolean tode() { return o.mods.pointDeaths > 0 && (o.mods.pointServer || welt != null && !welt.startsWith("server:")); }
 
     Punkt finde(Punkt p) { for (Punkt q : alle) if (q.gleich(p)) return q; return null; }
 
@@ -82,7 +94,7 @@ final class Wegpunkte {
         while (gibt("Punkt " + n)) n++;
         p.name = "Punkt " + n;
         int[] zahl = new int[Modules.COLORS.length];
-        for (Punkt q : hier()) if (!q.tod) zahl[q.rgb]++;
+        for (Punkt q : hier()) if (!q.tod && da(q)) zahl[q.rgb]++;
         int best = 1;
         for (int i = 1; i < zahl.length; i++) if (i != TOD && zahl[i] < zahl[best]) best = i;
         p.rgb = best; // die Farbe, die hier am seltensten vorkommt, Rot gehört den Toden
@@ -90,7 +102,7 @@ final class Wegpunkte {
         return p;
     }
 
-    private boolean gibt(String name) { for (Punkt p : alle) if (p.welt.equals(welt) && p.name.equals(name)) return true; return false; }
+    private boolean gibt(String name) { for (Punkt p : alle) if (da(p) && p.name.equals(name)) return true; return false; }
 
     private Punkt neu(double[] at, boolean tod) {
         Punkt p = new Punkt();
@@ -104,12 +116,15 @@ final class Wegpunkte {
     /** Ändert einen Punkt auf dem neuesten Stand der Datei, ein anderes Spiel kann sie inzwischen geändert haben. */
     void aendere(Punkt p, java.util.function.Consumer<Punkt> wie) { look(true); Punkt q = finde(p); if (q == null) return; wie.accept(q); q.shown = null; save(); }
 
+    /** Wie aendere, der Punkt gehört danach in die Welt, in der man steht. */
+    void umzug(Punkt p, java.util.function.Consumer<Punkt> wie) { aendere(p, wie.andThen(q -> q.welt = p.welt = welt)); }
+
     void loesche(Punkt p) { look(true); Punkt q = finde(p); if (q == null) return; alle.remove(q); weg = q; save(); }
 
     void zurueck() { if (weg == null) return; look(true); if (finde(weg) == null) alle.add(weg); weg = null; save(); }
 
     /** Der letzte Tod in dieser Welt, den man noch nicht wieder erreicht hat */
-    Punkt tod() { Punkt r = null; for (Punkt p : alle) if (p.tod && p.welt.equals(welt) && (r == null || p.zeit > r.zeit)) r = p; return r; }
+    Punkt tod() { Punkt r = null; if (tode()) for (Punkt p : alle) if (p.tod && da(p) && (r == null || p.zeit > r.zeit)) r = p; return r; }
 
     /** Zeile für das Modul Todespunkt */
     String todText() {
@@ -120,7 +135,7 @@ final class Wegpunkte {
     /** Entfernung als Text, leer in einer anderen Dimension */
     String weit(Punkt p) {
         double[] at = g.position();
-        if (at == null || !p.dim.equals(dim)) return "";
+        if (at == null || !p.dim.equals(dim) || !da(p)) return "";
         return meter(Math.sqrt(Math.pow(p.x + .5 - at[0], 2) + Math.pow(p.y - at[1], 2) + Math.pow(p.z + .5 - at[2], 2)));
     }
 
@@ -134,7 +149,7 @@ final class Wegpunkte {
     }
 
     /** Name dieser Welt für das Menü */
-    String weltName() { return welt == null ? "Diese Welt lässt sich nicht erkennen" : welt.startsWith("server:") ? welt.substring(7) : welt.substring(welt.indexOf('/') + 1); }
+    String weltName() { return welt == null ? "Diese Welt lässt sich nicht erkennen" : welt.startsWith("server:") ? basis(welt).substring(7) : welt.substring(welt.indexOf('/') + 1); }
 
     private static final DateTimeFormatter UHR = DateTimeFormatter.ofPattern("HH:mm"), TAG = DateTimeFormatter.ofPattern("d.M.");
 
@@ -173,7 +188,7 @@ final class Wegpunkte {
         }
         Punkt da = null;
         for (Punkt p : alle) {
-            if (!p.tod || !p.welt.equals(welt)) continue;
+            if (!p.tod || !da(p) || !tode()) continue;
             double d = p.dim.equals(dim) ? Math.sqrt(Math.pow(p.x + .5 - at[0], 2) + Math.pow(p.y - at[1], 2) + Math.pow(p.z + .5 - at[2], 2)) : 1e9;
             if (d > 10) p.fort = true; else if (p.fort && d < 2.5) da = p;
         }
@@ -181,7 +196,7 @@ final class Wegpunkte {
     }
 
     private void gestorben(double[] at) {
-        if (at == null) return;
+        if (at == null || !tode()) return;
         look(true);
         alle.add(neu(at, true));
         kuerze(); save();
@@ -190,7 +205,7 @@ final class Wegpunkte {
     /** Nur die letzten Tode dieser Welt bleiben. */
     void kuerze() {
         List<Punkt> tode = new ArrayList<>();
-        for (Punkt p : hier()) if (p.tod) tode.add(p);
+        for (Punkt p : hier()) if (p.tod && da(p)) tode.add(p);
         tode.sort((a, b) -> Long.compare(b.zeit, a.zeit));
         for (int i = o.mods.pointDeaths; i < tode.size(); i++) alle.remove(tode.get(i));
     }
@@ -277,7 +292,9 @@ final class Wegpunkte {
     }
 
     /** Gibt es etwas zu zeichnen? Dann braucht es die Matrizen. */
-    boolean zeigt() { if (o.mods.points.on && welt != null) for (Punkt p : alle) if (p.an && p.welt.equals(welt)) return true; return false; }
+    boolean zeigt() { if (o.mods.points.on && welt != null) for (Punkt p : alle) if (zuSehen(p)) return true; return false; }
+
+    private boolean zuSehen(Punkt p) { return p.an && da(p) && (!p.tod || tode()); }
 
     private static final String[] RAUTE = {"....k....", "...kwk...", "..kwwwk..", ".kwwwwwk.", "kwwwwwwwk", ".kwwwwwk.", "..kwwwk..", "...kwk...", "....k...."};
 
@@ -287,7 +304,7 @@ final class Wegpunkte {
         if (zeigt() && blick.bereit()) {
             List<Object[]> l = new ArrayList<>();
             for (Punkt p : alle) {
-                double[] at = p.an && p.welt.equals(welt) ? lage(p) : null;
+                double[] at = zuSehen(p) ? lage(p) : null;
                 if (at != null) l.add(new Object[] {p, at, blick.weit(at[0], at[1], at[2])});
             }
             l.sort((a, b) -> Double.compare((Double) b[2], (Double) a[2])); // ferne zuerst
@@ -358,7 +375,7 @@ final class Wegpunkte {
     /** Für die Tests */
     String state() {
         StringBuilder b = new StringBuilder("welt=" + welt + " dim=" + dim + " matrix=" + blick.bereit() + " auge=" + (blick.auge() == null ? null : String.format(Locale.ROOT, "%.2f %.2f %.2f", blick.auge()[0], blick.auge()[1], blick.auge()[2])) + " tot=" + dead);
-        for (Punkt p : hier()) b.append(" | ").append(name(p)).append(' ').append(p.x).append(' ').append(p.y).append(' ').append(p.z).append(' ').append(p.dim).append(p.an ? "" : " aus");
+        for (Punkt p : hier()) b.append(" | ").append(name(p)).append(' ').append(p.x).append(' ').append(p.y).append(' ').append(p.z).append(' ').append(p.dim).append(p.an ? "" : " aus").append(da(p) ? "" : " woanders");
         return b.toString();
     }
 }

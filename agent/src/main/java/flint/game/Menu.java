@@ -315,7 +315,9 @@ final class Menu {
         button(c, i++, "Deine Punkte", "Punkte setzen, ändern und löschen", "Verwalten", () -> open(new Punkteseite(o, this, null)));
         button(c, i++, "Neuer Punkt", "Diese Taste setzt im Spiel einen Punkt, wo du stehst", bind == 5 ? "Taste drücken" : name(m.pointKey), () -> bind = 5);
         button(c, i++, "Lichtstrahl", "Ein Strahl bis in den Himmel über jedem Punkt", m.pointBeam ? "An" : "Aus", () -> m.pointBeam = !m.pointBeam);
-        stepper(c, i++, "Todespunkte", "So viele bleiben je Welt, gilt ab dem nächsten Tod", "" + m.pointDeaths, d -> { m.pointDeaths = Math.max(1, Math.min(5, m.pointDeaths + d)); });
+        stepper(c, i++, "Todespunkte", "So viele bleiben je Welt, gilt ab dem nächsten Tod", m.pointDeaths == 0 ? "Keine" : "" + m.pointDeaths, d -> { m.pointDeaths = Math.max(0, Math.min(5, m.pointDeaths + d)); });
+        button(c, i++, "Tode auf Servern", "Aus: Todespunkte gibt es nur in deinen eigenen Welten", m.pointServer ? "An" : "Aus", () -> m.pointServer = !m.pointServer);
+        button(c, i++, "Bereiche trennen", "Punkte aus der Lobby bleiben in der Lobby, ab 1.15", m.pointSplit ? "An" : "Aus", () -> m.pointSplit = !m.pointSplit);
         button(c, i++, "Nether umrechnen", "Zeigt Punkte der Oberwelt auch im Nether und umgekehrt", m.pointNether ? "An" : "Aus", () -> m.pointNether = !m.pointNether);
         return i;
     }

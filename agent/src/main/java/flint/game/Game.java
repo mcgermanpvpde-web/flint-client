@@ -73,6 +73,7 @@ final class Game {
         "stateView|viewRotationMatrix|||", "statePos|pos|||", // CameraRenderState ab 26.1
         "singleServer|singleplayerServer|field_1766|field_3784|field_71437_Z,f_91007_", "storage|storageSource|field_23784||field_71310_m,f_129744_", "levelId|levelId|field_23769||field_237280_d_,f_78272_", "folder||method_3865|method_2028|func_71270_I",
         "dimension|dimension|method_27983||func_234923_W_,m_46472_", "dimensionOld||field_6026|field_5323,field_16696|field_71093_bK",
+        "biomes|biomeManager|field_20639||field_226689_w_,f_46420_", "seed|biomeZoomSeed|field_20641||field_226833_b_,f_47863_",
         "skinModel|model|comp_1629||f_290793_", "modelName||method_3121|method_9716|func_175154_l,m_108564_",
         "component|net.minecraft.network.chat.Component|net.minecraft.class_2561||net.minecraft.network.chat.Component", "literal|literal|method_43470||m_237113_", "textComponent||net.minecraft.class_2585||net.minecraft.util.text.StringTextComponent,net.minecraft.network.chat.TextComponent", "append|append|method_10852||func_230529_a_,func_150257_a,m_7220_",
         "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
@@ -435,9 +436,16 @@ final class Game {
         return (Integer) call(info, "latency");
     }
 
-    String server() { return (String) field(call(mc, "server"), "ip"); }
+    /** Bis 1.19 kennt Minecraft die Adresse nicht, wenn der Launcher es gleich auf den Server schickt. Dann gilt, was der Launcher sagt. */
+    String server() {
+        Object s = call(mc, "server");
+        if (s != null) { direkt = null; return (String) field(s, "ip"); } // danach selbst verbunden
+        return direkt == null || direkt.isEmpty() || !world || field(mc, "singleServer") != null ? null : direkt;
+    }
 
-    /** Woran man diese Welt wiedererkennt: bei einer eigenen Profil und Ordner, sonst die Adresse des Servers. null = nicht herauszufinden. */
+    private String direkt = System.getProperty("flint.server");
+
+    /** Woran man diese Welt wiedererkennt: bei einer eigenen Profil und Ordner, sonst die Adresse des Servers, dahinter #Bereich. null = nicht herauszufinden. */
     String welt() {
         Object own = field(mc, "singleServer");
         if (own != null) {
@@ -448,7 +456,13 @@ final class Game {
         String ip = server();
         if (ip == null || ip.trim().isEmpty()) return null;
         ip = ip.trim().toLowerCase(java.util.Locale.ROOT);
-        return "server:" + (ip.endsWith(":25565") ? ip.substring(0, ip.length() - 6) : ip);
+        return "server:" + (ip.endsWith(":25565") ? ip.substring(0, ip.length() - 6) : ip) + bereich();
+    }
+
+    /** Hinter einer Adresse liegen oft mehrere Welten, etwa Lobby und Survival. Ab 1.15 schickt der Server zu jeder eine Prüfzahl ihres Startwerts. Leer = nicht zu unterscheiden. */
+    private String bereich() {
+        Object s = field(field(level, "biomes"), "seed");
+        return s instanceof Long && (Long) s != 0 ? "#" + Long.toHexString((Long) s) : "";
     }
 
     /** overworld, nether, end oder der volle Name einer fremden Dimension */
