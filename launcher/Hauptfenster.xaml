@@ -528,6 +528,12 @@
         </DockPanel>
       </Grid></l:Glas>
 
+      <!-- Nach einem Update: was neu ist -->
+      <Border x:Name="Neues" Background="#E6101828" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="24" Padding="24,14,12,14" HorizontalAlignment="Center" VerticalAlignment="Top" MaxWidth="640" Margin="0,68,0,0" Visibility="Collapsed"><DockPanel>
+        <Button DockPanel.Dock="Right" Content="{l:Ü 'Alles klar'}" Click="NeuesGelesen" VerticalAlignment="Center" Margin="20,0,0,0"/>
+        <StackPanel VerticalAlignment="Center"><TextBlock x:Name="NeuesTitel" FontWeight="SemiBold" FontSize="15"/><TextBlock x:Name="NeuesText" Style="{StaticResource Klein}" TextWrapping="Wrap" Margin="0,3,0,0"/></StackPanel>
+      </DockPanel></Border>
+
       <!-- Unten, auf jeder Seite: wer spielt, was läuft gerade, welches Profil, los -->
       <DockPanel VerticalAlignment="Bottom" LastChildFill="False">
         <Grid Height="66" DockPanel.Dock="Left"><l:Glas Style="{StaticResource Tropfen}" Platz="3" CornerRadius="30"><Button Style="{StaticResource Blank}" Padding="16,0,24,0" Click="ZurGarderobe" AutomationProperties.Name="{l:Ü 'Garderobe'}"><StackPanel Orientation="Horizontal">

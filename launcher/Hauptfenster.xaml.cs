@@ -110,7 +110,7 @@ public partial class Hauptfenster : Window
         SizeChanged += (_, _) => { springe = true; Ordne(); if (!läuft) Bühne.Bewege(0); };
         LayoutUpdated += (_, _) => { if (!läuft) { glas.Miss(Grund, Draußen); glas.Fließe(); } };
         PreviewKeyDown += (_, e) => { if (e.Key != System.Windows.Input.Key.Escape || !Fänger.IsVisible && !Dialog.IsVisible) return; if (Fänger.IsVisible) Ordne(); else Abbrechen(this, e); e.Handled = true; };
-        Loaded += async (_, _) => { await Task.WhenAll(Laden(), LadeSzene()); await SucheFassung(); };
+        Loaded += async (_, _) => { await Task.WhenAll(Laden(), LadeSzene()); ZeigeNeues(); await SucheFassung(); };
     }
 
     RadioButton Wahl(string gruppe, string text, bool an, Action tun)
@@ -184,7 +184,7 @@ public partial class Hauptfenster : Window
         foreach (var x in new[] { PListe, PProfil }) Sichtbar(x, nr == 1 && ansicht == x);
         var dialog = nr == 1 && ansicht == Dialog;
         VersionsRaum.Height = Math.Clamp(ActualHeight - 400, 200, 350); PaketRaum.Height = VersionsRaum.Height + 30;
-        Sichtbar(POptionen, nr == 2); Sichtbar(PGarderobe, nr == 3); Sichtbar(Drehknopf, nr == 3); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Favorit, nr == 0 && !liste && Core.AppId != "" && !Abgemeldet); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
+        Sichtbar(POptionen, nr == 2); Sichtbar(PGarderobe, nr == 3); Sichtbar(Drehknopf, nr == 3); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(Neues, neues && nr == 0 && !liste && !Abgemeldet); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Favorit, nr == 0 && !liste && Core.AppId != "" && !Abgemeldet); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
         Lava.Visibility = PProfil.Visibility == Visibility.Visible && !liste ? Visibility.Hidden : Visibility.Visible; // dort sitzt der Knopf oben beim Namen
         Bühne.Streifen = nr == 3 ? ActualWidth < 1200 ? 330 : 400 : 262; // in der Garderobe brauchen Flügel und Haustier Platz
         Blatt.Margin = new(nr == 1 && ActualWidth < 1200 ? 0 : Bühne.Streifen, 74, 0, 86);
@@ -422,13 +422,14 @@ public partial class Hauptfenster : Window
         var name = ProfilName.Text.Trim() is { Length: > 0 } n ? n : Core.Standard(v, neuerLoader).Name; var vorher = alt;
         var p = new Profil(vorher?.Id ?? core.NeueId(name), name, v, neuerLoader, ProfilGruppe.Text.Trim(), neuesBild, neueFassung, neuerRam, FlintAn.IsChecked == true, vorher?.Paket == true);
         var da = vorher != null && core.Installed(p.Id); var wechsel = da && (vorher!.V != p.V || vorher.Loader != p.Loader); var umbau = wechsel || da && (vorher!.LoaderVersion != p.LoaderVersion || vorher.Flint != p.Flint);
-        if (!sicher && da && vorher!.V != p.V && Directory.Exists(Path.Combine(core.InstanceDir(p.Id), "saves"))) { Frage(Ü("Version ändern?"), Üf($"In diesem Profil liegen Welten. Minecraft wandelt sie beim Öffnen in {v.Id} um. Zurück geht das nicht, und mit einer älteren Version können sie kaputtgehen. Am sichersten kopierst du das Profil vorher."), Ü("Trotzdem ändern"), () => ProfilSpeichern(true)); return; }
+        var sichern = da && vorher!.V != p.V && Directory.Exists(Path.Combine(core.InstanceDir(p.Id), "saves")) && Directory.GetDirectories(Path.Combine(core.InstanceDir(p.Id), "saves")).Length > 0;
+        if (!sicher && sichern) { Frage(Ü("Version ändern?"), Üf($"In diesem Profil liegen Welten. Minecraft wandelt sie beim Öffnen in {v.Id} um, und mit einer älteren Version können sie kaputtgehen. Flint macht deshalb vorher von jeder Welt eine Kopie. Du findest sie danach unter „Welten“ und kannst sie dort zurückholen."), Ü("Sichern und ändern"), () => ProfilSpeichern(true)); return; }
         if (!umbau) core.Save(p); // beim Umbau erst, wenn die neue Version wirklich da ist
         if (vorher == null) Merke(p.Id);
         LiesProfile(); Wähle(p); ZeigProfil(vorher == null ? "mods" : bereich);
         if (vorher != null && !umbau) { if (da) await Arbeite(() => core.WriteProfile(p, ram)); return; }
         var hinweis = "";
-        if (!await Arbeite(async () => hinweis = await core.Install(p, ram, Fortschritt, wechsel))) return;
+        if (!await Arbeite(async () => { if (sichern) await core.SichereWelten(vorher!, Fortschritt); hinweis = await core.Install(p, ram, Fortschritt, wechsel); }, true)) return;
         if (wechsel && hinweis == "" && core.Inhalte(p, "mods").Any(x => x.Mod == null && x.An == true)) hinweis = Üf($"Selbst hineingelegte Mods tauscht Flint nicht aus. Prüfe, ob sie zu {v.Id} mit {LoaderName(p.Loader)} passen.");
         Meldung.Text = hinweis != "" ? hinweis : Üf($"{name} ist fertig.");
     }
@@ -440,7 +441,7 @@ public partial class Hauptfenster : Window
     {
         if (beschäftigt) return;
         Zeig(PListe); (Profil P, string Hinweis) neu = default;
-        if (!await Arbeite(async () => neu = await tun())) return;
+        if (!await Arbeite(async () => neu = await tun(), true)) return;
         Merke(neu.P.Id); LiesProfile(); Wähle(neu.P); ZeigProfil("mods");
         Meldung.Text = neu.Hinweis != "" ? neu.Hinweis : Üf($"{neu.P.Name} ist fertig.");
     }
@@ -505,7 +506,7 @@ public partial class Hauptfenster : Window
     async void ProfilKopieren(object s, RoutedEventArgs e)
     {
         Profil? neu = null;
-        if (!await Arbeite(async () => neu = await core.Copy(P!, Fortschritt))) return;
+        if (!await Arbeite(async () => neu = await core.Copy(P!, Fortschritt), true)) return;
         Merke(neu!.Id); LiesProfile(); Wähle(neu); Meldung.Text = Üf($"{neu.Name} ist fertig.");
     }
 
@@ -644,7 +645,7 @@ public partial class Hauptfenster : Window
         if (ansicht == Dialog) { if (z.Hit.Blocked) { Öffne(z.Hit.Page); Meldung.Text = Ü("Der Autor erlaubt Downloads nur über die CurseForge-Seite. Lade das Modpack dort und wähle es dann unter „Aus einer Datei“."); } else Hole(() => core.InstallPack(z.Hit, versionen, ram, Fortschritt)); return; }
         var p = P!; var hinweis = ""; var art = Suchbar ?? Art.Mods;
         if (z.Hit.Blocked) { Öffne(z.Hit.Page); Meldung.Text = Ü("Der Autor erlaubt Downloads nur über die CurseForge-Seite. Lade die Datei dort und lege sie über „Ordner“ zu den anderen."); return; }
-        if (await Arbeite(async () => { if (art == Art.Mods) hinweis = await core.AddMod(p, z.Hit.Source, z.Hit.Project, ram, Fortschritt); else await core.AddPack(p, art, z.Hit.Source, z.Hit.Project, Fortschritt); }))
+        if (await Arbeite(async () => { if (art == Art.Mods) hinweis = await core.AddMod(p, z.Hit.Source, z.Hit.Project, ram, Fortschritt); else await core.AddPack(p, art, z.Hit.Source, z.Hit.Project, Fortschritt); }, true))
             Meldung.Text = hinweis != "" ? hinweis : art == Art.Mods ? Üf($"{z.Titel} ist installiert und beim nächsten Spielstart dabei.") : Üf($"{z.Titel} ist installiert. Wähle es im Spiel in den Grafikeinstellungen aus.");
     }
 
@@ -670,7 +671,7 @@ public partial class Hauptfenster : Window
     async void Tausche(Inhalt x, Mod neu)
     {
         var p = P!; var hinweis = "";
-        if (await Arbeite(async () => hinweis = await core.ChangeMod(p, x.Mod!, neu, Fortschritt))) Meldung.Text = hinweis != "" ? hinweis : Üf($"{x.Name} ist jetzt {neu.File}.");
+        if (await Arbeite(async () => hinweis = await core.ChangeMod(p, x.Mod!, neu, Fortschritt), true)) Meldung.Text = hinweis != "" ? hinweis : Üf($"{x.Name} ist jetzt {neu.File}.");
     }
 
     async void FassungWählen(object s, RoutedEventArgs e)
@@ -685,7 +686,7 @@ public partial class Hauptfenster : Window
         catch (Exception f) when (f is HttpRequestException or TaskCanceledException or IOException) { menü.IsOpen = false; Meldung.Text = Ü("Die Fassungen lassen sich nicht laden: ") + f.Message; }
     }
 
-    void KachelÖffnen(object s, RoutedEventArgs e) => Öffne(X(s).Pfad);
+    void KachelÖffnen(object s, RoutedEventArgs e) { if (bereich == "saves" && Core.Sicherung(X(s).Pfad) != null) WeltZurückholen(P!, X(s).Pfad); else Öffne(X(s).Pfad); }
 
     void SchlüsselSpeichern(object s, RoutedEventArgs e)
     {
@@ -737,7 +738,7 @@ public partial class Hauptfenster : Window
 
     void StartAbbrechen(object s, RoutedEventArgs e) { Meldung.Text = Ü("Wird abgebrochen …"); StartWeg.IsEnabled = false; abbruch?.Cancel(); }
 
-    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.MitSicherung(p, [], () => core.Install(p, ram, Fortschritt)))) Meldung.Text = hinweis != "" ? hinweis : Üf($"Mod-Loader und Mods in {p.Name} sind neu eingerichtet."); }
+    async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.MitSicherung(p, [], () => core.Install(p, ram, Fortschritt)), true)) Meldung.Text = hinweis != "" ? hinweis : Üf($"Mod-Loader und Mods in {p.Name} sind neu eingerichtet."); }
 
     /// <summary>Ein laufender Launcher überschreibt seine Profildatei beim Beenden. Dann bitten wir ihn zu schließen und versuchen es danach noch einmal.</summary>
     bool LauncherZu(Action nochmal)
