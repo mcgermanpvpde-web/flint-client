@@ -31,7 +31,7 @@ public sealed record Outfit(string Name, string[] Ids)
     /// <summary>Von jeder Art irgendetwas, am liebsten ein Favorit. Ohne Favoriten bleibt ab und zu etwas frei.</summary>
     public static Dictionary<string, string> Zufall(HashSet<string> favoriten, bool eigenes) => Stück.Arten.ToDictionary(a => a, a =>
     {
-        List<string> da = [.. Stück.Alle.Where(s => s.Art == a).Select(s => s.Id)]; if (a == "umhang" && eigenes) da.Add(Eigenbild.Id);
+        List<string> da = [.. Stück.Alle.Where(s => s.Art == a && !s.Gesperrt).Select(s => s.Id)]; if (a == "umhang" && eigenes) da.Add(Eigenbild.Id);
         var gut = da.FindAll(id => favoriten.Contains(a + ":" + id));
         return gut.Count > 0 ? gut[Random.Shared.Next(gut.Count)] : Random.Shared.Next(4) == 0 ? "" : da[Random.Shared.Next(da.Count)];
     });
@@ -67,7 +67,7 @@ public partial class Hauptfenster
 
     void ZiehAn(IEnumerable<KeyValuePair<string, string>> neu)
     {
-        var da = neu.ToDictionary(n => n.Key, n => n.Value != "" && (n.Key == "umhang" && n.Value == Eigenbild.Id ? Eigenbild.Da(data) : Stück.Alle.Exists(s => s.Art == n.Key && s.Id == n.Value)) ? n.Value : "");
+        var da = neu.ToDictionary(n => n.Key, n => n.Value != "" && (n.Key == "umhang" && n.Value == Eigenbild.Id ? Eigenbild.Da(data) : Stück.Alle.Exists(s => s.Art == n.Key && s.Id == n.Value && !s.Gesperrt)) ? n.Value : "");
         foreach (var (art, id) in da) wahl[art] = id;
         MerkeStücke(da); Drehe(da["umhang"] + da["fluegel"] + da["ruecken"] != ""); ZeigeKleider(); ZeigeRegale();
     }

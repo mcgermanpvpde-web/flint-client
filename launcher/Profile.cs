@@ -78,7 +78,7 @@ public sealed partial class Core
         var alle = Directory.GetFiles(von, "*", System.IO.SearchOption.AllDirectories).Select(f => Path.GetRelativePath(von, f)).Where(f => !Regex.IsMatch(f, @"^(logs|crash-reports|flint-rueckgaengig)\\") && f is not (Spielzeit or LäuftDatei)).ToList();
         for (var i = 0; i < alle.Count; i++)
         {
-            if (i % 50 == 0) log.Report(Üf($"Kopiere Datei {i + 1} von {alle.Count} …"));
+            Ab.ThrowIfCancellationRequested(); if (i % 50 == 0) log.Report(Üf($"Kopiere Datei {i + 1} von {alle.Count} …"));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(nach, alle[i]))!);
             File.Copy(Path.Combine(von, alle[i]), Path.Combine(nach, alle[i]), true);
         }
@@ -88,8 +88,14 @@ public sealed partial class Core
     public void Delete(Profil p)
     {
         if (Directory.Exists(InstanceDir(p.Id))) FileSystem.DeleteDirectory(InstanceDir(p.Id), UIOption.AllDialogs, RecycleOption.SendToRecycleBin);
+        Vergiss(p.Id);
+    }
+
+    /// <summary>Nimmt ein Profil aus der Liste des offiziellen Launchers.</summary>
+    void Vergiss(string id)
+    {
         foreach (var f in LauncherFiles().Where(File.Exists))
-            if (JsonNode.Parse(File.ReadAllText(f)) is JsonObject root && root["profiles"] is JsonObject alle && alle.Remove("flint-" + p.Id)) WriteAtomic(f, root.ToJsonString(Pretty));
+            if (JsonNode.Parse(File.ReadAllText(f)) is JsonObject root && root["profiles"] is JsonObject alle && alle.Remove("flint-" + id)) WriteAtomic(f, root.ToJsonString(Pretty));
     }
 
     // ---- Statistik ----
@@ -136,7 +142,8 @@ public sealed partial class Core
             case "resourcepacks": return [.. Pakete(bereich, "pack.mcmeta", "")];
             case "shaderpacks": return [.. Pakete(bereich, "shaders", "")];
             case "datapacks": return [.. Ordner("saves", "level.dat").SelectMany(w => Pakete(Path.Combine("saves", Path.GetFileName(w), "datapacks"), "pack.mcmeta", "in " + Path.GetFileName(w)))];
-            case "saves": return [.. Ordner(bereich, "level.dat").Select(d => (D: d, Z: File.GetLastWriteTime(Path.Combine(d, "level.dat")))).OrderByDescending(x => x.Z).Select(x => new Inhalt(x.D, Path.GetFileName(x.D), Ü("zuletzt am ") + x.Z.ToString("d. MMMM yyyy", Sprache.Land), Falls(Path.Combine(x.D, "icon.png")), null, null))];
+            case "saves": return [.. Ordner(bereich, "level.dat").Select(d => (D: d, Z: File.GetLastWriteTime(Path.Combine(d, "level.dat")))).OrderByDescending(x => x.Z).Select(x => new Inhalt(x.D, Path.GetFileName(x.D), Ü("zuletzt am ") + x.Z.ToString("d. MMMM yyyy", Sprache.Land), Falls(Path.Combine(x.D, "icon.png")), null, null))
+                .Concat(AlleSicherungen(p.Id).Select(f => (F: f, S: Sicherung(f)!.Value)).Select(x => new Inhalt(x.F, x.S.Welt, Üf($"Sicherung vom {x.S.Wann.ToString("d. MMM yyyy", Sprache.Land)}, aus {x.S.Version}"), null, null, null)))];
             case "screenshots": return [.. Neueste(Dateien(bereich, ".png"), true)];
             default: return [.. Neueste(Dateien("logs", ".log").Concat(Dateien("crash-reports", ".txt")), false)];
         }

@@ -19,18 +19,23 @@ final class Emotes {
     /** Was ein Spieler gerade macht */
     static final class Play {
         Emote now; float time, weight; boolean stopping; private long start; float[][] pose = new float[8][6];
+        /** Zu zweit: der Partner, wie lange es schon gemeinsam läuft, wie weit man zueinander gerückt ist (0 bis 1), Drehung in Grad und Verschiebung dorthin, und wer welche Rolle hat */
+        Play mit; float gemeinsam = -1, nah, dreh, mx, mz; int rolle; private double[] ort; private double rumpf;
         /** Wie der Oberkörper zuletzt stand, damit Umhang und Flügel jede Bewegung mitmachen: Drehung, Drehpunkt */
         float[] body, /** Genauso der Kopf, darauf sitzt der Hut */ head;
 
-        void begin(Emote e, float at) { now = e; time = at; stopping = false; }
+        void begin(Emote e, float at) { now = e; time = at; stopping = false; mit = null; gemeinsam = -1; nah = 0; }
 
         /** false = vorbei */
         boolean move(float dt) {
             time += dt;
-            if (now.secs > 0 && time >= now.secs) { time = now.secs; stopping = true; }
+            if (now.warte != null) {
+                if (gemeinsam >= 0) { gemeinsam += dt; if (now.secs > 0 && gemeinsam >= now.secs + VORLAUF) stopping = true; }
+                nah = Math.max(0, Math.min(1, nah + (gemeinsam >= 0 ? dt : -dt) / NAH));
+            } else if (now.secs > 0 && time >= now.secs) { time = now.secs; stopping = true; }
             weight = Math.max(0, Math.min(1, weight + (stopping ? -dt / OUT : dt / IN)));
             if (stopping && weight == 0) { now = null; return false; }
-            pose = Emotes.pose(now, time);
+            pose = now.warte == null ? Emotes.pose(now, time) : zuZweit(this);
             return true;
         }
     }
@@ -38,7 +43,10 @@ final class Emotes {
     static final class Emote {
         /** secs = 0: läuft, bis man sich bewegt. look: Der Kopf folgt weiter dem Blick. */
         final String name; final float secs; final boolean look; final Move move;
+        /** Nur bei Emotes zu zweit: die Haltung, bis der andere mitmacht, die Bewegung je Rolle und wie weit beide dabei auseinander stehen, in Blöcken. moment: daran erkennt man es auf dem Bild */
+        Move warte; Move[] paar; float abstand, moment;
         Emote(String name, float secs, boolean look, Move move) { this.name = name; this.secs = secs; this.look = look; this.move = move; }
+        Emote(String name, float secs, float abstand, float moment, Move warte, Move a, Move b) { this(name, secs, false, a); this.abstand = abstand; this.moment = moment; this.warte = warte; paar = new Move[] {a, b}; }
     }
 
     static final Emote[] ALL = {
@@ -102,14 +110,116 @@ final class Emotes {
         }),
     };
 
+    // ---- Zu zweit: Beide machen nebeneinander dasselbe Emote, dann drehen sie sich zueinander, und es geht los. ROOT darf hier nur y drehen und verschieben. ----
+
+    /** So nah muss jemand stehen, in Blöcken, so lange rücken beide zusammen, und so viel später geht es los */
+    private static final float NEBENAN = 3.5f, NAH = .45f, VORLAUF = .4f;
+
+    private static final Move KLATSCH = (t, p) -> {
+        float aus = k(t, 0, 0, .3, 1, .5, 1, .62, 0), hin = k(t, .45, 0, .62, 1, .95, 1, 1.5, 0), stoss = k(t, .6, 0, .66, 1, .9, 0);
+        set(p[RA], -150 * hin - 165 * aus, -24 * hin, 10 * aus); p[RA][5] = -1.5f * hin; set(p[WAIST], -8 * aus + 4 * hin, 16 * aus - 14 * hin, 0); set(p[LA], 14 * aus, 0, -8 * hin); set(p[HEAD], -14 * hin, 14 * hin, 0);
+        p[ROOT][4] = -2.2f * hin + 1.2f * stoss; set(p[RL], 8 * hin, 0, 0); set(p[LL], -8 * hin, 0, 0);
+    };
+    private static final Move FAUST = (t, p) -> {
+        float aus = k(t, 0, 0, .35, 1, .5, 1, .65, 0), hin = k(t, .45, 0, .65, 1, 1, 1, 1.15, 0), weg = k(t, 1, 0, 1.25, 1, 1.9, 1, 2.2, 0), f = sin(t * 5) * weg;
+        set(p[RA], 20 * aus - 88 * hin - 120 * weg, -26 * hin + 20 * weg, 22 * weg + 8 * f); set(p[WAIST], 0, 12 * aus - 12 * hin, 0); set(p[HEAD], -4 * hin - 8 * weg, 8 * hin, 0); set(p[LA], 0, 0, -6);
+    };
+    private static final Move DRUECK = (t, p) -> {
+        float a = k(t, 0, 0, .5, 1, 3.3, 1, 3.9, 0), s = sin(t * .45f) * a;
+        set(p[RA], -98 * a, -34 * a, -10 * a); set(p[LA], -74 * a, 36 * a, 8 * a); set(p[WAIST], 7 * a, 0, 3 * s); set(p[HEAD], 10 * a, -26 * a, 8 * a); p[ROOT][3] = .5f * s;
+    };
+    private static final Move SCHUETTEL = (t, p) -> {
+        float a = k(t, 0, 0, .4, 1, 2.2, 1, 2.7, 0), u = t > .4f && t < 2.1f ? sin((t - .4f) * 2.4f) : 0;
+        set(p[RA], (-62 + 10 * u) * a, -28 * a, 0); set(p[WAIST], 7 * a, -6 * a, 0); set(p[HEAD], (6 + 3 * u) * a, 6 * a, 0); set(p[LA], 4 * a, 0, -5 * a);
+    };
+    /** Paartanz: einer führt, der andere spiegelt ihn. Beide kreisen dabei um die Mitte. */
+    private static Move tanz(int r) {
+        return (t, p) -> {
+            float a = k(t, 0, 0, .5, 1), s = sin(t * .5f) * a, u = Math.abs(sin(t)) * a, d = r == 0 ? 1 : -1;
+            set(p[r == 0 ? LA : RA], -86 * a, d * 10 * a, d * -38 * a); set(p[r == 0 ? RA : LA], -58 * a, d * -30 * a, d * 8 * a);
+            set(p[WAIST], 0, 0, d * 5 * s); set(p[HEAD], -3 * a, d * -12 * a, d * 4 * s); p[ROOT][3] = d * 2.6f * s; p[ROOT][4] = -.8f * u;
+            set(p[RL], 16 * s, 0, 3 * a); set(p[LL], -16 * s, 0, -3 * a);
+        };
+    }
+    /** Ringelreihen: Hände fassen und hüpfen */
+    private static final Move HUEPF = (t, p) -> {
+        float a = k(t, 0, 0, .4, 1), h = Math.abs(sin(t * 1.1f)) * a, b = sin(t * 1.1f) * a;
+        set(p[RA], (-76 - 14 * h) * a, 2 * a, 12 * a); set(p[LA], (-76 - 14 * h) * a, -2 * a, -12 * a); p[ROOT][4] = -4.5f * h; set(p[HEAD], -8 * h, 0, 5 * b); set(p[RL], 26 * Math.max(0, b), 0, 4 * h); set(p[LL], 26 * Math.max(0, -b), 0, -4 * h);
+    };
+
+    static final Emote[] PAAR = {
+        new Emote("Highfive", 1.5f, 1.1f, .68f, (t, p) -> { float a = k(t, 0, 0, .35, 1); set(p[RA], (-158 + 5 * sin(t * .8f)) * a, 0, 8 * a); set(p[HEAD], -4 * a, 0, 0); set(p[WAIST], 0, 5 * a, 0); }, KLATSCH, KLATSCH),
+        new Emote("Faustgruß", 2.2f, 1.25f, .8f, (t, p) -> { float a = k(t, 0, 0, .35, 1); set(p[RA], (-80 + 3 * sin(t * .8f)) * a, -8 * a, 0); }, FAUST, FAUST),
+        new Emote("Umarmen", 3.9f, .46f, 1.5f, (t, p) -> { float a = k(t, 0, 0, .45, 1), s = sin(t * .6f); set(p[RA], (-62 + 5 * s) * a, 0, 40 * a); set(p[LA], (-62 + 5 * s) * a, 0, -40 * a); set(p[HEAD], -6 * a, 0, 5 * s * a); }, DRUECK, DRUECK),
+        new Emote("Handschlag", 2.7f, 1.2f, 1, (t, p) -> { float a = k(t, 0, 0, .35, 1); set(p[RA], (-58 + 3 * sin(t * .8f)) * a, -12 * a, 0); set(p[WAIST], 4 * a, 0, 0); }, SCHUETTEL, SCHUETTEL),
+        new Emote("Paartanz", 0, .78f, 1.6f, (t, p) -> { float a = k(t, 0, 0, .4, 1), s = sin(t * .5f); set(p[LA], -80 * a, 8 * a, -34 * a); set(p[RA], -50 * a, -26 * a, 0); p[ROOT][3] = 1.4f * s * a; set(p[WAIST], 0, 0, 3 * s * a); }, tanz(0), tanz(1)),
+        new Emote("Ringelreihen", 0, 1.2f, .7f, (t, p) -> { float a = k(t, 0, 0, .4, 1), h = Math.abs(sin(t * .8f)); set(p[RA], -72 * a, 0, 12 * a); set(p[LA], -72 * a, 0, -12 * a); p[ROOT][4] = -1.4f * h * a; }, HUEPF, HUEPF),
+    };
+    /** Die beiden Seiten des Rads */
+    static final Emote[][] SEITEN = {ALL, PAAR};
+
+    /** So schnell kreisen beide umeinander, in Umdrehungen je Sekunde */
+    private static float kreis(Emote e) { return e.name.equals("Paartanz") ? .09f : e.name.equals("Ringelreihen") ? .22f : 0; }
+
+    /** Haltung zu zweit: erst warten, dann gedreht und gerückt die gemeinsame Bewegung */
+    private static float[][] zuZweit(Play p) {
+        float[][] w = new float[8][6]; p.now.warte.at(p.time, w);
+        float f = p.nah * p.nah * (3 - 2 * p.nah);
+        if (f == 0) return w;
+        float[][] a = new float[8][6]; p.now.paar[p.rolle].at(Math.max(0, p.gemeinsam - VORLAUF), a);
+        for (int i = 0; i < 8; i++) for (int k = 0; k < 6; k++) a[i][k] = w[i][k] + (a[i][k] - w[i][k]) * f;
+        double r = Math.toRadians(p.dreh * f), x = a[ROOT][3], z = a[ROOT][5]; // die eigene Bewegung zeigt danach auch zum Partner
+        a[ROOT][1] += p.dreh * f; a[ROOT][3] = (float) (x * Math.cos(r) + z * Math.sin(r)) + p.mx * f; a[ROOT][5] = (float) (z * Math.cos(r) - x * Math.sin(r)) + p.mz * f;
+        return a;
+    }
+
+    private static double grad(double d) { return ((d + 180) % 360 + 360) % 360 - 180; }
+
+    /** Sucht für jeden den Nächsten, der dasselbe macht, und rechnet aus, wie beide sich dafür drehen und verschieben. Alle sehen dasselbe, denn alle rechnen mit denselben Orten. */
+    private void paare() {
+        java.util.List<Play> l = new java.util.ArrayList<>();
+        if (me.now != null) stelle(me, g.player, l);
+        for (Leute.Mensch m : o.leute.all()) if (m.entity != null) stelle(m.play, m.entity, l);
+        for (Play p : l) if (p.mit != null && (!l.contains(p.mit) || p.mit.mit != p || p.mit.now != p.now || p.ort == null || weit(p, p.mit) > NEBENAN + 1)) loese(p);
+        while (true) {
+            Play a = null, b = null; double best = NEBENAN;
+            for (Play p : l) if (p.mit == null && p.gemeinsam < 0) for (Play q : l) if (q != p && q.mit == null && q.gemeinsam < 0 && q.now == p.now && weit(p, q) < best) { best = weit(p, q); a = p; b = q; }
+            if (a == null) break;
+            if (a == me || b == me) o.punkte.melde(null);
+            a.mit = b; b.mit = a; float seit = Math.max(0, Math.min(a.time, b.time)); if (a.now.secs == 0 && seit < 1.5f) seit = 0;
+            a.gemeinsam = b.gemeinsam = a.now.secs > 0 ? 0 : seit;
+            boolean vorn = a.ort[0] != b.ort[0] ? a.ort[0] < b.ort[0] : a.ort[2] < b.ort[2]; a.rolle = vorn ? 0 : 1; b.rolle = vorn ? 1 : 0;
+        }
+        for (Play p : l) if (p.mit != null) {
+            double dx = p.mit.ort[0] - p.ort[0], dz = p.mit.ort[2] - p.ort[2], d = Math.hypot(dx, dz), richtung = d < .05 ? p.rolle * 180 : Math.toDegrees(Math.atan2(-dx, dz));
+            double um = kreis(p.now) * Math.max(0, p.gemeinsam - VORLAUF) * 360, r = Math.toRadians(richtung + um), mitteX = dx / 2, mitteZ = dz / 2; // um die Mitte kreisen
+            double ox = mitteX + Math.sin(r) * p.now.abstand / 2, oz = mitteZ - Math.cos(r) * p.now.abstand / 2, y = Math.toRadians(p.rumpf), m = 16 / .9375;
+            float neu = (float) grad(richtung + um - p.rumpf); p.dreh = p.nah > 0 && p.nah < 1 ? p.dreh + (float) grad(neu - p.dreh) : neu;
+            p.mx = (float) ((ox * Math.cos(y) + oz * Math.sin(y)) * m); p.mz = (float) ((ox * Math.sin(y) - oz * Math.cos(y)) * m);
+        }
+    }
+
+    private void stelle(Play p, Object wer, java.util.List<Play> l) {
+        if (p.now == null || p.now.warte == null || p.stopping) { if (p.mit != null && p.stopping) { Play q = p.mit; p.mit = null; if (q.mit == p) loese(q); } return; }
+        p.ort = g.position(wer); if (p.ort == null) return;
+        Object b = g.field(wer, "bodyYaw"); p.rumpf = b instanceof Float ? (Float) b : p.ort[3];
+        l.add(p);
+    }
+
+    /** Der Partner ist weg. Ein kurzes Emote läuft zu Ende, ein Tanz wartet wieder auf jemanden. */
+    private static void loese(Play p) { p.mit = null; if (p.now == null || p.now.secs == 0) p.gemeinsam = -1; }
+
+    private static double weit(Play a, Play b) { return Math.abs(a.ort[1] - b.ort[1]) > 1.2 ? 1e9 : Math.hypot(a.ort[0] - b.ort[0], a.ort[2] - b.ort[2]); }
+
     private final Overlay o;
     private final Game g;
+    private int seite;
     /** Das Rad ist offen. */
     boolean open;
     private int hover = -1;
     private long openedAt, previewAt, last = System.nanoTime();
     private double openX, openY;
-    private final float[] hot = new float[ALL.length];
+    private final float[] hot = new float[12];
     private final Play me = new Play();
     private Emote preview;
     private float previewTime;
@@ -119,7 +229,7 @@ final class Emotes {
     /** Modelle teilen sich alle Spieler. Was gerade verstellt ist, kommt vor der nächsten Figur zurück: [Teil][Achse], Stelle 6 ist die Hutschicht. */
     private final Map<Object, float[][]> changed = new IdentityHashMap<>();
     private Gl owner;
-    private Gl.Tex figure, title;
+    private Gl.Tex figure, title, tabs;
     private Gl.Tex[] names, small;
     private Figur.Skin skin;
     private Figur big;
@@ -133,7 +243,10 @@ final class Emotes {
 
     // ---- Ablauf ----
 
-    void play(int i) { me.begin(ALL[i], 0); o.leute.emote(ALL[i].name); start = g.position(); if (view() == 0) { camera = g.field(g.options, "camera"); view(2); } }
+    /** Für die Tests: hinter den zwölf alleine kommen die zu zweit. */
+    void play(int i) { play(i < ALL.length ? ALL[i] : PAAR[i - ALL.length]); }
+
+    void play(Emote e) { if (e.warte != null) o.punkte.melde("Jetzt muss jemand neben dir dasselbe machen"); me.begin(e, 0); o.leute.emote(e.name); start = g.position(); if (view() == 0) { camera = g.field(g.options, "camera"); view(2); } }
 
     void stop() { if (me.now == null || me.stopping) return; me.stopping = true; o.leute.emote("-"); }
 
@@ -142,11 +255,13 @@ final class Emotes {
         long at = System.currentTimeMillis() - (long) (secs * 1000);
         if (name.equals("-")) { p.stopping = true; p.start = 0; return; }
         if (Math.abs(at - p.start) < 1500 && (p.now == null || p.now.name.equals(name))) return;
-        for (Emote e : ALL) if (e.name.equals(name) && (e.secs == 0 || secs < e.secs)) { p.begin(e, Math.max(0, secs)); p.start = at; }
+        for (Emote[] s : SEITEN) for (Emote e : s) if (e.name.equals(name) && (e.secs == 0 || e.warte != null || secs < e.secs)) { p.begin(e, Math.max(0, secs)); p.start = at; }
     }
 
     /** Für die Tests: wie oft das eigene Modell verstellt wurde und aus welcher Sicht man schaut */
-    String state() { return "modelle=" + posed + " sicht=" + view(); }
+    String state() { StringBuilder b = new StringBuilder("modelle=" + posed + " sicht=" + view() + paar(me)); for (Leute.Mensch m : o.leute.all()) b.append(" /").append(paar(m.play)); return b.toString(); }
+
+    private static String paar(Play p) { return p.now == null ? " -" : String.format(java.util.Locale.ROOT, " %s mit=%b t=%.1f nah=%.1f dreh=%.0f schub=%.1f/%.1f", p.now.name, p.mit != null, p.gemeinsam, p.nah, p.dreh, p.mx, p.mz); }
 
     String playing() { return me.now == null ? null : me.now.name; }
 
@@ -163,6 +278,7 @@ final class Emotes {
         if (open && (!g.world || g.screen != null)) o.toggleWheel(false);
         Object id = g.world ? g.call(g.player, "getId") : null;
         self = id instanceof Integer ? (Integer) id : -1;
+        paare();
         for (Leute.Mensch m : o.leute.all()) if (m.play.now != null) m.play.move(dt);
         if (me.now == null) return;
         if (!g.world) { if (camera != null) view(0); stop(); me.now = null; camera = null; me.weight = 0; return; }
@@ -233,6 +349,14 @@ final class Emotes {
 
     static float[][] pose(Emote e, float t) { float[][] p = new float[8][6]; e.move.at(t, p); return p; }
 
+    /** Fürs Bild: einer der beiden, um die Mitte gestellt */
+    private static float[][] halb(Emote e, float t, int rolle) {
+        float[][] p = new float[8][6]; e.paar[rolle].at(t, p);
+        double r = Math.toRadians(90 + 180 * rolle), x = p[ROOT][3], z = p[ROOT][5] + e.abstand * 8 / .9375;
+        p[ROOT][1] += 90 + 180 * rolle; p[ROOT][3] = (float) (x * Math.cos(r) + z * Math.sin(r)); p[ROOT][5] = (float) (z * Math.cos(r) - x * Math.sin(r));
+        return p;
+    }
+
     /** Ergebnis out: Drehung im Bogenmaß und Drehpunkt für Minecraft. old ist, was das Spiel selbst gesetzt hat, w blendet dazwischen über. */
     static void place(int i, float[] old, float[][] p, float w, boolean look, float[] out) {
         double rad = Math.PI / 180;
@@ -271,17 +395,30 @@ final class Emotes {
 
     private static final float[] MOMENT = {1, .5f, .3f, 1.3f, 1.3f, .3f, .3f, .3f, .6f, 1, 1, 1};
 
+    private void blaettere() { seite ^= 1; java.util.Arrays.fill(hot, 0); owner = null; }
+
+    void scroll(double d) { if (d != 0 && System.nanoTime() - gedreht > 200_000_000L) { gedreht = System.nanoTime(); blaettere(); } }
+
+    private long gedreht;
+
+    private Emote[] rad() { return SEITEN[seite]; }
+
     void opened() { o.skins.neu(); openedAt = System.nanoTime(); openX = o.p.mx; openY = o.p.my; hover = -1; preview = null; java.util.Arrays.fill(hot, 0); }
 
     private int scale() { return Math.max(1, Math.min(o.w() / (2 * RX + TW + 8), o.h() / (2 * RY + TH + 30))); }
 
+    /** Auf welchem der beiden Reiter unten die Maus steht, sonst -1 */
+    private int reiter = -1;
+
     private void point() {
         double x = (o.p.mx - o.w() / 2d) / RX, y = (o.p.my - o.h() / 2d) / RY, s = scale();
-        hover = Math.hypot(x, y) < .55 * s ? -1 : Math.floorMod((int) Math.round(Math.atan2(x, -y) / (2 * Math.PI) * ALL.length), ALL.length);
+        int n = rad().length, ty = o.h() / 2 + (RY + TH / 2 + 4) * (int) s;
+        reiter = o.p.my >= ty && o.p.my < ty + 14 * s && Math.abs(o.p.mx - o.w() / 2d) < 62 * s ? o.p.mx < o.w() / 2d ? 0 : 1 : -1;
+        hover = reiter >= 0 || Math.hypot(x, y) < .55 * s ? -1 : Math.floorMod((int) Math.round(Math.atan2(x, -y) / (2 * Math.PI) * n), n);
     }
 
     /** Klick: außen startet das Emote, in der Mitte hört es auf. */
-    void choose() { point(); int i = hover; o.toggleWheel(false); if (i >= 0) play(i); else stop(); }
+    void choose() { point(); int i = hover; if (reiter >= 0) { if (reiter != seite) blaettere(); return; } Emote e = i < 0 ? null : rad()[i]; o.toggleWheel(false); if (e != null) play(e); else stop(); }
 
     /** Taste losgelassen. Wer sie gehalten und die Maus bewegt hat, wählt damit aus. */
     void released() { point(); if (hover >= 0 && System.nanoTime() - openedAt > 250_000_000L && Math.hypot(o.p.mx - openX, o.p.my - openY) > 8) choose(); }
@@ -294,16 +431,20 @@ final class Emotes {
     }
 
     /** Standbild für ein Feld: ein Augenblick, an dem man das Emote erkennt */
-    static Figur small(Figur.Skin skin, int i, int s) {
+    static Figur small(Figur.Skin skin, int i, int s) { return small(skin, ALL[i], MOMENT[i], s); }
+
+    private static Figur small(Figur.Skin skin, Emote e, float moment, int s) {
         Figur f = new Figur(KW * s, KH * s);
-        f.passend(28, 12, 0, z -> z.koerper(skin, pose(ALL[i], MOMENT[i]), 1));
+        if (e.warte != null) { f.passend(16, 10, 0, z -> { z.koerper(skin, halb(e, e.moment, 0), 1); z.koerper(skin, halb(e, e.moment, 1), 1); }); return f; }
+        f.passend(28, 12, 0, z -> z.koerper(skin, pose(e, moment), 1));
         return f;
     }
 
     void draw(Gl gl) {
         if (owner != gl) {
-            owner = gl; figure = gl.new Tex(); title = gl.new Tex(); titleShown = null; skin = null; names = new Gl.Tex[ALL.length];
-            for (int i = 0; i < ALL.length; i++) { Canvas c = new Canvas(TW, 9); c.center(ALL[i].name, TW / 2, 0, 0xFFFFFF); (names[i] = gl.new Tex()).set(c); }
+            owner = gl; figure = gl.new Tex(); title = gl.new Tex(); titleShown = null; skin = null; names = new Gl.Tex[rad().length]; tabs = gl.new Tex(); painted = 0;
+            Canvas r = new Canvas(124, 14); for (int i = 0; i < 2; i++) { r.rect(i * 63, 0, 61, 14, i == seite ? 0xFFF2762E : 0xE0242120); r.center(i == 0 ? "Allein" : "Zu zweit", i * 63 + 30, 3, 0xFFFFFF); } tabs.set(r);
+            for (int i = 0; i < names.length; i++) { Canvas c = new Canvas(TW, 9); c.center(rad()[i].name, TW / 2, 0, 0xFFFFFF); (names[i] = gl.new Tex()).set(c); }
         }
         point();
         long t = System.nanoTime();
@@ -311,22 +452,22 @@ final class Emotes {
         previewAt = t;
         int s = scale(), cx = o.w() / 2, cy = o.h() / 2, made = 0;
         Figur.Skin now = o.skins.skin(gl);
-        if (now != skin || Figur.fein(s) != fine) { skin = now; fine = Figur.fein(s); big = new Figur(FW * fine, FH * fine); small = new Gl.Tex[ALL.length]; painted = 0; }
+        if (now != skin || Figur.fein(s) != fine) { skin = now; fine = Figur.fein(s); big = new Figur(FW * fine, FH * fine); small = new Gl.Tex[rad().length]; painted = 0; }
         gl.round(0, 0, o.w(), o.h(), 0, 0, 0x50000000, 0x50000000, fade);
-        for (int i = 0; i < ALL.length; i++) {
+        for (int i = 0; i < names.length; i++) {
             hot[i] += ((i == hover ? 1 : 0) - hot[i]) * k;
-            double a = i * 2 * Math.PI / ALL.length, grow = .9 + .1 * fade;
+            double a = i * 2 * Math.PI / names.length, grow = .9 + .1 * fade;
             float x = Math.round(cx + Math.sin(a) * RX * s * grow) - TW * s / 2f, y = Math.round(cy - Math.cos(a) * RY * s * grow) - TH * s / 2f;
             gl.round(x, y, TW * s, TH * s, 6 * s, 0, 0xF2242120, 0xF6131211, fade);
             gl.round(x, y, TW * s, TH * s, 6 * s, 0, 0xFFFFA24D, 0xFFF2762E, fade * hot[i]);
             gl.round(x, y, TW * s, TH * s, 6 * s, Math.max(1, s / 2f), 0x40FFFFFF, 0x12FFFFFF, fade);
-            if (small[i] == null && made++ < 2) (small[i] = gl.new Tex()).set(small(skin, i, fine).bild);
+            if (small[i] == null && made++ < 2) (small[i] = gl.new Tex()).set(small(skin, rad()[i], seite == 0 ? MOMENT[i] : 0, fine).bild);
             if (small[i] != null) gl.draw(small[i], x + (TW - KW) / 2 * s, y + (TH - 11 - KH) * s, KW * s, KH * s, fade);
             gl.draw(names[i], x, y + (TH - 10) * s, TW * s, 9 * s, fade);
         }
         gl.round(cx - MID * s, cy - MID * s, 2 * MID * s, 2 * MID * s, MID * s, 0, 0xF2242120, 0xF6131211, fade);
         gl.round(cx - MID * s, cy - MID * s, 2 * MID * s, 2 * MID * s, MID * s, Math.max(1, s / 2f), 0x80FFA24D, 0x30F2762E, fade);
-        Emote e = hover >= 0 ? ALL[hover] : null;
+        Emote e = hover >= 0 ? rad()[hover] : null;
         if (e != preview) { preview = e; previewTime = 0; }
         previewTime += dt;
         if (e != null && e.secs > 0 && previewTime > e.secs + .4f) previewTime = 0;
@@ -335,12 +476,14 @@ final class Emotes {
             float[][] p = e == null ? still(t / 1e9) : pose(e, e.secs > 0 ? Math.min(e.secs, previewTime) : previewTime);
             float w = e == null ? 1 : Math.min(1, previewTime / IN);
             big.neu(28, 12, 1.72f * fine, FW * fine / 2f, FH * fine / 2f, 8 + p[ROOT][4] * w * .6f); // die Kamera geht beim Springen und Sitzen etwas mit
-            big.koerper(skin, p, w);
+            if (e != null && e.warte != null) { float z = e.secs > 0 ? Math.min(e.secs, previewTime) : previewTime; big.neu(16 + 360 * kreis(e) * z, 10, 1.5f * fine, FW * fine / 2f, FH * fine / 2f, 8); big.koerper(skin, halb(e, z, 0), 1); big.koerper(skin, halb(e, z, 1), 1); }
+            else big.koerper(skin, p, w);
             figure.set(big.bild);
         }
         gl.draw(figure, cx - FW * s / 2f, cy - FH * s / 2f, FW * s, FH * s, fade);
-        String text = e != null ? "Klicken zum Starten" : me.now != null ? "Mitte: Aufhören" : "Wähle ein Emote";
-        if (!text.equals(titleShown)) { titleShown = text; Canvas c = new Canvas(120, 9); c.center(text, 60, 0, 0xFFFFFF); title.set(c); }
-        gl.draw(title, cx - 60 * s, cy - (RY + TH / 2 + 15) * s, 120 * s, 9 * s, fade);
+        String text = e != null ? seite == 1 ? "Jemand neben dir macht dasselbe" : "Klicken zum Starten" : me.now != null ? "Mitte: Aufhören" : "Wähle ein Emote";
+        if (!text.equals(titleShown)) { titleShown = text; Canvas c = new Canvas(200, 9); c.center(text, 100, 0, 0xFFFFFF); title.set(c); }
+        gl.draw(title, cx - 100 * s, cy - (RY + TH / 2 + 15) * s, 200 * s, 9 * s, fade);
+        gl.draw(tabs, cx - 62 * s, cy + (RY + TH / 2 + 4) * s, 124 * s, 14 * s, fade);
     }
 }

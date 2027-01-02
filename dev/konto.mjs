@@ -32,7 +32,7 @@ export async function dienst(s) {
     assert.equal(q.headers.authorization, 'Bearer spiel' + merk.nr);
     if (weg == 'player/certificates') { assert.equal(q.method, 'POST'); assert.equal(q.headers['content-length'], '0'); return s.ausweis ? json(s.ausweis) : json({}, 404); }
     if (weg == 'entitlements/mcstore') return json({ items: (s.besitz ?? ['product_minecraft', 'game_minecraft']).map(name => ({ name })) });
-    if (weg == 'minecraft/profile') return s.profil === false ? json({ error: 'NOT_FOUND' }, 404) : json({ id: ID, name: NAME, ...s.kleider });
+    if (weg == 'minecraft/profile') return s.profil === false ? json({ error: 'NOT_FOUND' }, 404) : json({ id: s.id ?? ID, name: s.name ?? NAME, ...s.kleider });
     if (weg == 'minecraft/profile/skins') { // ein Formular mit Armbreite und Bild, so will es Mojang
       const grenze = '--' + q.headers['content-type'].match(/^multipart\/form-data; boundary="?([^"]+)"?$/)[1], felder = Object.fromEntries(roh.toString('latin1').split(grenze).slice(1, -1).map(f => { const i = f.indexOf('\r\n\r\n'); return [f.slice(0, i).match(/ name="(\w+)"/)[1], f.slice(i + 4, -2)]; }));
       assert.equal(q.method, 'POST'); assert(['slim', 'classic'].includes(felder.variant)); const png = Buffer.from(felder.file, 'latin1'); assert.equal(png.readUInt32BE(16), 64, 'Breite im PNG');

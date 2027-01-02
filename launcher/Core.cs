@@ -240,7 +240,7 @@ public sealed partial class Core(string mc, string data)
             var bytes = Resource(n); var file = Path.Combine(data, n);
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
-        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} {(Englisch ? "-Dflint.sprache=en " : "")}" : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
+        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} -Dflint.version={p.V.Id} {(Englisch ? "-Dflint.sprache=en " : "")}" : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
     }
 
     /// <summary>Trägt das Profil ein und macht es zum zuletzt benutzten, damit der Launcher es vorauswählt.</summary>

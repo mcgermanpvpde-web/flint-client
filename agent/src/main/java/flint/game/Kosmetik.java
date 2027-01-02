@@ -76,8 +76,20 @@ final class Kosmetik {
     String label(int kind, int i) { return all.get(kind).get(i).name; }
     /** Welcher Platz gerade gewählt ist */
     int chosen(int kind) { return chosen[kind]; }
-    /** false nur beim eigenen Umhang, solange im Launcher kein Bild gewählt ist */
-    boolean there(int kind, int i) { Stuecke.Thing t = all.get(kind).get(i); return !t.id.equals(EIGEN) || t.mesh != null; }
+    /** false beim eigenen Umhang, solange im Launcher kein Bild gewählt ist, und bei Umhängen, die dieses Konto nicht freigeschaltet hat */
+    boolean there(int kind, int i) { Stuecke.Thing t = all.get(kind).get(i); return t.sonder ? frei.contains(t.id) : !t.id.equals(EIGEN) || t.mesh != null; }
+
+    /** Freigeschaltete Umhänge dieses Kontos. Die Liste holt der Launcher vom Vermittler, der bei anderen Spielern auch selbst darauf achtet. */
+    private final java.util.Set<String> frei = new java.util.HashSet<>();
+    private long freiSeen = -1; private String freiFuer = "";
+
+    private void lookFrei() throws IOException {
+        Path p = file.resolveSibling("freigaben.txt"); long t = p.toFile().lastModified(); String ich = g.uuid(); // 0 = fehlt
+        if (t == freiSeen && ich.equals(freiFuer)) return;
+        frei.clear();
+        if (t > 0 && ich.length() == 32) for (String l : Files.readAllLines(p)) { List<String> w = Arrays.asList(l.trim().split(" ")); if (w.indexOf(ich) > 0) frei.add(w.get(0)); }
+        freiSeen = t; freiFuer = ich;
+    }
     /** Zieht es an und merkt es sich. Der Launcher übernimmt es. */
     void pick(int kind, int i) { if (i != chosen[kind] && there(kind, i)) { chosen[kind] = i; save(kind); } }
 
@@ -205,7 +217,7 @@ final class Kosmetik {
         me.dress(g.player);
         for (Leute.Mensch m : o.leute.all()) m.wearer.dress(m.entity);
         try {
-            lookSkin(); lookCape();
+            lookSkin(); lookCape(); lookFrei();
             long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
             if (t == seen) return;
             List<String> l = Zettel.lies(file);
@@ -297,7 +309,7 @@ final class Kosmetik {
         private Tier pet;
         private float wag, flap;
 
-        private Stuecke.Thing thing(int kind) { return chosen[kind] == 0 || !o.mods.kosmetik.on || !there(kind, chosen[kind]) ? null : all.get(kind).get(chosen[kind]).ready(); }
+        private Stuecke.Thing thing(int kind) { return chosen[kind] == 0 || !o.mods.kosmetik.on || this == me && !there(kind, chosen[kind]) ? null : all.get(kind).get(chosen[kind]).ready(); }
 
         /** Was ein anderer trägt. Kennt diese Fassung das Stück nicht, bleibt der Platz leer. Ein eigenes Bild hat hier nichts zu suchen. */
         void wear(int kind, String id) { int n = id.equals(EIGEN) ? 0 : find(kind, id); if (kind == HAUSTIER && n != chosen[kind]) pet = null; chosen[kind] = n; }

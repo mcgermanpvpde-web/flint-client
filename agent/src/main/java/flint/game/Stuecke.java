@@ -18,7 +18,7 @@ final class Stuecke {
     static final class Part { String name; float x, y, z; final Mesh mesh = new Mesh(); }
 
     static final class Thing {
-        String id, name; boolean flies; Mesh mesh; /** Umhang: Farben je Bild und Bilder in der Sekunde */ int[][] frames; float rate; final List<Part> parts = new ArrayList<>(); Schwinge.Bau wings;
+        String id, name; boolean flies, /** Nur für Spieler, die in freigaben.txt stehen */ sonder; Mesh mesh; /** Umhang: Farben je Bild und Bilder in der Sekunde */ int[][] frames; float rate; final List<Part> parts = new ArrayList<>(); Schwinge.Bau wings;
         /** Haustier: oberster Punkt, 0 = noch nicht gesucht */
         float top;
         private List<String> raw = new ArrayList<>();
@@ -61,7 +61,7 @@ final class Stuecke {
                 int kind = Arrays.asList(kinds).indexOf(l.substring(0, Math.max(0, l.indexOf(' '))));
                 if (kind < 0) { t.raw.add(l); continue; }
                 String[] s = l.split(" ");
-                t = new Thing(); t.id = s[1]; t.name = s[2].replace('_', ' '); t.flies = s.length > 3 && s[3].equals("fliegt"); if (kind == Kosmetik.UMHANG) t.rate = num(s[3]);
+                t = new Thing(); t.id = s[1]; t.name = s[2].replace('_', ' '); t.flies = s.length > 3 && s[3].equals("fliegt"); if (kind == Kosmetik.UMHANG) { t.rate = num(s[3]); t.sonder = s.length > 4 && s[4].equals("sonder"); }
                 all.get(kind).add(t);
             }
         }
