@@ -8,10 +8,6 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
-      - run: cd agent && JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew assemble
-      - run: dotnet publish launcher -c Release -o dist
-      - run: dist/FlintClient.exe --selbsttest
-      - run: node dev/konto.mjs dist/FlintClient.exe "$RUNNER_TEMP/konto"
-      - run: node probe/probe.mjs 2>&1 | tee protokoll.txt
+      - run: mkdir -p bilder; node probe/ping.mjs 2>&1 | tee protokoll.txt
       - if: always()
         run: mkdir -p bilder; cp protokoll.txt bilder/ || true; cd bilder; git init -q -b x; git add -A; git -c user.name=probe -c user.email=probe@localhost commit -qm Probe; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" x:claude/server-ergebnis
