@@ -45,6 +45,7 @@ gradlew assemble
 cd ../launcher
 dotnet publish -c Release -o ../dist
 ../dist/FlintClient.exe --selbsttest
+../dist/FlintClient.exe --einrichtung-testen
 ```
 
 A local build has version 0.0.0 and never updates itself. Pushing a tag such as `v1.0.1` builds and publishes a release (`.github/workflows/release.yml`). Every push and pull request is built and tested first (`.github/workflows/tests.yml`).

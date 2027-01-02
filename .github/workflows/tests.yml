@@ -23,6 +23,7 @@ jobs:
       - run: cd agent && JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew assemble
       - run: dotnet publish launcher -c Release -o dist
       - run: dist/FlintClient.exe --selbsttest
+      - run: dist/FlintClient.exe --einrichtung-testen
   sprache:
     name: Englisch vollständig
     runs-on: ubuntu-latest

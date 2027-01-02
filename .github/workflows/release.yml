@@ -28,6 +28,7 @@ jobs:
       - run: cd agent && JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew assemble
       - run: dotnet publish launcher -c Release -o dist -p:Version="${TAG#v}"
       - run: dist/FlintClient.exe --selbsttest
+      - run: dist/FlintClient.exe --einrichtung-testen
       - name: Nummer in der Datei prüfen # sonst würde sich jeder Client endlos neu laden
         run: test "$(powershell -c "(Get-Item dist/FlintClient.exe).VersionInfo.FileVersion")" = "${TAG#v}.0"
       - run: cp dist/FlintClient.exe dist/FlintSetup.exe # dieselbe Datei, unter diesem Namen installiert sie sich (launcher/Einrichtung.cs)
