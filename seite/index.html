@@ -195,7 +195,7 @@ footer p+p{margin-top:8px}
     <h2>[[Download]]</h2>
     <div class="los">
       <ol>
-        <li><b>FlintClient.exe laden und öffnen</b>Du musst nichts installieren, die Datei startet direkt.</li>
+        <li><b>FlintSetup.exe laden und öffnen</b>Ein Klick auf „Installieren“ genügt, Administratorrechte brauchst du nicht. Flint liegt danach auf dem Desktop und im Startmenü.</li>
         <li><b>Windows-Hinweis bestätigen</b>Flint hat keine gekaufte Signatur. Windows kann deshalb „Der Computer wurde durch Windows geschützt“ anzeigen. Mit „Weitere Informationen“ und „Trotzdem ausführen“ startest du es, wenn du der Datei vertraust.</li>
         <li><b>Mit Microsoft anmelden</b>Flint öffnet dafür deinen Browser. Du brauchst ein Konto, dem Minecraft: Java Edition gehört.</li>
         <li><b>Profil anlegen und auf Spielen klicken</b>Flint startet Minecraft direkt. Beim ersten Mal lädt es die Spieldateien, das dauert etwas länger.</li>
@@ -203,13 +203,14 @@ footer p+p{margin-top:8px}
       <div class="datei">
         <a class="knopf" href="{{datei}}" download>Herunterladen</a>
         <dl>
-          <dt>Datei</dt><dd>FlintClient.exe</dd>
+          <dt>Datei</dt><dd>FlintSetup.exe</dd>
           <dt>Version</dt><dd>{{version}}</dd>
           <dt>Größe</dt><dd>{{groesse}}</dd>
           <dt>Stand</dt><dd>{{datum}}</dd>
           <dt>System</dt><dd>Windows 10 oder 11, 64 Bit</dd>
           <dt>SHA-256</dt><dd><code>{{hash}}</code></dd>
         </dl>
+        <p class="klein" style="margin-top:16px">Lieber ohne Installation? <a href="{{ohne}}" download>FlintClient.exe</a> startet direkt. Es ist dieselbe Datei unter anderem Namen.</p>
       </div>
     </div>
   </section>
@@ -218,9 +219,10 @@ footer p+p{margin-top:8px}
     <h2>[[Fragen]]</h2>
     <details><summary>Bekommt Flint mein Passwort?</summary><p>Nein. Du gibst es nur auf der Seite von Microsoft in deinem Browser ein. Flint speichert deine Anmeldung verschlüsselt auf deinem PC. In den Optionen kannst du dich wieder abmelden.</p></details>
     <details><summary>Darf ich damit auf Servern spielen?</summary><p>Das legt jeder Server selbst fest. Fullbright, Kein Regen und die Lebenswerte sind nicht überall erlaubt. Schau in die Regeln und schalte solche Module dort im Flint-Menü aus.</p></details>
+    <details><summary>Können Freunde in meiner Welt mitspielen?</summary><p>Ja, mit Minecraft 1.18 bis 26.3 und Fabric, Forge oder NeoForge, auch übers Internet. Öffne in deiner Welt das Flint-Menü, klicke auf „Für Freunde“ und schicke ihnen die Adresse. Flint brauchen sie dafür nicht. Jeder mit der Adresse kann beitreten, gib sie also nur weiter, wenn du jemandem vertraust. Die Verbindung macht der Mod e4mc, die Daten laufen über Server von e4mc.link.</p></details>
     <details><summary>Wo liegen meine Welten und Mods?</summary><p>Im Ordner FlintClient in deinem Benutzerordner, je Profil getrennt. Löschst du ein Profil in Flint, landet es im Papierkorb.</p></details>
     <details><summary>Muss ich neue Versionen von Flint selbst herunterladen?</summary><p>Nein. Flint schaut bei jedem Start auf GitHub nach und lädt eine neue Version im Hintergrund. Beim nächsten Öffnen ist sie da.</p></details>
-    <details><summary>Wie werde ich Flint wieder los?</summary><p>Lösche zuerst deine Profile in Flint, dann verschwinden sie auch aus dem Minecraft Launcher. Danach löschst du FlintClient.exe und den Ordner FlintClient. Sichere vorher Welten, die du behalten willst.</p></details>
+    <details><summary>Wie werde ich Flint wieder los?</summary><p>Lösche zuerst deine Profile in Flint, dann verschwinden sie auch aus dem Minecraft Launcher. Danach entfernst du Flint in den Windows-Einstellungen unter „Apps“. Deine Welten und Mods bleiben im Ordner FlintClient in deinem Benutzerordner, bis du ihn selbst löschst. Hast du Flint ohne Installation benutzt, löschst du statt des Eintrags die Datei FlintClient.exe.</p></details>
     <details><summary>Gibt es Flint für Mac, Linux oder Bedrock?</summary><p>Nein, nur für Minecraft: Java Edition unter Windows. Bei den Mod-Loadern fehlt Quilt.</p></details>
   </section>
 </main>
