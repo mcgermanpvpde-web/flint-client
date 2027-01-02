@@ -1,2 +1,2 @@
-2.0.0
-Wegpunkte, Hüte, Rückenteile und neue Flügel, Garderobe im Spiel, Low Fire, Low Shield, Trefferfarbe, Absturz-Hilfe und Mod-Updates
+2.1.0
+NoRisk-Packs (.noriskpack) lassen sich als neues Profil importieren, am selben Ort wie .mrpack und .zip
