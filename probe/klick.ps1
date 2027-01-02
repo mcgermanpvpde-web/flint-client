@@ -20,14 +20,15 @@ function Rolle($proz) { foreach ($e in $script:f.FindAll($S::Descendants, [Syste
 function Knöpfe { foreach ($e in $script:f.FindAll($S::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))) { if (-not $e.Current.IsOffscreen) { Write-Host -NoNewline "[$($e.Current.Name)] " } }; Write-Host '' }
 function Ordner($wo) { Write-Host "$wo $(@(Get-ChildItem "$D/instances" -Directory | ForEach-Object { "$($_.Name):" + (@(Get-ChildItem "$($_.FullName)/mods" -ErrorAction Ignore).Name -join ',') }) -join ' | ')" }
 [System.Windows.Forms.Cursor]::Position = New-Object Drawing.Point(1700, 1000)
-Klick 'Alles klar'; Wähle Garderobe; foreach ($z in 25, 35, 45) { Rolle $z; Foto "g$z" }
-Wähle Profile; Knöpfe; Wähle 'Alt bearbeiten'; Knöpfe; Foto p0
+Klick 'Alles klar'; 
+function Taste($n) { foreach ($e in $script:f.FindAll($S::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $n)))) { if ($e.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and -not $e.Current.IsOffscreen) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Write-Host "taste $n"; Start-Sleep 2; return } }; Write-Host "KEINE TASTE $n" }
+Wähle Profile; Knöpfe; Taste Alt; Knöpfe; Foto p0
 Klick 'Profil teilen'; Start-Sleep 3; Foto p1; $code = Get-Clipboard; Write-Host "CODE $code"
 Wähle Welten; Foto p2; Knöpfe
 foreach ($e in $f.FindAll($S::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -match '^Testwelt' -and $e.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) { Write-Host "Kachel $($e.Current.Name)"; $letzte = $e } }
 if ($letzte) { $letzte.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2; Foto p3; Klick 'Zurückholen'; Start-Sleep 3; Foto p4 }
 foreach ($x in Get-ChildItem "$D/instances/alt/saves" -Directory) { Write-Host "WELT $($x.Name) = $(Get-Content "$($x.FullName)/level.dat")" }
-function AusCode { Wähle Start; Wähle Profile; if (-not (Finde Erstellen)) { Knöpfe }; Klick Erstellen; Start-Sleep 1; Klick 'Aus einem Code'; Start-Sleep 2 }
+function AusCode { if (Finde 'Zurück zu allen Profilen') { Taste 'Zurück zu allen Profilen' }; if (-not (Finde Erstellen)) { Wähle Start; Wähle Profile; Knöpfe }; Klick Erstellen; Start-Sleep 1; Klick 'Aus einem Code'; Start-Sleep 2 }
 AusCode; Foto c1; Klick 'Profil erstellen'; Warte 'Lade|Suche|Installiere' 20; Start-Sleep 2; Foto c2; Ordner 'vor Abbruch'; Knöpfe
 $n = $f.FindAll($S::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Abbrechen'))); foreach ($e in $n) { if (-not $e.Current.IsOffscreen) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Write-Host 'abgebrochen'; break } }
 Warte 'Abgebrochen|abgebrochen' 20; Foto c3; Start-Sleep 2; Ordner 'nach Abbruch'
