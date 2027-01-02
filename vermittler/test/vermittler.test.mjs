@@ -118,3 +118,11 @@ test('Umhänge zum Freischalten trägt nur, wer dabei ist', async () => {
   const l = (await (await fetch(url + '/freigaben')).text()).split('\n'); assert(l.includes('meister ' + A) && l.includes('legende') && l.includes('team'), l.join('|'));
   a.ws.close(); b.ws.close();
 });
+
+test('alles auf einmal passt in den Anhang: volle Tab-Liste, 40 Spieler und 50 Freunde', async () => {
+  const a = await rein(A), b = await rein(B), s = await schau(C), h = n => n.toString(16).padStart(32, '7');
+  a.sende('liste ' + Array.from({ length: 1000 }, (_, i) => (i + 1e9).toString(16).padStart(10, '0')).join('')); a.sende('sehe ' + Array.from({ length: 39 }, (_, i) => h(i) + '*').join(' ') + ' ' + B + '*');
+  a.sende('an regenbogen 2 zwanzigbuchstabenxyz 2 zwanzigbuchstabenxyz 2'); a.sende('mehr zwanzigbuchstabenxyz 2 zwanzigbuchstabenxyz 2'); a.sende('emote Ringelreihen');
+  a.sende(`online 1.21.11 ${'a'.repeat(97)}.de ` + [...Array.from({ length: 49 }, (_, i) => h(i)), C].join(' ')); await a.nichts();
+  s.sende('wo ' + A); assert.equal(await s.lies(), `da ${A} 1.21.11 ${'a'.repeat(97)}.de`); assert.equal(await s.lies(), 'ende'); a.ws.close(); b.ws.close(); s.ws.close();
+});
