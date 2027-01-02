@@ -17,6 +17,7 @@ public sealed partial class Core
         string id = File.ReadAllText(Path.Combine(InstanceDir(p.Id), "flint-version.txt")), spiel = InstanceDir(p.Id), libs = Path.Combine(mc, "libraries"), natives = Path.Combine(data, "natives", id);
         string Version(string v, string endung) => Path.Combine(mc, "versions", v, v + endung);
         log.Report(Ü("Prüfe die Spieldateien …"));
+        OhneDoppelte(p);
 
         // Die Versionsdatei des Mod-Loaders und dahinter die von Mojang, von der sie erbt
         await LadeAlle([new(p.V.Url, Version(p.V.Id, ".json"), new Uri(p.V.Url).Segments[^2].TrimEnd('/'), null)], log);

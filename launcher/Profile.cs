@@ -9,14 +9,14 @@ using Microsoft.VisualBasic.FileIO;
 namespace FlintClient;
 
 /// <summary>Ein Profil mit eigenen Mods, Welten und Einstellungen. Id ist der Ordnername und ändert sich nie, denn darin liegen die Welten. Bild ist der Name einer Blocktextur.
-/// LoaderVersion leer = immer die neueste. Ram in GB, 0 = automatisch. Flint: mit Performance-Mods und Menü. Paket: kommt aus einem Modpack oder anderen Launcher, dann bleibt die Auswahl der Mods, wie sie ist.</summary>
+/// LoaderVersion leer = immer die neueste. Ram in GB, 0 = automatisch. Flint: mit Performance-Mods und Menü. Paket: kommt aus einem Modpack oder anderen Launcher, dann bleiben dessen Mods, wie sie sind, und Flint legt nur dazu, was fehlt.</summary>
 public sealed record Profil(string Id, string Name, McVersion V, Loader Loader, string Gruppe, string Bild, string LoaderVersion = "", int Ram = 0, bool Flint = true, bool Paket = false);
 
 /// <summary>Was es im Browser gibt und in welchem Ordner es landet</summary>
 public enum Art { Mods, Resourcepacks, Shaderpacks, Modpacks }
 
 /// <summary>Ein Eintrag auf der Profilseite: Mod, Paket, Welt, Screenshot oder Protokoll. An ist null, wenn es nichts zum Umschalten gibt. Bild: Dateiinhalt oder Pfad.</summary>
-public sealed record Inhalt(string Pfad, string Name, string Zusatz, object? Bild, bool? An, Mod? Mod);
+public sealed record Inhalt(string Pfad, string Name, string Zusatz, object? Bild, bool? An, Mod? Mod, bool Ersetzt = false);
 
 public sealed partial class Core
 {
@@ -126,12 +126,13 @@ public sealed partial class Core
         {
             case "mods" or "flint":
                 var liste = Mods(p.Id);
-                return [.. Dateien("mods", ".jar", ".jar" + Aus).Select(f => (F: f, M: liste.Find(m => m.Datei.Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase)))).Where(x => x.M?.Preset == true == (bereich == "flint")).AsParallel().Select(x =>
+                return [.. Dateien("mods", ".jar", ".jar" + Aus).Select(f => (F: f, M: liste.Find(m => m.Datei.Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase)))).Where(x => x.M?.Preset == true == (bereich == "flint") || bereich == "flint" && p.Flint && !Unberührt(p)).AsParallel().Select(x =>
                 {
                     Info i; try { using var s = File.OpenRead(x.F); i = Inspect(s, p.Loader, true); } catch (IOException) { i = new([], [], [], []); }
                     var (name, version) = Zerlege(OhneEndung(x.F));
+                    if (bereich == "flint" && x.M?.Preset != true) return StattFlint(p, Kennungen(i, Path.GetFileName(x.F))) ? new Inhalt(x.F, i.Name ?? name, Ü("aus, du hast sie schon selbst"), i.Bild, null, null, true) : null;
                     return new Inhalt(x.F, i.Name ?? name, i.Has.FirstOrDefault().Version is { Length: > 0 } v && char.IsLetterOrDigit(v[0]) ? v : version, i.Bild, !x.F.EndsWith(Aus), x.M);
-                }).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)];
+                }).OfType<Inhalt>().OrderBy(x => x.Ersetzt).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)];
             case "resourcepacks": return [.. Pakete(bereich, "pack.mcmeta", "")];
             case "shaderpacks": return [.. Pakete(bereich, "shaders", "")];
             case "datapacks": return [.. Ordner("saves", "level.dat").SelectMany(w => Pakete(Path.Combine("saves", Path.GetFileName(w), "datapacks"), "pack.mcmeta", "in " + Path.GetFileName(w)))];

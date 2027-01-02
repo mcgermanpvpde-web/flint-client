@@ -39,8 +39,8 @@ public sealed record Kachel(Inhalt X, ImageSource? Bild, Mod? Neuer)
     public string Zusatz => X.Zusatz != "" ? X.Zusatz : Ü("wählen");
     public string Buchstabe => Bild == null && Titel.Length > 0 && Pixel.Kennt(Titel[..1].ToUpper()) ? Titel[..1].ToUpper() : "";
     public bool An => X.An == true;
-    public double Deckkraft => X.An == false ? .55 : 1;
-    public bool Öffenbar => X.An == null;
+    public double Deckkraft => X.An == false || X.Ersetzt ? .55 : 1;
+    public bool Öffenbar => X.An == null && !X.Ersetzt;
     public double Bildbreite => X.Pfad.EndsWith(".png") ? 80 : 46;
     public Visibility SchalterDa => Wenn(X.An != null);
     public Visibility UpdateDa => Wenn(Neuer != null);
@@ -409,7 +409,7 @@ public partial class Hauptfenster : Window
         var v = neueVersion!; var name = $"{LoaderName(neuerLoader)} {v.Id}";
         if (ProfilName.Text == "" || ProfilName.Text == vorschlag) ProfilName.Text = vorschlag = name;
         RamRegler.Maximum = Math.Max(2, Core.PcRam >> 30); RamRegler.Value = neuerRam != 0 ? neuerRam : Standardram(v); ZeigeRam();
-        FlintText.Text = (alt?.Paket == true ? Ü("Das Flint-Menü") : neuerLoader == Loader.Vanilla ? Ü("Das Flint-Menü") : Ü("Performance-Mods und das Flint-Menü")) + Ü(", das du im Spiel mit der rechten Umschalttaste öffnest");
+        FlintText.Text = (neuerLoader == Loader.Vanilla || alt != null && Core.Unberührt(alt) ? Ü("Das Flint-Menü") : Ü("Performance-Mods und das Flint-Menü")) + Ü(", das du im Spiel mit der rechten Umschalttaste öffnest");
     }
 
     void RamGewählt(object s, RoutedPropertyChangedEventArgs<double> e) { if (neueVersion is { } v) { neuerRam = (int)e.NewValue == Standardram(v) ? 0 : (int)e.NewValue; ZeigeRam(); } }
@@ -575,7 +575,7 @@ public partial class Hauptfenster : Window
         var lauf = ++suchlauf; var b = bereich; var art = Suchbar; var anbieter = art == null ? null : Anbieter;
         var ohneLoader = b is "mods" or "flint" && p.Loader == Loader.Vanilla;
         Anbieterwahl.Visibility = art != null && !ohneLoader ? Visibility.Visible : Visibility.Collapsed;
-        Neu.Visibility = b == "flint" && !ohneLoader && p.Flint && !p.Paket ? Visibility.Visible : Visibility.Collapsed;
+        Neu.Visibility = b == "flint" && !ohneLoader && p.Flint && !Core.Unberührt(p) ? Visibility.Visible : Visibility.Collapsed;
         ModOrdner.Visibility = b != "flint" && anbieter == null ? Visibility.Visible : Visibility.Collapsed;
         ModSucheHinweis.Text = anbieter == null ? Ü("Suchen") : Üf($"Suchen für {p.V.Id}") + (b == "mods" ? Üf($" mit {LoaderName(p.Loader)}") : "");
         var gesperrt = anbieter == Source.CurseForge && !core.HasCurseKey && !ohneLoader;
@@ -597,8 +597,8 @@ public partial class Hauptfenster : Window
         if (alles.Count == 0 && art != null && core.Installed(p.Id)) { Hinzufügen.Content = art switch { Art.Mods => Ü("Mods hinzufügen"), Art.Resourcepacks => Ü("Texturen hinzufügen"), _ => Ü("Shader hinzufügen") }; Hinzufügen.Visibility = Visibility.Visible; }
         if (liste.Count == 0) ModHinweis.Text = alles.Count > 0 ? Ü("Dazu gibt es hier nichts.") : !core.Installed(p.Id) ? beschäftigt ? Ü("Das Profil wird gerade eingerichtet …") : Ü("Dieses Profil ist noch nicht installiert.") : b switch
         {
-            "mods" => Ü("Noch keine eigenen Mods.") + (p.Flint && !p.Paket ? Ü(" Die Performance-Mods sind schon dabei, du findest sie unter „Flint Client“.") : ""),
-            "flint" => p.Paket ? Ü("Dieses Profil ist fertig zusammengestellt zu dir gekommen, deshalb mischt Flint keine eigenen Mods hinein.") + (p.Flint ? Ü(" Das Flint-Menü öffnest du im Spiel trotzdem mit der rechten Umschalttaste.") : "") : !p.Flint ? Ü("Flint ist für dieses Profil ausgeschaltet. Einschalten kannst du es oben neben „Spielen“.") : Ü("Für diese Version gibt es keine Performance-Mods."),
+            "mods" => Ü("Noch keine eigenen Mods.") + (p.Flint && !Core.Unberührt(p) ? Ü(" Die Performance-Mods sind schon dabei, du findest sie unter „Flint Client“.") : ""),
+            "flint" => Core.Unberührt(p) ? Ü("In fertige Modpacks für so alte Versionen mischt Flint keine eigenen Mods, das Spiel könnte abstürzen.") + (p.Flint ? Ü(" Das Flint-Menü öffnest du im Spiel trotzdem mit der rechten Umschalttaste.") : "") : !p.Flint ? Ü("Flint ist für dieses Profil ausgeschaltet. Einschalten kannst du es oben neben „Spielen“.") : p.Paket ? Ü("Hier sind noch keine Mods von Flint. „Neu einrichten“ holt sie dazu, deine eigenen bleiben, wie sie sind.") : Ü("Für diese Version gibt es keine Performance-Mods."),
             "resourcepacks" => Ü("Noch keine Texturen."),
             "shaderpacks" => Ü("Noch keine Shader. Zum Spielen damit braucht das Profil Iris, Oculus oder OptiFine."),
             "datapacks" => Ü("Noch keine Datenpakete. Sie gehören immer zu einer Welt: Lege sie dort in den Ordner „datapacks“."),

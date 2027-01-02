@@ -167,6 +167,8 @@ public sealed partial class Core
             var mods = await fülle(dir);
             WriteAtomic(ModList(p.Id), JsonSerializer.Serialize(mods.DistinctBy(m => m.Key), Pretty));
             if (Directory.GetFiles(Path.Combine(dir, "mods"), "*.jar").Length > 60) p = p with { Ram = Empfohlen(v, Loader.Fabric) }; // große Modpacks laufen sonst voll, deshalb so viel wie mit Fabric
+            log.Report(Ü("Suche passende Mods …"));
+            try { await InstallMods(p, log, false); } catch (Exception e) when (!Ab.IsCancellationRequested && e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or JsonException or InvalidOperationException) { } // das Modpack läuft auch ohne die Mods von Flint, „Neu einrichten“ holt sie später
             await Abschluss(p, start, ramGb);
             return p;
         }

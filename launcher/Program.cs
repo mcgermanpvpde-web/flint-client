@@ -19,6 +19,9 @@ static class Program
         ];
         var wrong = cases.Where(c => Core.Fits(c.Version, [c.Range]) != c.Fits).ToList();
         if (Core.Fits("mc1.20-0.4", [">=0.5"], false)) wrong.Add(("mc1.20-0.4", "unknown", false));
+        // Hat man einen Mod schon selbst, bleibt der von Flint weg
+        foreach (var (flint, eigene, soll) in new[] { ("sodium", "sodium", true), ("ferrite-core", "ferritecore", true), ("dynamic_fps", "dynamic-fps", true), ("sodium", "Embeddium", true), ("iris", "optifine", true), ("scalablelux", "starlight", true), ("lithium", "canary", true), ("sodium", "sodium-extra", false), ("sodium", "iris", false), ("krypton", "optifine", false) })
+            if (Core.SchonDa([flint], [eigene, "fabric-api"]) != soll) wrong.Add((flint, eigene, soll));
         var mc = Directory.CreateTempSubdirectory("flint-test").FullName;
         // Echte PCs melden etwas weniger, als draufsteht
         foreach (var (gb, l, jahr, soll) in new[] { (4, Loader.Fabric, 2025, 1), (8, Loader.Fabric, 2025, 3), (16, Loader.Fabric, 2025, 6), (32, Loader.Fabric, 2019, 6), (32, Loader.LegacyFabric, 2012, 6), (32, Loader.Forge, 2015, 2), (32, Loader.NeoForge, 2025, 4), (8, Loader.Vanilla, 2025, 3) })
@@ -42,6 +45,13 @@ static class Program
         if (core.Mods("1.21.1-forge").Count != 3) wrong.Add(("gesperrt", "NRC Mini", false));
         core.Profile([v]); var übrig = string.Join(' ', Directory.GetFiles(nrcOrdner).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)) + " | " + string.Join(' ', core.Mods("1.21.1-forge").Select(m => m.File));
         if (übrig != "a.jar nrc-mini-eigen.jar | a.jar") wrong.Add((übrig, "NRC Mini", false));
+        // Flint hat Sodium und Lithium mitgebracht, dann legt jemand Embeddium selbst hinein: Sodium geht, der Rest bleibt
+        var doppelt = Path.Combine(core.InstanceDir("grosse-spass"), "mods"); Directory.CreateDirectory(doppelt);
+        foreach (var id in new[] { "sodium", "lithium", "embeddium" }) { using var zip = System.IO.Compression.ZipFile.Open(Path.Combine(doppelt, id + ".jar"), System.IO.Compression.ZipArchiveMode.Create); using var w = new StreamWriter(zip.CreateEntry("fabric.mod.json").Open()); w.Write($$"""{"id":"{{id}}","version":"1"}"""); }
+        File.WriteAllText(Path.Combine(doppelt, "..", "flint-mods.json"), System.Text.Json.JsonSerializer.Serialize(new[] { "sodium", "lithium" }.Select(i => new Mod(Source.Modrinth, i, i, i + ".jar", null, "", true))));
+        core.OhneDoppelte(core.Profile([v]).First(p => p.Id == "grosse-spass")); var rest = string.Join(' ', Directory.GetFiles(doppelt).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)) + " | " + string.Join(' ', core.Mods("grosse-spass").Select(m => m.File));
+        if (rest != "embeddium.jar lithium.jar | lithium.jar") wrong.Add((rest, "doppelte Mods", false));
+        var flintSeite = string.Join(' ', core.Inhalte(core.Profile([v]).First(p => p.Id == "grosse-spass"), "flint").Select(x => x.Name + (x.Ersetzt ? "!" : ""))); if (flintSeite != "lithium embeddium!") wrong.Add((flintSeite, "Flint-Mods auf der Profilseite", false));
         // e4mc: nur wenn Flint es selbst mitbringt, bleibt „im LAN öffnen“ im LAN, und eine eigene Einstellung bleibt stehen
         string Toml(string id) => Path.Combine(core.InstanceDir(id), "config", "e4mc", "e4mc.toml");
         foreach (var (id, preset) in new[] { ("grosse-spass", true), ("grosse-spass-2", false) }) File.WriteAllText(Path.Combine(core.InstanceDir(id), "flint-mods.json"), System.Text.Json.JsonSerializer.Serialize(new[] { new Mod(Source.Modrinth, "qANg5Jrr", "1", "e4mc.jar", null, "", preset) }));
@@ -123,7 +133,7 @@ static class Program
         Eigenbild.Entferne(data); if (Stück.Auswahl(data)["umhang"] != "") yield return ("eigen ohne Bild", "Auswahl", false);
     }
 
-    /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER oder --update URL, im eigenen Bau auch --anmeldung URL [--konto] [--start PROFIL], dazu --mc ORDNER --data ORDNER.</summary>
+    /// <summary>Ohne Argumente das Fenster. Zum Testen: --selbsttest, --list oder --install "1.8.9,1.21.1:neoforge" [--add modrinth:PROJEKT,curseforge:PROJEKT] [--search TEXT] [--curseforge URL] oder --paket DATEI|modrinth:PROJEKT|curseforge:PROJEKT oder --launcher ORDNER oder --neu PROFIL oder --update URL, im eigenen Bau auch --anmeldung URL [--konto] [--start PROFIL], dazu --mc ORDNER --data ORDNER.</summary>
     [STAThread]
     static int Main(string[] args)
     {
@@ -154,6 +164,7 @@ static class Program
             var e = wohin == null ? Einrichtung.Windows : new(Path.Combine(wohin, "Desktop"), Path.Combine(wohin, "Start"), @"Software\FlintClient-Test-Fenster");
             return new Application().Run(new Setup(e, wohin == null ? Einrichtung.Vorschlag : Path.Combine(wohin, "Flint Client"), data, args.Contains("--entfernen")));
         }
+        if (Arg("--neu") is { } neu) return Task.Run(async () => { await core.Install(core.Profile(await core.Versions()).First(p => p.Id == neu), 0, new Progress<string>()); return 0; }).Result;
         if ((Arg("--paket") ?? Arg("--launcher")) is { } von) return Task.Run(() => Holen(core, von, Arg("--launcher") != null)).Result;
 
         void Nochmal() { var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!); foreach (var a in args) start.ArgumentList.Add(a); System.Diagnostics.Process.Start(start); }

@@ -57,6 +57,49 @@ public sealed partial class Core
         ("e4mc", "1.18", ""), // die eigene Welt für Freunde im Internet, bedient von Gastgeber.java. Ältere Fassungen lassen sich nicht abschalten
     ];
 
+    /// <summary>Mods für dieselbe Aufgabe, davon läuft immer nur einer. Kennungen ohne Striche, so wie Glatt sie liefert.</summary>
+    static readonly string[][] Gleichwertig =
+    [
+        ["sodium", "embeddium", "rubidium", "magnesium", "relictium", "optifine", "optifabric"], ["iris", "oculus", "optifine", "optifabric"], ["moreculling", "optifine", "optifabric"], ["immediatelyfast", "optifine", "optifabric"],
+        ["lithium", "radium", "canary"], ["phosphor", "starlight", "scalablelux"],
+    ];
+
+    static string Glatt(string id) => id.Replace("-", "").Replace("_", "").ToLowerInvariant();
+
+    /// <summary>Gibt es diesen Mod oder einen für dieselbe Aufgabe schon unter den eigenen? Dann bleibt der von Flint weg.</summary>
+    internal static bool SchonDa(IEnumerable<string> flint, IEnumerable<string> eigene)
+    {
+        var da = eigene.Select(Glatt).ToHashSet();
+        return flint.Select(Glatt).Any(f => da.Contains(f) || Gleichwertig.Any(g => g.Contains(f) && g.Any(da.Contains)));
+    }
+
+    /// <summary>Was eine selbst mitgebrachte Datei ersetzen kann. OptiFine nennt sich nur im Dateinamen.</summary>
+    static IEnumerable<string> Kennungen(Info i, string datei) => datei.Contains("optifine", StringComparison.OrdinalIgnoreCase) ? [.. i.Ids, .. i.Bietet, "optifine"] : i.Ids.Concat(i.Bietet);
+
+    /// <summary>Ersetzt diese eigene Mod eine, die Flint für diese Version sonst mitbringt?</summary>
+    static bool StattFlint(Profil p, IEnumerable<string> eigene) => SchonDa(Performance.Where(m => InRange(p.V.Id, m.From, m.To)).SelectMany(m => m.Slugs.Split('|')), eigene);
+
+    /// <summary>In Modpacks für ganz alte Forge-Versionen mischt Flint nichts: Die Mods von damals verraten nicht, womit sie sich nicht vertragen.</summary>
+    public static bool Unberührt(Profil p) => p.Paket && p.Loader == Loader.Forge && !InRange(p.V.Id, "1.15.2", "");
+
+    /// <summary>Nimmt die Mods von Flint heraus, die inzwischen jemand selbst in den Ordner gelegt hat. Doppelt startet das Spiel oft nicht.</summary>
+    internal void OhneDoppelte(Profil p)
+    {
+        try
+        {
+            var liste = Mods(p.Id); var ordner = Path.Combine(InstanceDir(p.Id), "mods");
+            if (!liste.Any(m => m.Preset) || !Directory.Exists(ordner)) return;
+            Info Lesen(string f) { using var s = File.OpenRead(f); return Inspect(s, p.Loader, true); }
+            var eigene = Directory.GetFiles(ordner, "*.jar").Where(f => !liste.Any(m => m.File.Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase))).SelectMany(f => Kennungen(Lesen(f), Path.GetFileName(f))).ToHashSet();
+            if (eigene.Count == 0) return;
+            var weg = liste.Where(m => m.Preset && Path.Combine(ordner, SafeName(m.File) + (m.Aus ? Aus : "")) is var f && File.Exists(f) && SchonDa(Lesen(f).Ids, eigene)).ToList();
+            if (weg.Count == 0) return;
+            foreach (var m in weg) File.Delete(Path.Combine(ordner, m.Datei));
+            WriteAtomic(ModList(p.Id), JsonSerializer.Serialize(liste.Except(weg), Pretty));
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { } // dann beim nächsten Einrichten
+    }
+
     string ModList(string key) => Path.Combine(InstanceDir(key), "flint-mods.json");
     string Removed(string key) => Path.Combine(InstanceDir(key), "flint-entfernt.txt");
 
@@ -90,7 +133,7 @@ public sealed partial class Core
 
     // ---- Installieren ----
 
-    /// <summary>Holt die neuesten Fassungen: unsere Performance-Mods und die selbst ausgesuchten.</summary>
+    /// <summary>Holt die neuesten Fassungen: unsere Performance-Mods und die selbst ausgesuchten. In einem Modpack bleiben dessen Mods, wie sie sind.</summary>
     async Task<string> InstallMods(Profil p, IProgress<string> log, bool wechsel)
     {
         var (key, v, loader) = (p.Id, p.V, p.Loader);
@@ -103,11 +146,11 @@ public sealed partial class Core
             return wechsel ? m with { Aus = true } : m; // die alte Datei passt nicht zur neuen Version
         }));
         var without = File.Exists(Removed(key)) ? File.ReadAllLines(Removed(key)) : [];
-        var presets = !p.Flint || p.Paket ? [] : (await Presets(v, loader)).Where(m => !without.Contains(m.Project)).ToList();
+        var presets = !p.Flint || Unberührt(p) ? [] : (await Presets(v, loader)).Where(m => !without.Contains(m.Project)).ToList();
         if (presets.Any(m => m.Project == E4mc)) presets.RemoveAll(m => m.Project == Krypton); // mit beiden lädt keine Welt
         if (!ForgeMods.ContainsKey(v.Id) || loader != Loader.Forge) presets = await Resolve(v, loader, presets, [.. own.Select(m => m.Key)]);
         var needed = await Resolve(v, loader, own, [.. presets.Select(m => m.Key)]);
-        var hint = await Apply(p, [.. own, .. presets.Select(m => m with { Preset = true }), .. needed], log);
+        var hint = await Apply(p, [.. own, .. presets.Select(m => m with { Preset = true }), .. needed], log, p.Paket && !wechsel);
         return wechsel && own.Where(m => m.Aus).Select(m => m.File).ToList() is { Count: > 0 } ohne ? Üf($"Für {v.Id} mit {loader} gibt es {string.Join(", ", ohne)} nicht. Das bleibt ausgeschaltet.") : hint;
     }
 
@@ -180,8 +223,8 @@ public sealed partial class Core
         return [.. picked.Values];
     }
 
-    /// <summary>Bringt den Mods-Ordner auf genau diesen Stand. Gibt es einen Mod doppelt, gewinnt der frühere in der Liste, vor allen aber selbst in den Ordner gelegte Dateien. Liefert einen Hinweis, falls einem selbst ausgesuchten Mod etwas fehlt.</summary>
-    async Task<string> Apply(Profil p, List<Mod> wanted, IProgress<string> log)
+    /// <summary>Bringt den Mods-Ordner auf genau diesen Stand. Gibt es einen Mod doppelt, gewinnt der frühere in der Liste, vor allen aber selbst in den Ordner gelegte Dateien. Liefert einen Hinweis, falls einem selbst ausgesuchten Mod etwas fehlt. nurFlint: fasst nur unsere Mods an.</summary>
+    async Task<string> Apply(Profil p, List<Mod> wanted, IProgress<string> log, bool nurFlint = false)
     {
         var (key, v, loader) = (p.Id, p.V, p.Loader); var mods = Path.Combine(InstanceDir(key), "mods"); var stage = Path.Combine(InstanceDir(key), "neue-mods");
         Directory.CreateDirectory(mods); Directory.CreateDirectory(stage);
@@ -194,7 +237,7 @@ public sealed partial class Core
         async Task Load(Mod m)
         {
             var url = Adresse(m);
-            if (!File.Exists(Now(m)) || Hash(File.ReadAllBytes(Now(m))) != m.Sha1)
+            if (!File.Exists(Now(m)) || !(p.Paket && !m.Preset && old.Any(o => o.Id == m.Id)) && Hash(File.ReadAllBytes(Now(m))) != m.Sha1)
             {
                 await Download(url, New(m), m.Sha1);
                 log.Report(Üf($"Mod {Interlocked.Increment(ref n)} geladen: {m.File}"));
@@ -205,12 +248,18 @@ public sealed partial class Core
         try
         {
             await Parallel.ForEachAsync(list, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (m, _) => await Load(m));
-            var managed = old.Concat(list).Select(m => m.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var own = Directory.GetFiles(mods, "*.jar").Where(f => !managed.Contains(Path.GetFileName(f))).Select(f => { using var s = File.OpenRead(f); return Inspect(s, loader); }).ToList();
+            var managed = old.Concat(p.Paket ? [] : list).Select(m => m.File).ToHashSet(StringComparer.OrdinalIgnoreCase); // im Modpack gehört jede Datei, die schon da liegt, zum Pack
+            List<(string Datei, Info I)> Selbst(string endung) => [.. Directory.GetFiles(mods).Where(f => f.EndsWith(endung, StringComparison.OrdinalIgnoreCase)).Select(f => (F: f, D: Path.GetFileName(f)[..^(endung.Length - 4)])).Where(x => !managed.Contains(x.D)).Select(x => { using var s = File.OpenRead(x.F); return (x.D, Inspect(s, loader)); })];
+            var selbst = Selbst(".jar"); var own = selbst.Select(x => x.I).ToList();
+
+            // Was schon da ist, bringt Flint nicht noch einmal mit. Im Modpack zählt auch Ausgeschaltetes, das hat jemand mit Absicht getan.
+            if (p.Paket) selbst.AddRange(Selbst(".jar" + Aus));
+            bool Da(Mod m, Info i) => selbst.Any(x => x.Datei.Equals(m.File, StringComparison.OrdinalIgnoreCase)) || SchonDa(i.Ids, selbst.SelectMany(x => Kennungen(x.I, x.Datei)).Concat(list.Where(o => !o.Preset && (p.Paket || !o.Aus)).SelectMany(o => Kennungen(infos[o], o.File))));
 
             // Nicht jeder Autor trägt seine Abhängigkeiten auf der Seite ein, maßgeblich ist die Mod-Datei selbst.
             (string, string)[] game = loader is Loader.Fabric or Loader.LegacyFabric && Regex.IsMatch(v.Id, @"^\d+(\.\d+)+$") ? [("minecraft", v.Id)] : []; // Forge und NeoForge nehmen es damit nicht genau
-            IEnumerable<string> Versions(string id, bool mitAus = true) => own.Concat(infos.Where(i => mitAus || !i.Key.Aus).Select(i => i.Value)).SelectMany(i => i.Has).Concat(game).Where(h => h.Item1 == id).Select(h => h.Item2);
+            var fest = p.LoaderVersion.Replace(v.Id + "-", ""); string[] lader = loader switch { Loader.Forge => ["forge"], Loader.NeoForge => ["neoforge"], _ => ["fabricloader", "fabric-loader"] }; // Modpacks legen oft eine ältere Fassung fest
+            IEnumerable<string> Versions(string id, bool mitAus = true, bool fürFlint = false) => own.Concat(infos.Where(i => (mitAus || !i.Key.Aus) && !(fürFlint && i.Key is { Aus: true, Preset: false })).Select(i => i.Value)).SelectMany(i => i.Has).Concat(game).Where(h => h.Item1 == id).Select(h => h.Item2);
             var hint = ""; var dropped = new HashSet<(Source, string)>(); var older = new Dictionary<(Source, string), Queue<Mod>>();
             // Lieber eine ältere Fassung oder ein Performance-Mod weniger als ein Spiel, das nicht startet. Selbst ausgesuchte Mods bleiben, dann gibt es einen Hinweis.
             async Task<bool> Drop(Mod m, string why)
@@ -222,22 +271,29 @@ public sealed partial class Core
                 list.Remove(m); dropped.Add(m.Key); log.Report($"{m.File} ausgelassen: {why}");
                 return true;
             }
+            foreach (var m in list.Where(m => m.Preset && Da(m, infos[m])).ToList()) { list.Remove(m); infos.TryRemove(m, out _); dropped.Add(m.Key); log.Report(Üf($"{m.File} bleibt weg, das hast du schon.")); }
+            var festesSodium = own.Concat(list.Where(m => p.Paket && !m.Preset && !m.Aus).Select(m => infos[m])).Any(i => i.Ids.Contains("sodium")); // vielleicht ein altes, das Flint nicht erneuert
             async Task<bool> Changed()
             {
+                if (festesSodium && list.Find(m => m.Preset && !m.Aus && infos[m].FürSodium && !infos[m].Needs.Any(n => n.Id == "sodium")) is { } neuesSodium && await Drop(neuesSodium, Ü("braucht ein neueres „sodium“, sagt es aber nicht."))) return true; // baut auf die neueste Einstellungsseite von Sodium, ohne es in der Datei zu sagen
+                foreach (var i in own) foreach (var (id, ranges) in i.Breaks)
+                    if (list.Find(o => o.Preset && !o.Aus && infos[o].Has.Any(h => h.Id == id && Fits(h.Version, ranges, false))) is { } x && await Drop(x, Üf($"verträgt sich nicht mit {i.Name ?? i.Ids.FirstOrDefault()}."))) return true;
                 foreach (var m in list.Where(m => !m.Aus))
                 {
                     foreach (var (id, ranges) in infos[m].Needs)
                     {
-                        var there = Versions(id).ToList();
+                        if (nurFlint && !m.Preset) break; // die Mods eines Modpacks sind aufeinander abgestimmt
+                        if (m.Preset && fest != "" && lader.Contains(id) && !Fits(fest, ranges)) { if (await Drop(m, Üf($"braucht „{id}“ {string.Join(Ü(" oder "), ranges)}, das hier nicht dabei ist."))) return true; }
+                        var there = Versions(id, fürFlint: m.Preset).ToList();
                         if (id == "minecraft" ? there.Count == 0 || Fits(v.Id, ranges) : BuiltIn.Contains(id) || there.Any(x => Fits(x, ranges))) continue;
                         if (there.Count == 0)
                         {
                             Mod? dep = null;
                             try { dep = await Latest(Source.Modrinth, id.Replace('_', '-'), v, loader, true); } catch (HttpRequestException) { } // kein Projekt mit diesem Namen
-                            if (dep != null && !dropped.Contains(dep.Key))
+                            if (dep != null && !dropped.Contains(dep.Key) && !list.Any(o => o.Key == dep.Key))
                             {
                                 await Load(dep = dep with { Preset = m.Preset });
-                                if (infos[dep].Has.Any(h => h.Id == id && Fits(h.Version, ranges))) { list.Add(dep); return true; }
+                                if (infos[dep].Has.Any(h => h.Id == id && Fits(h.Version, ranges)) && !(dep.Preset && Da(dep, infos[dep]))) { list.Add(dep); return true; }
                                 infos.TryRemove(dep, out _);
                             }
                         }
@@ -257,7 +313,7 @@ public sealed partial class Core
 
             var taken = own.SelectMany(i => i.Ids).ToHashSet();
             var keep = new List<Mod>();
-            foreach (var m in list) if (m.Aus) keep.Add(m); else if (!infos[m].Ids.Any(taken.Contains)) { taken.UnionWith(infos[m].Ids); keep.Add(m); }
+            foreach (var m in list) if (m.Aus || p.Paket && !m.Preset && old.Any(o => o.Key == m.Key)) { keep.Add(m); if (!m.Aus) taken.UnionWith(infos[m].Ids); } else if (!infos[m].Ids.Any(taken.Contains)) { taken.UnionWith(infos[m].Ids); keep.Add(m); }
             try
             {
                 foreach (var m in old.Where(o => !keep.Any(k => k.Datei.Equals(o.Datei, StringComparison.OrdinalIgnoreCase)))) File.Delete(Now(m));
@@ -272,7 +328,7 @@ public sealed partial class Core
     }
 
     /// <summary>Was eine Mod-Datei über sich sagt. Ids: ihre Kennungen. Has: dazu alles, was sie eingebettet mitbringt. Needs: Mods, ohne die das Spiel nicht startet. Breaks: Mods, mit denen es nicht startet.</summary>
-    sealed record Info(HashSet<string> Ids, List<(string Id, string Version)> Has, List<(string Id, string[] Versions)> Needs, List<(string Id, string[] Versions)> Breaks) { public string? Name; public byte[]? Bild; }
+    sealed record Info(HashSet<string> Ids, List<(string Id, string Version)> Has, List<(string Id, string[] Versions)> Needs, List<(string Id, string[] Versions)> Breaks) { public string? Name; public byte[]? Bild; public List<string> Bietet = []; public bool FürSodium; }
 
     /// <summary>zeigen: nur für die Liste, also mit Bild, aber ohne die eingebetteten Mods.</summary>
     static Info Inspect(Stream jar, Loader loader, bool zeigen = false)
@@ -288,6 +344,7 @@ public sealed partial class Core
                 var m = JsonNode.Parse(Regex.Replace(f, @"[\n\r\t]", " "), null, new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip })!; // manche haben Umbrüche in Texten
                 x.Ids.Add((string)m["id"]!); x.Name = (string?)m["name"]; bild = m["icon"] is JsonObject o ? (string?)o.LastOrDefault().Value : (string?)m["icon"];
                 x.Has.AddRange((m["provides"] as JsonArray ?? []).Select(p => (string)p!).Append((string)m["id"]!).Select(id => (id, (string?)m["version"] ?? "")));
+                x.Bietet.AddRange((m["provides"] as JsonArray ?? []).Select(p => (string)p!));
                 static IEnumerable<(string, string[])> List(JsonNode? n) => (n as JsonObject ?? []).Select(d => (d.Key, d.Value is JsonArray a ? a.Select(v => (string)v!).ToArray() : [(string)d.Value!]));
                 x.Needs.AddRange(List(m["depends"])); x.Breaks.AddRange(List(m["breaks"]));
             }
@@ -321,6 +378,7 @@ public sealed partial class Core
                 if (Regex.Match(alt, "\"name\"\\s*:\\s*\"([^\"]+)\"") is { Success: true } n) x.Name ??= n.Groups[1].Value;
                 if (Regex.Match(alt, "\"logoFile\"\\s*:\\s*\"([^\"]+)\"") is { Success: true } l) bild ??= l.Groups[1].Value;
             }
+            x.FürSodium = ((Text("fabric.mod.json") ?? "") + Text("META-INF/neoforge.mods.toml")).Contains("sodium:config_api_user");
             if (zeigen) { if (bild != null && zip.GetEntry(bild.TrimStart('.', '/')) is { } b) x.Bild = Lies(b); return x; }
             if (x.Ids.Contains("e4mc")) x.Breaks.Add(("krypton", ["*"])); // steht nicht in der Datei: beide ändern dieselbe Stelle der Anmeldung, dann lädt keine Welt
             foreach (var e in zip.Entries.Where(e => Regex.IsMatch(e.FullName, @"^META-INF/(jars|jarjar)/.*\.jar$")))
