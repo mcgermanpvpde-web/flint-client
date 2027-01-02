@@ -12,6 +12,6 @@ $h = $w.MainWindowHandle; $f = $A::FromHandle($h); [W]::MoveWindow($h, 60, 40, 1
 for ($i = 0; $i -lt 90 -and -not (Test-Path "$D/texturen/steve.png"); $i++) { Start-Sleep 1 }; Start-Sleep 12
 Foto start
 function Tippe($t) { $e = Finde 'Serveradresse'; $p = $null; if ($e -and $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { $p.SetValue($t) } }
-Resolve-DnsName _minecraft._tcp.germanpvp.de -Type SRV | Format-List Name, NameTarget, Port | Out-String | Write-Host
-foreach ($x in 'germanpvp.de:25565', 'mc.germanpvp.de:25851') { $a, $p = $x.Split(':'); $c = New-Object Net.Sockets.TcpClient; try { Write-Host $x $c.ConnectAsync($a, [int]$p).Wait(5000) } catch { Write-Host $x $_ } }
-Wähle 'Lieblingsserver ändern'; Tippe 'hypixel.net'; Wähle Speichern; Start-Sleep 5; Foto hypixel
+Wähle 'Lieblingsserver ändern'; Foto feld; Tippe '-x y'; Wähle Speichern; Foto falsch; Tippe '127.0.0.1:25999'; Wähle Speichern; Foto lokal
+Wähle 'Lieblingsserver ändern'; Tippe '127.0.0.1:1'; Wähle Speichern; Start-Sleep 5; Foto weg; Wähle 'Lieblingsserver ändern'; Tippe ''; Wähle Speichern; Foto keiner
+Wähle 'Lieblingsserver ändern'; Tippe 'germanpvp.de'; Wähle Speichern; Start-Sleep 3; Wähle 'Profil wechseln'; Foto liste; [W]::MoveWindow($h, 60, 40, 1040, 640, $true) | Out-Null; Wähle Garderobe; Wähle Start; Start-Sleep 2; Foto klein

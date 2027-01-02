@@ -87,7 +87,8 @@ public static class Server
     {
         try
         {
-            using var d = JsonDocument.Parse(json.ToArray()); var w = d.RootElement; if (w.ValueKind != JsonValueKind.Object) return null;
+            using var d = JsonDocument.Parse(json.ToArray(), new() { MaxDepth = 5000 }); // ein Farbverlauf im Text des Servers steckt Buchstabe für Buchstabe ineinander
+            var w = d.RootElement; if (w.ValueKind != JsonValueKind.Object) return null;
             static JsonElement Feld(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var x) ? x : default;
             static int Wert(JsonElement e) => e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var n) ? Math.Max(0, n) : 0;
             var name = Feld(Feld(w, "version"), "name"); var text = name.ValueKind == JsonValueKind.String ? Regex.Replace(name.GetString()!, @"§.|\p{C}", "").Trim() : "";
@@ -102,7 +103,7 @@ public static class Server
         foreach (var (text, soll) in new[] { (" GermanPvP.de ", "germanpvp.de 0"), ("mc.a.de:25570", "mc.a.de 25570"), ("127.0.0.1:1", "127.0.0.1 1"), ("münchen.de", "xn--mnchen-3ya.de 0"), ("a.de.", "a.de 0"), ("-a.de", ""), ("a b", ""), ("a.de:0", ""), ("a.de:70000", ""), ("a.de:", ""), ("", ""), ("https://a.de", "") })
             if ((Zerlege(text) is { } a ? $"{a.Host} {a.Port}" : "") is var ist && ist != soll) yield return $"Server „{text}“: {ist}";
         if (Environment.GetEnvironmentVariable("CI") == null) yield break; // auf fremden PCs kann ein Virenschutz dazwischenfunken, und dann käme dort kein Update mehr an
-        foreach (var (json, soll) in new[] { ("""{"version":{"name":"§aPaper 1.21"},"players":{"online":12,"max":100}}""", "12 100 Paper 1.21"), ("""{"players":[],"version":3}""", "0 0 "), ("[]", ""), ("kaputt", ""), ("""{"players":{"online":-4,"max":"x"}}""", "0 0 ") })
+        foreach (var (json, soll) in new[] { ("""{"version":{"name":"§aPaper 1.21"},"players":{"online":12,"max":100}}""", "12 100 Paper 1.21"), ("""{"players":[],"version":3}""", "0 0 "), ("""{"players":{"online":1,"max":2},"description":""" + string.Concat(Enumerable.Repeat("[", 300)) + new string(']', 300) + "}", "1 2 "), ("[]", ""), ("kaputt", ""), ("""{"players":{"online":-4,"max":"x"}}""", "0 0 ") })
             if (Task.Run(() => Probe(json)).GetAwaiter().GetResult() is var ist && ist != soll) yield return $"Serverstand {json}: {ist}";
         var zu = new TcpListener(IPAddress.Loopback, 0); zu.Start(); var port = ((IPEndPoint)zu.LocalEndpoint).Port; zu.Stop();
         if (Task.Run(() => Frage("127.0.0.1", port)).GetAwaiter().GetResult() != null) yield return "Server, den es nicht gibt";
