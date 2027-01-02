@@ -1,2 +1,3 @@
-2.4.0
-Eigene Welt für Freunde übers Internet öffnen (ab Minecraft 1.18) und FlintSetup.exe zum Installieren
+2.5.0
+Freunde online mit Beitreten, Emotes zu zweit, Ping-Markierung (Taste H), Profile als Code teilen, mehrere Konten, gesicherte Welten, Umhänge zum Freischalten und Flint-Mods auch in Modpacks
+Friends online with a join button, emotes for two, ping marker (H key), share profiles as a code, several accounts, world backups, capes to unlock and Flint mods in modpacks too

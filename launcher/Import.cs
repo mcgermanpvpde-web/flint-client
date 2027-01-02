@@ -153,12 +153,12 @@ public sealed partial class Core
     }
 
     /// <summary>Gemeinsamer Rahmen für alles, was von außen kommt. Klappt etwas nicht, bleibt nichts Halbes liegen.</summary>
-    async Task<Profil> Aufnehmen(string name, string version, Loader loader, string lv, string gruppe, List<McVersion> versionen, int ramGb, IProgress<string> log, Func<string, Task<List<Mod>>> fülle)
+    async Task<Profil> Aufnehmen(string name, string version, Loader loader, string lv, string gruppe, List<McVersion> versionen, int ramGb, IProgress<string> log, Func<string, Task<List<Mod>>> fülle, bool flint = true)
     {
         var v = versionen.Find(x => x.Id == version) ?? throw new IOException(Üf($"Minecraft {version} gibt es bei Mojang nicht."));
         if (loader == Loader.Fabric && !v.Loaders.Contains(Loader.Fabric) && v.Loaders.Contains(Loader.LegacyFabric)) loader = Loader.LegacyFabric;
         name = name.Trim() is { Length: > 40 } lang ? lang[..40].Trim() : name.Trim();
-        var p = new Profil(NeueId(name), name, v, loader, gruppe, Blöcke[Random.Shared.Next(Blöcke.Length)], loader == Loader.Vanilla ? "" : lv, Paket: true); var dir = InstanceDir(p.Id);
+        var p = new Profil(NeueId(name), name, v, loader, gruppe, Blöcke[Random.Shared.Next(Blöcke.Length)], loader == Loader.Vanilla ? "" : lv, Flint: flint, Paket: true); var dir = InstanceDir(p.Id);
         try
         {
             Directory.CreateDirectory(Path.Combine(dir, "mods"));
