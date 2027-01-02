@@ -188,13 +188,14 @@ final class Wegpunkte {
         return Sprache.t("Tod") + " " + t.format(t.toLocalDate().equals(LocalDate.now()) ? UHR : TAG);
     }
 
-    private void melde(String s) { note = s; noteAt = System.currentTimeMillis(); }
+    void melde(String s) { note = s; noteAt = System.currentTimeMillis(); }
 
     // ---- Ablauf, einmal pro Frame ----
 
     void tick() {
         long n = System.currentTimeMillis();
         look(false);
+        pings.values().removeIf(p -> p.zeit < n || !g.world);
         if (!g.world) { welt = dim = null; level = wer = wo = null; zuletzt = tatort = null; dead = false; return; }
         if (g.level != level || n >= nextWorld) { level = g.level; nextWorld = n + 500; welt = g.welt(); dim = g.dimension(); }
         Float hp = welt == null || dim == null || !o.mods.points.on && !o.mods.death.on ? null : g.health();
@@ -308,6 +309,34 @@ final class Wegpunkte {
         return b.toString();
     }
 
+    // ---- Ping: eine Stelle, die man selbst oder ein Freund gerade zeigt ----
+
+    private static final int PINGZEIT = 7000, PINGWEIT = 120;
+    /** Je Spieler höchstens einer, der eigene unter "" */
+    private final java.util.Map<String, Punkt> pings = new java.util.LinkedHashMap<>();
+
+    void ping(String wer, String name, double[] at, String dim) {
+        for (double d : at) if (!(Math.abs(d) <= WEITESTE)) return;
+        Punkt p = new Punkt(); p.welt = "ping"; p.dim = dim; p.name = name; p.x = ganz(at[0]); p.y = ganz(at[1]); p.z = ganz(at[2]); p.zeit = System.currentTimeMillis() + PINGZEIT; p.rgb = wer.isEmpty() ? 1 : 2;
+        Punkt alt = pings.put(wer, p); if (alt != null) p.tex = alt.tex;
+    }
+
+    private boolean zeigtPings() { return o.mods.ping.on && !pings.isEmpty(); }
+
+    /** Die Stelle, auf die man schaut, sonst null. Sie liegt knapp vor dem Block. */
+    double[] ziel() {
+        double[] p = g.position(); Object yaw = g.field(g.player, "yaw"), pitch = g.field(g.player, "pitch");
+        if (p == null || !(yaw instanceof Float) || !(pitch instanceof Float)) return null;
+        double a = Math.toRadians((Float) yaw), b = Math.toRadians((Float) pitch), dx = -Math.sin(a) * Math.cos(b), dy = -Math.sin(b), dz = Math.cos(a) * Math.cos(b), y = p[1] + 1.62;
+        double[] k = g.cameraPosition(); if (k != null && Math.abs(k[0] - p[0]) + Math.abs(k[2] - p[2]) < .3 && k[1] > p[1] && k[1] < p[1] + 2) y = k[1]; // beim Schleichen und Schwimmen tiefer
+        for (double t = .3; t < PINGWEIT; t += .12) {
+            Boolean frei = g.free(p[0] + dx * t, y + dy * t, p[2] + dz * t, .02, .04);
+            if (frei == null) return null;
+            if (!frei) { t -= .12; return new double[] {p[0] + dx * t, y + dy * t, p[2] + dz * t}; }
+        }
+        return null;
+    }
+
     // ---- Anzeige ----
 
     /** Wo der Punkt hier liegt. null = hier nicht zu zeigen. Ein Block im Nether sind acht in der Oberwelt. */
@@ -319,14 +348,14 @@ final class Wegpunkte {
     }
 
     /** Gibt es etwas zu zeichnen? Dann braucht es die Matrizen. */
-    boolean zeigt() { if (o.mods.points.on && welt != null) for (Punkt p : alle) if (zuSehen(p)) return true; return false; }
+    boolean zeigt() { if (zeigtPings()) return true; if (o.mods.points.on && welt != null) for (Punkt p : alle) if (zuSehen(p)) return true; return false; }
 
-    private boolean zuSehen(Punkt p) { return p.an && da(p) && (!p.tod || tode()); }
+    private boolean zuSehen(Punkt p) { return o.mods.points.on && p.an && da(p) && (!p.tod || tode()); }
 
     private static final String[] RAUTE = {"....k....", "...kwk...", "..kwwwk..", ".kwwwwwk.", "kwwwwwwwk", ".kwwwwwk.", "..kwwwk..", "...kwk...", "....k...."};
 
     void draw(Gl gl) {
-        if (owner != gl) { owner = gl; noteTex = gl.new Tex(); noteShown = null; raute = null; for (Punkt p : alle) { p.tex = null; p.shown = null; } }
+        if (owner != gl) { owner = gl; noteTex = gl.new Tex(); noteShown = null; raute = null; pings.clear(); for (Punkt p : alle) { p.tex = null; p.shown = null; } }
         int s = o.mods.pixel(), w = o.w(), h = o.h();
         if (zeigt() && blick.bereit()) {
             List<Object[]> l = new ArrayList<>();
@@ -334,12 +363,13 @@ final class Wegpunkte {
                 double[] at = zuSehen(p) ? lage(p) : null;
                 if (at != null) l.add(new Object[] {p, at, blick.weit(at[0], at[1], at[2])});
             }
+            if (zeigtPings()) for (Punkt p : pings.values()) if (p.dim.equals(dim)) { double[] at = lage(p); l.add(new Object[] {p, at, blick.weit(at[0], at[1], at[2])}); }
             l.sort((a, b) -> Double.compare((Double) b[2], (Double) a[2])); // ferne zuerst
             if (l.size() > MOST) l = l.subList(l.size() - MOST, l.size());
             Punkt nah = null; double best = 22 * s;
             for (Object[] e : l) { double[] at = (double[]) e[1], q = blick.punkt(at[0], at[1], at[2], w, h); if (q != null) { double d = Math.hypot(q[0] - w / 2d, q[1] - h / 2d); if (d <= best) { best = d; nah = (Punkt) e[0]; } } }
             ziel = nah;
-            for (Object[] e : l) if (o.mods.pointBeam) strahl(gl, (Punkt) e[0], (double[]) e[1], s, w, h);
+            for (Object[] e : l) if (o.mods.pointBeam || ((Punkt) e[0]).welt.equals("ping")) strahl(gl, (Punkt) e[0], (double[]) e[1], s, w, h);
             for (Object[] e : l) if (e[0] != ziel) marke(gl, (Punkt) e[0], (double[]) e[1], (Double) e[2], s, w, h);
             for (Object[] e : l) if (e[0] == ziel) marke(gl, (Punkt) e[0], (double[]) e[1], (Double) e[2], s, w, h);
         }
@@ -368,7 +398,7 @@ final class Wegpunkte {
         if (q == null || q[0] < 0 || q[1] < 0 || q[0] >= w || q[1] >= h) { p.hell = 0; return; } // neben dem Bild nichts am Rand ankleben, der Kompass zeigt die Richtung
         boolean an = p == ziel;
         p.hell += ((an ? 1 : 0) - p.hell) * .25f;
-        float f = Math.max(an ? .55f : .22f, blass(d)) * (.82f + .18f * p.hell);
+        float f = p.welt.equals("ping") ? Math.min(1, Math.max(0, p.zeit - System.currentTimeMillis()) / 600f) : Math.max(an ? .55f : .22f, blass(d)) * (.82f + .18f * p.hell);
         if (raute == null) {
             raute = gl.new Tex(); Canvas c = new Canvas(9, 9);
             for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) { char z = RAUTE[y].charAt(x); if (z != '.') c.rect(x, y, 1, 1, z == 'k' ? 0xC0100C0A : 0xFFFFFFFF); }
@@ -401,7 +431,8 @@ final class Wegpunkte {
 
     /** Für die Tests */
     String state() {
-        StringBuilder b = new StringBuilder("welt=" + welt + " dim=" + dim + " matrix=" + blick.bereit() + " auge=" + (blick.auge() == null ? null : String.format(Locale.ROOT, "%.2f %.2f %.2f", blick.auge()[0], blick.auge()[1], blick.auge()[2])) + " tot=" + dead);
+        StringBuilder b = new StringBuilder("pings="); for (Punkt p : pings.values()) b.append(p.name).append('@').append(p.x).append('/').append(p.y).append('/').append(p.z).append(' ');
+        b.append("welt=" + welt + " dim=" + dim + " matrix=" + blick.bereit() + " auge=" + (blick.auge() == null ? null : String.format(Locale.ROOT, "%.2f %.2f %.2f", blick.auge()[0], blick.auge()[1], blick.auge()[2])) + " tot=" + dead);
         for (Punkt p : hier()) b.append(" | ").append(name(p)).append(' ').append(p.x).append(' ').append(p.y).append(' ').append(p.z).append(' ').append(p.dim).append(p.an ? "" : " aus").append(da(p) ? "" : " woanders");
         return b.toString();
     }

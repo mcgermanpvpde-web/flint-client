@@ -109,6 +109,8 @@ final class Dev implements Runnable {
                 ImageIO.write(b, "png", o.kosmetik.ownCape().toFile()); break;
             }
             case "leute": out("leute " + o.leute.state()); break;
+            case "adresse": out("adresse " + Leute.oeffentlich(c.length > 1 ? c[1] : null)); break;
+            case "radseite": o.emotes.scroll(1); break;
             case "emote": o.emotes.play(Integer.parseInt(c[1])); break;
             case "emotes": out("emotes geht=" + o.emotes.available() + " rad=" + o.emotes.open + " läuft=" + o.emotes.playing() + " " + o.emotes.state()); break;
             case "passt": out("zu breit: " + o.menu.tooWide()); break;
@@ -128,6 +130,8 @@ final class Dev implements Runnable {
             case "stat": out(String.format(java.util.Locale.ROOT, "stat fps=%.0f cost_us=%.1f err=%d ns=%b world=%b screen=%s ping=%s pos=%s fov=%s gamma=%s sprint=%s sneak=%s off=%s", frames * 1e9 / (System.nanoTime() - t0), o.cost / 1000, GL11.glGetError(), o.game.found(), o.game.world, o.game.screen == null ? null : o.game.screen.getClass().getName(), o.game.ping(), java.util.Arrays.toString(o.game.position()), o.game.option("fov"), o.game.option("gamma"), o.game.pressed("sprint"), o.game.pressed("sneak"), off())); break;
             case "texts": for (Module m : o.mods.all) if (m.hud()) { String t = m.text.get(); out("text " + m.id + " = " + (t == null ? "-" : t.replace("\n", " / ")) + (m.available.getAsBoolean() ? "" : "  (nicht verfügbar)")); } break;
             case "shot": shot(c[1]); out("shot " + c[1]); break;
+            case "freunde": out("freunde " + o.gastgeber.stand() + " adresse=" + o.gastgeber.adresse() + " imNetz=" + o.gastgeber.imNetz() + " gaeste=" + o.gastgeber.gaeste()); break;
+            case "lan": o.game.veroeffentliche(o.game.eigeneWelt(), false, 25599); break; // wie der Knopf „Im LAN öffnen“
             case "gl": { StringBuilder b = new StringBuilder("gl"); for (int e; (e = GL11.glGetError()) != 0;) b.append(" fehler=").append(e); // was ein anderer Mod verstellt haben könnte
                 for (int k : new int[] {0x8CA6, 0x8CAA, 0x0C01, 0x0C02, 0x8B8D, 0x84E0, 0x84E1, 0x8069, 0x88EB, 0x88EF, 0x8894, 0x85B5, 0x0BA0, 0x0B54, 0x0BA3, 0x0BA4, 0x0CF2, 0x0CF5, 0x0D02, 0x0D05}) b.append(' ').append(Integer.toHexString(k)).append('=').append(GL11.glGetInteger(k));
                 for (int k : new int[] {0x0DE1, 0x0BE2, 0x0B71, 0x0BC0, 0x0B50, 0x0B60, 0x0C11, 0x0BF2, 0x0B90}) b.append(GL11.glIsEnabled(k) ? " +" : " -").append(Integer.toHexString(k));

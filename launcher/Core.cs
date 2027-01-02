@@ -72,7 +72,7 @@ public sealed partial class Core(string mc, string data)
     /// <summary>wechsel: Das Profil hatte vorher eine andere Version oder einen anderen Loader. Liefert einen Hinweis, falls ein selbst ausgesuchter Mod Ärger macht.</summary>
     public async Task<string> Install(Profil p, int ramGb, IProgress<string> log, bool wechsel = false)
     {
-        var (v, loader) = (p.V, p.Loader); var dir = InstanceDir(p.Id); OhneNrc(p.Id);
+        var (v, loader) = (p.V, p.Loader); var dir = InstanceDir(p.Id);
         Directory.CreateDirectory(Path.Combine(dir, "mods"));
         log.Report(Üf($"Hole {(loader == Loader.Vanilla ? Ü("Einstellungen") : loader)} für {v.Id} …"));
         var profile = await InstallLoader(p, log);
@@ -240,7 +240,7 @@ public sealed partial class Core(string mc, string data)
             var bytes = Resource(n); var file = Path.Combine(data, n);
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
-        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} {(Englisch ? "-Dflint.sprache=en " : "")}" : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
+        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} -Dflint.version={p.V.Id} {(Englisch ? "-Dflint.sprache=en " : "")}" : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
     }
 
     /// <summary>Trägt das Profil ein und macht es zum zuletzt benutzten, damit der Launcher es vorauswählt.</summary>
@@ -369,7 +369,7 @@ public sealed partial class Core(string mc, string data)
     {
         for (var i = 0; ; i++)
             try { return JsonNode.Parse(await Http.GetStringAsync(url, Ab))!; }
-            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && e is HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError or System.Net.HttpStatusCode.TooManyRequests } or TaskCanceledException) { await Task.Delay(e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } ? 20_000 : 1000 << i); } // Modrinth erlaubt 300 Anfragen pro Minute
+            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && e is HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError or System.Net.HttpStatusCode.TooManyRequests } or TaskCanceledException) { await Task.Delay(e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } ? 20_000 : 1000 << i, Ab); } // Modrinth erlaubt 300 Anfragen pro Minute
     }
 
     async Task Download(string url, string file, string sha1)
@@ -384,7 +384,7 @@ public sealed partial class Core(string mc, string data)
                 File.Move(file + ".tmp", file, true);
                 return;
             }
-            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && (e is HttpRequestException or TaskCanceledException or InvalidDataException)) { await Task.Delay(1000 << i); }
+            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && (e is HttpRequestException or TaskCanceledException or InvalidDataException)) { await Task.Delay(1000 << i, Ab); }
     }
 
     static string Hash(byte[] b) => Convert.ToHexString(SHA1.HashData(b)).ToLowerInvariant();

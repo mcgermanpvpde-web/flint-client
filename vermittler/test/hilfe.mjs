@@ -8,10 +8,10 @@ export function zertifikat(id, { bis = Date.now() + 864e5, mojang: m = mojang.pr
 }
 export function ausweis(id, frage, host, o = {}) {
   const z = zertifikat(id, o);
-  return `ich ${o.als ?? id} ${z.bis} ${z.key} ${z.sig} ${crypto.sign('sha256', Buffer.from(`flint-vermittler ${host} ${frage}`), o.mit ?? spieler.privateKey).toString('base64')}`;
+  return `${o.wort ?? 'ich'} ${o.als ?? id} ${z.bis} ${z.key} ${z.sig} ${crypto.sign('sha256', Buffer.from(`flint-vermittler ${host} ${frage}`), o.mit ?? spieler.privateKey).toString('base64')}`;
 }
-export async function starte(port = 0) {
+export async function starte(port = 0, freigaben = {}) {
   const { unstable_dev } = await import('wrangler'), ort = path.join(import.meta.dirname, '..');
-  const w = await unstable_dev(path.join(ort, 'src/index.js'), { config: path.join(ort, 'wrangler.jsonc'), port, ip: '127.0.0.1', local: true, persist: false, logLevel: 'error', vars: { WEITERE_SCHLUESSEL: der(mojang.publicKey).toString('base64') }, experimental: { disableExperimentalWarning: true, disableDevRegistry: true, testMode: true } });
+  const w = await unstable_dev(path.join(ort, 'src/index.js'), { config: path.join(ort, 'wrangler.jsonc'), port, ip: '127.0.0.1', local: true, persist: false, logLevel: 'error', vars: { WEITERE_SCHLUESSEL: der(mojang.publicKey).toString('base64'), FREIGABEN: JSON.stringify(freigaben) }, experimental: { disableExperimentalWarning: true, disableDevRegistry: true, testMode: true } });
   return { url: `http://127.0.0.1:${w.port}`, ende: () => w.stop() };
 }

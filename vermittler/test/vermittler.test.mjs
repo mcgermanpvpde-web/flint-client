@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test'; import assert from 'node:assert
 import { starte, ausweis, mojang } from './hilfe.mjs';
 const A = 'a'.repeat(32), B = 'b'.repeat(32), C = 'c'.repeat(32);
 let m, url;
-before(async () => { m = await starte(); url = m.url; });
+before(async () => { m = await starte(0, { meister: { Anna: 'AAAAAAAA-aaaa-aaaa-aaaa-aaaaaaaaaaaa' }, legende: {} }); url = m.url; });
 after(() => m.ende());
 
 /** Eine Verbindung, die Antworten sammelt. nichts(): in kurzer Zeit kam keine. */
@@ -14,7 +14,7 @@ async function offen() {
   v.frage = (await v.lies()).split(' ')[1];
   return v;
 }
-async function rein(id) { const v = await offen(); v.sende(ausweis(id, v.frage, new URL(url).host)); assert.equal(await v.lies(), 'ok'); assert.equal(await v.lies(), 'kann mehr'); return v; }
+async function rein(id) { const v = await offen(); v.sende(ausweis(id, v.frage, new URL(url).host)); assert.equal(await v.lies(), 'ok'); assert.equal(await v.lies(), 'kann mehr viele online ping'); return v; }
 
 test('zeigt jedem nur, was er sehen darf', async () => {
   const a = await rein(A), b = await rein(B);
@@ -78,9 +78,43 @@ test('Tab-Liste: wer Flint hat, erfahren nur zwei, die sich gegenseitig darin ha
   c.sende('liste ' + k(A) + k(B)); assert.equal(await c.lies(), 'mit ' + k(A)); assert.equal(await a.lies(), 'mit ' + k(C)); await b.nichts();
   b.sende('liste ' + k(B) + k(C)); assert.deepEqual([await b.lies(), await b.lies()], ['mit ' + k(C), 'ohne ' + k(A)]); assert.equal(await a.lies(), 'ohne ' + k(B)); assert.equal(await c.lies(), 'mit ' + k(B));
   c.ws.close(); assert.equal(await a.lies(), 'ohne ' + k(C)); assert.equal(await b.lies(), 'ohne ' + k(C));
-  for (const t of ['liste abc', 'liste', 'liste ' + 'a'.repeat(3010), 'liste ' + 'X'.repeat(10)]) { const v = await rein(C); v.sende(t); assert.equal(await v.zu, 4000, t.slice(0, 20)); }
-  const voll = crypto.randomBytes(1500).toString('hex'); a.sende('an abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2'); a.sende('mehr abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2'); a.sende('liste ' + voll); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); await a.nichts(); assert.equal(a.ws.readyState, 1);
+  { const v = await rein(C); v.sende('sehe ' + 'a'.repeat(4001)); assert.equal(await v.zu, 4008); const w = await rein(C); w.sende('liste ' + 'a'.repeat(10010)); assert.equal(await w.zu, 4008); }
+  for (const t of ['liste abc', 'liste', 'liste ' + 'a'.repeat(9999), 'liste ' + 'X'.repeat(10)]) { const v = await rein(C); v.sende(t); assert.equal(await v.zu, 4000, t.slice(0, 20)); }
+  const voll = crypto.randomBytes(5000).toString('hex'); a.sende('an abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2'); a.sende('mehr abcdefghijklmnopqrst 2 abcdefghijklmnopqrst 2'); a.sende('liste ' + voll); a.sende('sehe ' + Array.from({ length: 40 }, () => crypto.randomBytes(16).toString('hex') + '*').join(' ')); await a.nichts(); assert.equal(a.ws.readyState, 1);
   a.ws.close(); b.ws.close();
 });
 
 test('Startseite', async () => { const t = await (await fetch(url)).text(); assert.match(t, /läuft/); assert.equal((await fetch(url + '/x')).status, 404); });
+
+async function schau(id) { const v = await offen(); v.sende(ausweis(id, v.frage, new URL(url).host, { wort: 'schau' })); assert.equal(await v.lies(), 'ok'); return v; }
+
+test('Freunde online: nur wer den Fragenden eingetragen hat, und das Spiel bleibt verbunden', async () => {
+  const a = await rein(A), b = await rein(B), s = await schau(B);
+  s.sende(`wo ${A} ${C}`); assert.equal(await s.lies(), 'ende');
+  a.sende(`online 1.21.11 germanpvp.de ${C}`); await a.nichts(); s.sende(`wo ${A}`); assert.equal(await s.lies(), 'ende'); // B steht nicht auf der Liste
+  a.sende(`online 1.21.11 germanpvp.de ${C} ${B}`); await a.nichts(); s.sende(`wo ${A} ${A} ${B}`); assert.equal(await s.lies(), `da ${A} 1.21.11 germanpvp.de`); assert.equal(await s.lies(), 'ende');
+  a.sende(`online 26.4.1 - ${B}`); await a.nichts(); s.sende(`wo ${A}`); assert.equal(await s.lies(), `da ${A} 26.4.1 -`); await s.lies();
+  a.sende('online'); await a.nichts(); s.sende(`wo ${A}`); assert.equal(await s.lies(), 'ende');
+  await b.nichts(); b.sende('sehe'); await b.nichts(); // das Spiel von B merkt von der Nachfrage nichts
+  a.sende(`online 1.21.11 x.de ${B}`); await a.nichts(); a.ws.close(); await new Promise(r => setTimeout(r, 200)); s.sende(`wo ${A}`); assert.equal(await s.lies(), 'ende');
+  s.sende(`sehe ${A}`); assert.equal(await s.zu, 4000);
+  for (const z of ['online 1.21.11', 'online 1.21 a/b ' + A, 'online 1.21 x.de kaputt', 'wo ' + A, 'online 1.21 x.de ' + Array(51).fill(A).join(' ')]) { const v = await rein(C); v.sende(z); assert.equal(await v.zu, 4000, z); }
+  const f = await offen(); f.sende(ausweis(A, f.frage, new URL(url).host, { wort: 'schau', als: B })); assert.equal(await f.zu, 4003);
+  b.ws.close();
+});
+
+test('Ping: nur an Genannte, die sich gegenseitig in der Tab-Liste haben', async () => {
+  const a = await rein(A), b = await rein(B), c = await rein(C), k = x => x.slice(0, 10);
+  a.sende(`ping 1 64 -3 overworld ${B}`); await b.nichts();
+  a.sende('liste ' + k(A) + k(B) + k(C)); b.sende('liste ' + k(A) + k(B)); await a.lies(); await b.lies();
+  a.sende(`ping 1.5 64 -3.5 overworld ${B} ${C}`); assert.equal(await b.lies(), `ping ${A} 1.5 64 -3.5 overworld`); await c.nichts(); await a.nichts();
+  a.sende(`ping 1 NaN 3 overworld ${B}`); assert.equal(await a.zu, 4000); b.ws.close(); c.ws.close();
+});
+
+test('Umhänge zum Freischalten trägt nur, wer dabei ist', async () => {
+  const a = await rein(A), b = await rein(B); a.sende('an meister 2 - 2 - 2'); b.sende('an meister 2 engel 2 - 2'); a.sende(`sehe ${B}`); b.sende(`sehe ${A}`);
+  assert.equal(await b.lies(), `von ${A} meister - - - 0`); assert.equal(await a.lies(), `von ${B} - engel - - 0`);
+  a.sende('an legende 2 - 2 - 2'); assert.equal(await b.lies(), `von ${A} - - - - 0`); a.sende('an eis 2 - 2 - 2'); assert.equal(await b.lies(), `von ${A} eis - - - 0`);
+  const l = (await (await fetch(url + '/freigaben')).text()).split('\n'); assert(l.includes('meister ' + A) && l.includes('legende') && l.includes('team'), l.join('|'));
+  a.ws.close(); b.ws.close();
+});

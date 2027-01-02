@@ -35,14 +35,19 @@ static class Program
         var ids = string.Join(' ', core.Profile([v]).Select(p => p.Id).Order(StringComparer.Ordinal));
         if (ids != $"1.21.1-forge 1.21.1-forge-2 {new string('a', 40)} grosse-spass grosse-spass-2 profil profil-con") wrong.Add((ids, "Profil-Ordner", true));
         if (core.Profile([v]).Find(p => p.Id == "1.21.1-forge") is not { Loader: Loader.Forge, Name: "Minecraft 1.21.1 Forge" }) wrong.Add((ids, "altes Profil", true));
-        // NRC Mini aus alten Profilen verschwindet, auch eine selbst aktualisierte Datei. Alles andere bleibt.
-        foreach (var (id, liste) in new[] { ("profil", "[{\"Source\":2,\"Project\":\"nrc-mini\",\"Id\":\"1\",\"File\":\"nrc-mini-1.jar\",\"Url\":null,\"Sha1\":\"\",\"Preset\":true},{\"Source\":0,\"Project\":\"a\",\"Id\":\"a\",\"File\":\"a.jar\",\"Url\":null,\"Sha1\":\"\",\"Preset\":true}]"), ("profil-con", "[]") })
-        {
-            var mods = Path.Combine(core.InstanceDir(id), "mods"); Directory.CreateDirectory(Path.Combine(mods, ".index")); File.WriteAllText(Path.Combine(core.InstanceDir(id), "flint-mods.json"), liste);
-            foreach (var n in new[] { "nrc-mini-1.jar", "nrc-mini-2.jar.disabled", "a.jar" }) File.WriteAllText(Path.Combine(mods, n), "");
-            core.OhneNrc(id); var rest = string.Join(' ', Directory.GetFileSystemEntries(mods).Select(Path.GetFileName).Order(StringComparer.Ordinal)) + " " + core.Mods(id).Count;
-            if (rest != (id == "profil" ? "a.jar 1" : ".index a.jar nrc-mini-1.jar nrc-mini-2.jar.disabled 0")) wrong.Add((rest, "NRC Mini", true));
-        }
+        // NRC Mini: geht aus alten Profilen heraus, auch ausgeschaltet; ein selbst hineingelegter und andere Mods bleiben
+        var nrcOrdner = Path.Combine(core.InstanceDir("1.21.1-forge"), "mods"); Directory.CreateDirectory(nrcOrdner); foreach (var n in new[] { "nrc-mini-1.jar", "nrc-mini-2.jar.disabled", "nrc-mini-eigen.jar", "a.jar" }) File.WriteAllText(Path.Combine(nrcOrdner, n), n);
+        File.WriteAllText(Path.Combine(nrcOrdner, "..", "flint-mods.json"), System.Text.Json.JsonSerializer.Serialize(new[] { new Mod(Source.NoRisk, "nrc-mini", "1", "nrc-mini-1.jar", null, "", true), new Mod(Source.NoRisk, "nrc-mini", "2", "nrc-mini-2.jar", null, "", false, true), new Mod(Source.Modrinth, "a", "1", "a.jar", null, "", false) }));
+        using (File.Open(Path.Combine(nrcOrdner, "nrc-mini-1.jar"), FileMode.Open, FileAccess.Read, FileShare.Read)) core.Profile([v]); // wie bei laufendem Spiel: die Liste muss stehen bleiben
+        if (core.Mods("1.21.1-forge").Count != 3) wrong.Add(("gesperrt", "NRC Mini", false));
+        core.Profile([v]); var übrig = string.Join(' ', Directory.GetFiles(nrcOrdner).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)) + " | " + string.Join(' ', core.Mods("1.21.1-forge").Select(m => m.File));
+        if (übrig != "a.jar nrc-mini-eigen.jar | a.jar") wrong.Add((übrig, "NRC Mini", false));
+        // e4mc: nur wenn Flint es selbst mitbringt, bleibt „im LAN öffnen“ im LAN, und eine eigene Einstellung bleibt stehen
+        string Toml(string id) => Path.Combine(core.InstanceDir(id), "config", "e4mc", "e4mc.toml");
+        foreach (var (id, preset) in new[] { ("grosse-spass", true), ("grosse-spass-2", false) }) File.WriteAllText(Path.Combine(core.InstanceDir(id), "flint-mods.json"), System.Text.Json.JsonSerializer.Serialize(new[] { new Mod(Source.Modrinth, "qANg5Jrr", "1", "e4mc.jar", null, "", preset) }));
+        core.Profile([v]); var lan = File.Exists(Toml("grosse-spass")) ? File.ReadAllText(Toml("grosse-spass")) : "fehlt";
+        if (lan != "hostEnabled = false\n" || File.Exists(Toml("grosse-spass-2"))) wrong.Add((lan, "LAN bleibt LAN", false));
+        else { File.WriteAllText(Toml("grosse-spass"), "hostEnabled = true\n"); core.Profile([v]); if (File.ReadAllText(Toml("grosse-spass")) != "hostEnabled = true\n") wrong.Add(("überschrieben", "LAN bleibt LAN", false)); }
         // Abbrechen: hört sofort auf, legt nichts an und gilt nur für diese eine Aufgabe
         async Task Ab() { Core.Ab = new CancellationToken(true); await core.Install(new("abbruch", "Abbruch", v, Loader.Fabric, "", "stone"), 0, new Progress<string>()); }
         try { Ab().Wait(20_000); wrong.Add(("läuft weiter", "Abbrechen", false)); } catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
@@ -73,10 +78,10 @@ static class Program
             return File.Exists(f) ? File.ReadAllBytes(f) is var b && vorher != null && b.AsSpan().SequenceEqual(vorher) ? "gleich" : "" + b.Length : "keine";
         }
         foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine"), (ServerNach(null, aus: true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
-        wrong.AddRange(Serverliste.Prüfe().Concat(Server.Prüfe()).Concat(Outfit.Prüfe()).Concat(Sprache.Prüfe()).Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
+        wrong.AddRange(Serverliste.Prüfe().Concat(Server.Prüfe()).Concat(Outfit.Prüfe()).Concat(Freund.Prüfe()).Concat(Sprache.Prüfe()).Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
         foreach (var (jahr, schnell, port, soll) in new[] { (2024, true, 0, " | --quickPlayMultiplayer 127.0.0.1"), (2024, true, 9, " | --quickPlayMultiplayer 127.0.0.1:9"), (2015, false, 0, "-Dflint.server=127.0.0.1 | --server 127.0.0.1 --port 25565"), (2021, false, 9, "-Dflint.server=127.0.0.1:9 -Dflint.beitreten=127.0.0.1:9 127.0.0.1 9 | "), (2012, false, 0, " | ") })
             if (Core.NachServer(("127.0.0.1", port), schnell, new("s", "S", v with { Date = new(jahr, 1, 1) }, Loader.Fabric, "", "stone")) is var n && $"{string.Join(' ', n.Java)} | {string.Join(' ', n.Spiel)}" is var ist && ist != soll) wrong.Add((ist, "Beitreten", false));
-        wrong.AddRange(core.PrüfeUpdates(v).Select(f => (f, "", false)));
+        wrong.AddRange(core.PrüfeUpdates(v).Concat(core.PrüfeSicherung(v)).Concat(Hauptfenster.PrüfeNeues()).Concat(core.PrüfeKonten()).Concat(Teilcode.Prüfe()).Concat(Discord.Prüfe()).Select(f => (f, "", false)));
         wrong.AddRange(GarderobeTest(mc));
         Directory.Delete(mc, true);
         using var o = new StreamWriter(System.Console.OpenStandardOutput());
@@ -127,6 +132,10 @@ static class Program
         var core = new Core(Arg("--mc") ?? Mc, data);
         if (Arg("--curseforge") is { } url) Core.CurseForge = url;
         if (args.Contains("--selbsttest")) return Selbsttest();
+        if (args.Contains("--einrichtung-testen")) // nicht im Selbsttest: den führt jeder Client vor dem Update aus, und ein PC ohne Registry-Rechte bekäme dann nie wieder eines
+        {
+            var fehler = Einrichtung.Prüfe().ToList(); using var o = new StreamWriter(System.Console.OpenStandardOutput(), new UTF8Encoding(false)); fehler.ForEach(o.WriteLine); o.WriteLine(fehler.Count == 0 ? "ALLES OK" : "FEHLER"); return fehler.Count == 0 ? 0 : 1;
+        }
         if (args.Contains("--list") || Arg("--install") != null) return Task.Run(() => Console(core, Arg("--install")?.Split(','), Arg("--add")?.Split(',') ?? [], Arg("--search"))).Result;
 
         if (Core.Fassung == new Version(0, 0, 0) && Arg("--anmeldung") is { } test) // in einer veröffentlichten Fassung meldet nur Microsoft an
@@ -139,12 +148,18 @@ static class Program
             Core.UpdateAdresse = quelle; using var o = new StreamWriter(System.Console.OpenStandardOutput(), new UTF8Encoding(false));
             try { o.WriteLine($"{Core.Fassung}\t{Task.Run(core.LadeFassung).GetAwaiter().GetResult()}"); core.Tausche(); return 0; } catch (Exception e) { o.WriteLine($"{Core.Fassung}\tFEHLER\t{e.Message}"); return 1; }
         }
+        if (args.Contains("--entfernen") || args.Contains("--einrichten") || args.Length == 0 && Einrichtung.Gemeint(Environment.ProcessPath!))
+        {
+            Sprache.Lade(data); var wohin = Arg("--wohin"); // nur zum Testen: alles in diesen Ordner
+            var e = wohin == null ? Einrichtung.Windows : new(Path.Combine(wohin, "Desktop"), Path.Combine(wohin, "Start"), @"Software\FlintClient-Test-Fenster");
+            return new Application().Run(new Setup(e, wohin == null ? Einrichtung.Vorschlag : Path.Combine(wohin, "Flint Client"), data, args.Contains("--entfernen")));
+        }
         if ((Arg("--paket") ?? Arg("--launcher")) is { } von) return Task.Run(() => Holen(core, von, Arg("--launcher") != null)).Result;
 
         void Nochmal() { var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!); foreach (var a in args) start.ArgumentList.Add(a); System.Diagnostics.Process.Start(start); }
         using var einzeln = new Einzeln(data == Data ? "FlintClient" : "FlintClient-Test-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(data).ToLowerInvariant())))[..12]);
         if (!einzeln.Erster) { if (!einzeln.Rufe()) { einzeln.Dispose(); Nochmal(); } return 0; }
-        Sprache.Lade(data);
+        Sprache.Lade(data); Einrichtung.Windows.Merke(Environment.ProcessPath!);
         var app = new Application();
         app.DispatcherUnhandledException += (_, e) => { MessageBox.Show(e.Exception.Message, "Flint Client", MessageBoxButton.OK, MessageBoxImage.Error); e.Handled = true; };
         var fenster = new Hauptfenster(core, data); einzeln.Horche(fenster);

@@ -138,7 +138,7 @@ public sealed partial class Core
             }
             await Parallel.ForEachAsync(teile, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (t, _) => { await Download(t.Url, Ziel(t.Pfad), t.Sha1); log.Report(Üf($"Lade Datei {Interlocked.Increment(ref n)} von {teile.Count} …")); });
             log.Report(Ü("Packe das Modpack aus …"));
-            await Task.Run(() => { foreach (var vor in eigenes) foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(vor) && e.Name != "" && !e.Name.StartsWith("flint-"))) if (ort(e.FullName[vor.Length..]) is { } wohin) e.ExtractToFile(Ziel(wohin), true); });
+            await Task.Run(() => { foreach (var vor in eigenes) foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(vor) && e.Name != "" && !e.Name.StartsWith("flint-"))) { Ab.ThrowIfCancellationRequested(); if (ort(e.FullName[vor.Length..]) is { } wohin) e.ExtractToFile(Ziel(wohin), true); } });
             return [.. teile.Select(t => t.Mod).OfType<Mod>()];
         });
         return (p, fehlt.Count == 0 ? nachricht : Üf($"Von Hand laden musst du noch: {string.Join(", ", fehlt)}. {warum} Lege die Dateien über „Ordner“ zu den Mods."));

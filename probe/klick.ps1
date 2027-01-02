@@ -14,10 +14,14 @@ function Text($re) { foreach ($e in $script:f.FindAll($S::Descendants, [System.W
 function Warte($re, $sek) { $u = [Diagnostics.Stopwatch]::StartNew(); while ($u.Elapsed.TotalSeconds -lt $sek) { $x = Text $re; if ($x) { Write-Host ("{0:0.0}s: {1}" -f $u.Elapsed.TotalSeconds, $x); return $true }; Start-Sleep -Milliseconds 150 }; Write-Host "NICHT GEKOMMEN: $re"; Foto "fehlt"; return $false }
 function Klick($n) { $e = Finde $n; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Write-Host "klick $n" } }
 function Java($wo) { $j = @(Get-CimInstance Win32_Process -Filter "Name='javaw.exe' or Name='java.exe'" | Where-Object CommandLine -match 'flint|installClient'); Write-Host "$wo java: $($j.Count) inst=$(Test-Path "$D/instances/*/flint-version.txt")" }
-Write-Host "NRC: $((Get-ChildItem "$D/instances/alt/mods").Name -join ' ')"
-Foto 0-vorher
-Klick Installieren; Warte '^Abbrechen$' 5; Start-Sleep -Milliseconds 700; Foto 1-laedt; Klick Abbrechen; Warte '^Abgebrochen' 15; Start-Sleep 1; Foto 2-abgebrochen; Java nach1
-Klick Installieren; Warte 'Lade Spieldateien' 120; Foto 3-spieldateien; Klick Abbrechen; Warte '^Abgebrochen' 15; Java nach2; Start-Sleep 1
-Klick Spielen; Warte 'startet' 240; Java startet; Start-Sleep -Milliseconds 300; Foto 4-startet; Klick Abbrechen; Warte '^Abgebrochen' 15; Java nach3; Start-Sleep 4; Foto 5-ende; Java nach4
-Get-ChildItem "$D/instances/*/logs/*.log" -ErrorAction Ignore | ForEach-Object { Write-Host "$($_.Name) Schluessel: $((Get-Content $_ -Raw) -match 'spiel1')" }
-[W]::MoveWindow($h, 60, 40, 1040, 640, $true) | Out-Null; Klick Spielen; Warte 'startet' 120; Foto 6-klein; Klick Abbrechen; Warte '^Abgebrochen' 15; Java ende
+function Groß($b, $ho) { [W]::MoveWindow($script:h, 60, 40, $b, $ho, $true) | Out-Null; Start-Sleep -Milliseconds 1500 }
+function Hin($n) { $e = Finde $n; if ($e) { $p = $null; if ($e.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$p)) { $p.ScrollIntoView() } else { $e.SetFocus() } }; Start-Sleep -Milliseconds 900 }
+Foto 0-start; Warte '^Mia$' 20; Text '^Ben$'; Text 'Eigene Welt'; Klick 'Alles klar'; Start-Sleep 1; Foto 1-freunde; Groß 1040 640; Foto 2-klein; Groß 1240 780
+Wähle Garderobe; Start-Sleep 2; Foto 3-garderobe; Hin 'Flint-Team'; Foto 4-gesperrt; Hin 'Freunde online'; Foto 5-schalter
+Wähle Optionen; Foto 6-konten; Text 'ZweitKonto'
+Wähle Profile; Foto 7-profile; Klick Erstellen; Start-Sleep 2; Foto 8-neu; Groß 1040 640; Foto 9-neu-klein; Klick 'Aus einem Code'; Start-Sleep 2; Foto 10-code; Klick 'Zurück'; Start-Sleep 1; Groß 1240 780; Foto 11-zurück
+Wähle Start; Wähle Profile; foreach ($n in 'Alt') { Wähle $n }; Foto 12-profil
+Klick 'Profil teilen'; Start-Sleep 3; Foto 13-geteilt; Write-Host "CODE $((Get-Clipboard) -replace '^(.{24}).*','$1')"
+Wähle Welten; Start-Sleep 1; Foto 14-welten
+foreach ($e in $f.FindAll($S::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -match 'Testwelt|Sicherung') { Write-Host "$($e.Current.ControlType.ProgrammaticName) $($e.Current.Name)" } }
+foreach ($e in $f.FindAll($S::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))) { Write-Host -NoNewline "[$($e.Current.Name)] " }

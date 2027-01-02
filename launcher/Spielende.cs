@@ -90,6 +90,7 @@ public partial class Hauptfenster
     /// <summary>Wartet auf das Ende des Spiels. Normales Ende: Der unsichtbare Rest geht still mit. Absturz: Das Fenster kommt mit einer Erklärung wieder.</summary>
     async Task Begleite(Profil p, Process spiel, Konto konto, DateTime seit)
     {
+        using var aus = new CancellationTokenSource(); if (DiscordAn) _ = Task.Run(() => Discord.Zeige(p.V.Id, () => SpieltAuf(p), aus.Token));
         try
         {
             var da = Core.HatFenster(spiel); if (da && Schließt) Verschwinde();
@@ -103,7 +104,7 @@ public partial class Hauptfenster
             HoleHervor(); while (beschäftigt) await Task.Delay(300);
             ZeigeAbsturz(p, absturz, konto);
         }
-        finally { spiele--; while (beschäftigt && !IsVisible && spiele == 0) await Task.Delay(300); if (!IsVisible && spiele == 0) Close(); else if (PProfil.IsVisible) ZeigeKopf(); }
+        finally { aus.Cancel(); spiele--; while (beschäftigt && !IsVisible && spiele == 0) await Task.Delay(300); if (!IsVisible && spiele == 0) Close(); else if (PProfil.IsVisible) ZeigeKopf(); }
     }
 
     [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(nint prozess, nint min, nint max);

@@ -175,15 +175,28 @@ public sealed partial class Core
     {
         if (Läuft(p.Id)) throw new IOException(Ü("In diesem Profil läuft noch ein Spiel. Schließe es zuerst."));
         string ziel = Path.Combine(InstanceDir(p.Id), ordner), neu = Altes(p.Id, ordner) + ".neu"; if (Directory.Exists(neu)) Directory.Delete(neu, true);
-        Directory.CreateDirectory(neu); var wechsel = new List<Tausch>(); var geladen = Directory.CreateDirectory(Path.Combine(neu, "geladen")).FullName;
+        Directory.CreateDirectory(neu); var geladen = Directory.CreateDirectory(Path.Combine(neu, "geladen")).FullName;
         try { foreach (var m in was.Values) { log.Report(Üf($"Lade {m.File} …")); await Download(Adresse(m), Path.Combine(geladen, SafeName(m.File, ".zip")), m.Sha1); } } catch { Directory.Delete(neu, true); throw; }
-        foreach (var (alt, m) in was)
+        TauschePakete(p, ordner, was, ziel, neu, geladen);
+    }
+
+    /// <summary>Die alte Datei geht erst, wenn die neue an ihrem Platz liegt. Klemmt eine, etwa weil ein Spiel sie offen hat, bleiben die schon getauschten getauscht und lassen sich zurücknehmen.</summary>
+    void TauschePakete(Profil p, string ordner, Dictionary<string, Mod> was, string ziel, string neu, string geladen)
+    {
+        var wechsel = new List<Tausch>();
+        try
         {
-            if (Dateien(p.Id, ordner).Find(f => Blank(f).Equals(alt, StringComparison.OrdinalIgnoreCase)) is not { } da) continue;
-            File.Move(da, Path.Combine(neu, alt)); File.Move(Path.Combine(geladen, m.File), Path.Combine(ziel, m.File + (da.EndsWith(Aus, StringComparison.OrdinalIgnoreCase) ? Aus : "")), true);
-            wechsel.Add(new(alt, null, m.Source, m.Project, m.File)); Umbenannt(p.Id, ordner, alt, m.File);
+            foreach (var (alt, m) in was)
+            {
+                if (Dateien(p.Id, ordner).Find(f => Blank(f).Equals(alt, StringComparison.OrdinalIgnoreCase)) is not { } da) continue;
+                string merk = Path.Combine(neu, alt), wohin = Path.Combine(ziel, m.File + (da.EndsWith(Aus, StringComparison.OrdinalIgnoreCase) ? Aus : "")); var selbe = wohin.Equals(da, StringComparison.OrdinalIgnoreCase);
+                if (!CreateHardLink(merk, da, 0)) File.Copy(da, merk); // derselbe Inhalt unter zwei Namen kostet keinen Platz
+                File.Move(Path.Combine(geladen, m.File), wohin, true);
+                if (!selbe) try { File.Delete(da); } catch { File.Delete(wohin); throw; }
+                wechsel.Add(new(alt, null, m.Source, m.Project, m.File)); Umbenannt(p.Id, ordner, alt, m.File);
+            }
         }
-        Directory.Delete(geladen, true); Hebe(p.Id, ordner, neu, wechsel);
+        finally { Directory.Delete(geladen, true); Hebe(p.Id, ordner, neu, wechsel); }
     }
 
     /// <summary>Das gewählte Paket steht mit seinem Dateinamen in den Einstellungen. Damit es nach einem Update gewählt bleibt, zieht der neue Name dort mit ein.</summary>
@@ -221,6 +234,13 @@ public sealed partial class Core
         if (Stand() != "c1.jar fremd.jar lose1.jar | c1.jar" || Rücknehmbar(p.Id, "mods") != null) yield return "Updates nach einem Fehler: " + Stand();
         var o = Path.Combine(InstanceDir(p.Id), "options.txt"); File.WriteAllText(o, "resourcePacks:[\"vanilla\",\"file/Alt 1.zip\",\"file/x Alt 1.zip\"]\n"); Umbenannt(p.Id, "resourcepacks", "Alt 1.zip", "Neu $1.zip");
         if (File.ReadAllText(o) != "resourcePacks:[\"vanilla\",\"file/Neu $1.zip\",\"file/x Alt 1.zip\"]\n") yield return "Updates Paketname: " + File.ReadAllText(o);
+        // Pakete: gleicher Name, neuer Name, ausgeschaltet, und eines klemmt
+        var rp = Path.Combine(InstanceDir(p.Id), "resourcepacks"); var halb = Altes(p.Id, "resourcepacks") + ".neu"; var gel = Path.Combine(halb, "geladen"); Directory.CreateDirectory(rp); Directory.CreateDirectory(gel);
+        foreach (var n in new[] { "a.zip", "b1.zip", "c1.zip.disabled", "d1.zip" }) File.WriteAllText(Path.Combine(rp, n), "alt"); foreach (var n in new[] { "a.zip", "b2.zip", "c2.zip" }) File.WriteAllText(Path.Combine(gel, n), "neu"); // d2.zip fehlt
+        string Pakete() => string.Join(' ', Directory.GetFiles(rp).Order(StringComparer.Ordinal).Select(f => Path.GetFileName(f) + "=" + File.ReadAllText(f)));
+        var klemmt = false; try { TauschePakete(p, "resourcepacks", new() { ["a.zip"] = M("a", "a.zip"), ["b1.zip"] = M("b", "b2.zip"), ["c1.zip"] = M("c", "c2.zip"), ["d1.zip"] = M("d", "d2.zip") }, rp, halb, gel); } catch (IOException) { klemmt = true; }
+        if (!klemmt || Pakete() != "a.zip=neu b2.zip=neu c2.zip.disabled=neu d1.zip=alt") yield return "Updates Pakete: " + Pakete();
+        Nimm(p, "resourcepacks"); if (Pakete() != "a.zip=alt b1.zip=alt c1.zip.disabled=alt d1.zip=alt") yield return "Updates Pakete zurück: " + Pakete();
     }
 }
 
@@ -247,7 +267,7 @@ public partial class Hauptfenster
     async void Spiele(Dictionary<string, Mod> was, string fertig)
     {
         var p = P!; var ordner = Updateordner(bereich); var hinweis = "";
-        if (await Arbeite(async () => hinweis = await core.Aktualisiere(p, ordner, was, Fortschritt))) Meldung.Text = hinweis != "" ? hinweis : fertig;
+        if (await Arbeite(async () => hinweis = await core.Aktualisiere(p, ordner, was, Fortschritt), true)) Meldung.Text = hinweis != "" ? hinweis : fertig;
     }
 
     async void ZurückNehmen(object s, RoutedEventArgs e)

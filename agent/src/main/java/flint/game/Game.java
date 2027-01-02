@@ -37,7 +37,7 @@ final class Game {
         "pressed|isDown|field_1653|field_908|field_74513_e,f_90817_",
         "getX|getX|method_23317||m_20185_,func_226277_ct_", "getY|getY|method_23318||m_20186_,func_226278_cu_", "getZ|getZ|method_23321||m_20189_,func_226281_cx_",
         "x||field_5987|field_3252|field_70165_t", "y||field_6010|field_3253|field_70163_u", "z||field_6035|field_3254|field_70161_v",
-        "yaw|yRot|field_6031|field_3258|field_70177_z,f_19857_", "pitch|xRot|field_5965|field_3193|field_70125_A,f_19858_",
+        "bodyYaw|yBodyRot|field_6283||field_70761_aq,f_20883_", "yaw|yRot|field_6031|field_3258|field_70177_z,f_19857_", "pitch|xRot|field_5965|field_3193|field_70125_A,f_19858_",
         "uuid|getUUID|method_5667|method_6099|func_110124_au,m_20148_,m_142081_",
         "playerInfo|getPlayerInfo|method_2871|method_9655|func_175102_a,m_104949_",
         "latency|getLatency|method_2959|method_9683|func_178853_c,m_105330_",
@@ -85,6 +85,7 @@ final class Game {
         "xRot|xRot|field_3654|field_1600|field_78795_f,f_104203_", "yRot|yRot|field_3675|field_1601|field_78796_g,f_104204_", "zRot|zRot|field_3674|field_1602|field_78808_h,f_104205_",
         "overlay|overlayTexture|field_20949||field_228375_t_,f_109075_", "hurtPixels|texture,textureView|field_21013||field_229197_b_,f_118084_", // ab hier für Bild, die Matrix ab 1.21.6 kommt aus JOML und heißt überall gleich
         "pose|pose|method_51448||m_280168_", "push|pushPose,pushMatrix|method_22903,pushMatrix||func_227860_a_,m_85836_", "pop|popPose,popMatrix|method_22909,popMatrix||func_227865_b_,m_85849_", "move|translate|method_22904,translate||func_227861_a_,m_85837_", "grow|scale|method_22905,scale||func_227862_a_,m_85841_",
+        "publish|publishServer|method_3763||m_7386_", "published|isPublished|method_3860||m_6992_", "unpublish|unpublishServer|||", "pinger|lanPinger|field_5519||f_120018_", // ab 1.18, für Gastgeber
     };
     private static final Object NONE = new Object();
     private static final java.util.regex.Pattern BIOME = java.util.regex.Pattern.compile("biome(?: / |\\.)[a-z0-9_-]+[:.]([a-z0-9_/.-]+)");
@@ -132,6 +133,21 @@ final class Game {
     }
 
     boolean found() { return mc != null; }
+
+    ClassLoader loader() { return mc.getClass().getClassLoader(); }
+
+    /** Der eingebaute Server der eigenen Welt, null = keine offen */
+    Object eigeneWelt() { return field(mc, "singleServer"); }
+
+    /** Wie „Im LAN öffnen“. Die Parameter wechseln: bis 26.1 (Spielmodus, Befehle, Port), ab 26.2 mit Reichweite davor, ab 26.3 ohne Spielmodus. Ohne Spielmodus gilt der der Welt. */
+    void veroeffentliche(Object welt, boolean befehle, int port) throws ReflectiveOperationException {
+        if (Boolean.TRUE.equals(call(welt, "published"))) { call(welt, "unpublish"); Object p = field(welt, "pinger"); if (p instanceof Thread) ((Thread) p).interrupt(); } // sonst rufen zwei ins Netz
+        Method m = method(welt, "publish");
+        if (m == null) throw new NoSuchMethodException("publishServer");
+        Class<?>[] t = m.getParameterTypes(); Object[] a = new Object[t.length];
+        for (int i = 0; i < t.length; i++) if (t[i] == boolean.class) a[i] = befehle; else if (t[i] == int.class) a[i] = port; else for (Object e : t[i].getEnumConstants()) if (((Enum<?>) e).name().equals("LAN")) a[i] = e;
+        if (!Boolean.TRUE.equals(m.invoke(welt, a))) throw new IllegalStateException("Minecraft hat die Welt nicht geöffnet");
+    }
 
     private boolean shows(String key) {
         if (screen != null) for (Class<?> c = screen.getClass(); c != null; c = c.getSuperclass()) for (String n : names.get(key)) if (c.getName().equals(n)) return true;
@@ -294,6 +310,7 @@ final class Game {
         if (key.equals("literal")) return p.length == 1 && p[0] == String.class && Modifier.isStatic(m.getModifiers());
         if (key.equals("append")) return p.length == 1 && p[0].isInterface() && !m.isBridge();
         if (key.equals("move") || key.equals("grow")) { for (Class<?> c : p) if (c != p[0] || c != float.class && c != double.class) return false; return p.length == 3 || p.length == 2; }
+        if (key.equals("publish")) return p.length > 2 && p[p.length - 2] == boolean.class && p[p.length - 1] == int.class;
         if (key.equals("playerInfo")) return p.length == 1 && p[0] == UUID.class;
         return p.length == 0 && !m.isBridge() && (key.equals("getInstance") == Modifier.isStatic(m.getModifiers()));
     }

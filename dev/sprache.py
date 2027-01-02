@@ -71,12 +71,13 @@ for f in sorted(glob.glob('launcher/*.cs')):
         k = dec(key).strip(); drin = re.search(r'Üf?\($', t[max(0, a - 3):a])
         # Sätze ohne Ü: nur mit Leerzeichen, sonst wären es Dateinamen und Schlüssel
         if k not in EN and (drin or ' ' in k and DEUTSCH.search(k) and '<' not in k): fehlt.append((f, t.count('\n', 0, a) + 1, k))
-t = open('launcher/Hauptfenster.xaml', encoding='utf8').read()
-for m in re.finditer(r"\{l:Ü '((?:[^'\\]|\\.)*)'\}", t):
-    k = html.unescape(re.sub(r'\\(.)', r'\1', m[1])).strip()
-    if k not in EN: fehlt.append(('launcher/Hauptfenster.xaml', t.count('\n', 0, m.start()) + 1, k))
-for m in re.finditer(r'\b(Text|Content|ToolTip|AutomationProperties\.Name)="([^"{]*)"', t):
-    if DEUTSCH.search(m[2]): fehlt.append(('launcher/Hauptfenster.xaml', t.count('\n', 0, m.start()) + 1, m[2]))
+for f in ['launcher/Hauptfenster.xaml', 'launcher/Setup.xaml']:
+    t = open(f, encoding='utf8').read()
+    for m in re.finditer(r"\{l:Ü '((?:[^'\\]|\\.)*)'\}", t):
+        k = html.unescape(re.sub(r'\\(.)', r'\1', m[1])).strip()
+        if k not in EN: fehlt.append((f, t.count('\n', 0, m.start()) + 1, k))
+    for m in re.finditer(r'\b(Text|Content|ToolTip|AutomationProperties\.Name)="([^"{]*)"', t):
+        if DEUTSCH.search(m[2]): fehlt.append((f, t.count('\n', 0, m.start()) + 1, m[2]))
 for f in sorted(glob.glob('agent/src/main/java/flint/game/*.java')):
     if os.path.basename(f) in {'Game.java', 'Sprache.java'}: continue
     t = open(f, encoding='utf8', newline='').read().replace('\r\n', '\n')

@@ -23,7 +23,7 @@ public partial class Hauptfenster
         }
         if (b.Ursache == Ursache.PcSpeicher) Hilf(Ü("Arbeitsspeicher ändern"), _ => { VorDieFrage(); Formular(Jetzt(), WDetails); });
         if (b.Ursache == Ursache.Flint) Hilf(Ü("Flint ausschalten"), _ => { VorDieFrage(); Formular(Jetzt(), WDetails); });
-        if (b.Ursache == Ursache.Lader) Hilf(Ü("Mod-Loader erneuern"), async k => { var q = Jetzt(); if (await Arbeite(() => core.Install(q with { LoaderVersion = "" }, ram, Fortschritt))) { k.IsEnabled = false; AbsturzMeldung.Text = Ü("Der Mod-Loader ist jetzt die empfohlene Fassung."); } else AbsturzMeldung.Text = Meldung.Text; });
+        if (b.Ursache == Ursache.Lader) Hilf(Ü("Mod-Loader erneuern"), async k => { var q = Jetzt(); if (await Arbeite(() => core.Install(q with { LoaderVersion = "" }, ram, Fortschritt), true)) { k.IsEnabled = false; AbsturzMeldung.Text = Ü("Der Mod-Loader ist jetzt die empfohlene Fassung."); } else AbsturzMeldung.Text = Meldung.Text; });
         if (b.Seite is { } seite) Hilf(Ü("Treiber holen"), _ => Öffne(seite));
         BerichtAuf.IsEnabled = a.Datei != null; BerichtKopie.IsEnabled = a.Inhalt.Trim() != "";
         Unterbrich(); frageKnopf = Ü("Noch mal starten"); beiJa = () => { Wähle(Jetzt()); Start(this, new RoutedEventArgs()); };
@@ -45,7 +45,7 @@ public partial class Hauptfenster
         Hilf(Üf($"„{id}“ installieren"), async k =>
         {
             var hinweis = ""; k.IsEnabled = false;
-            if (await Arbeite(async () => hinweis = await core.HoleFehlenden(p, id, ram, Fortschritt))) { AbsturzMeldung.Text = hinweis != "" ? hinweis : Üf($"„{id}“ ist installiert. Starte noch einmal."); Meldung.Text = ""; } else { AbsturzMeldung.Text = Meldung.Text; k.IsEnabled = true; }
+            if (await Arbeite(async () => hinweis = await core.HoleFehlenden(p, id, ram, Fortschritt), true)) { AbsturzMeldung.Text = hinweis != "" ? hinweis : Üf($"„{id}“ ist installiert. Starte noch einmal."); Meldung.Text = ""; } else { AbsturzMeldung.Text = Meldung.Text; k.IsEnabled = true; }
         });
         var neu = AbsturzTun.Children[^1]; AbsturzTun.Children.Remove(neu); AbsturzTun.Children.Insert(0, neu); // das hilft am besten, deshalb vorn
     }

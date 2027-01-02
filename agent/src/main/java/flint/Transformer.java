@@ -54,6 +54,7 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
         if (name != null && (CAPE.contains(name) || LEVEL.contains(name))) return wardrobe(name, bytes);
         if (name != null && TAB.contains(name)) return tab(name, bytes);
         if (PROJECTION.equals(name)) return projection(name, bytes);
+        if (name != null && name.startsWith("link/e4mc/QuiclimeSession$")) return adresse(name, bytes);
         byte[] view = name == null ? null : Sicht.transform(name, bytes);
         if (view != null) return view;
         if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
@@ -103,6 +104,25 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
             }
             if (!found) return null;
             Hooks.fog = true;
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            c.accept(w);
+            return w.toByteArray();
+        } catch (Throwable t) {
+            System.err.println("[Flint] " + name + " nicht angepasst: " + t);
+            return null;
+        }
+    }
+
+    /** e4mc zeigt die Adresse der Welt nur im Chat. Hier liest Flint sie mit, sobald e4mc sie liest. */
+    private static byte[] adresse(String name, byte[] bytes) {
+        try {
+            ClassNode c = new ClassNode();
+            new ClassReader(bytes).accept(c, 0);
+            boolean found = false;
+            for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions.toArray()) if (i.getOpcode() == GETFIELD && ((FieldInsnNode) i).owner.endsWith("$DomainAssignmentCompleteMessageClientbound") && ((FieldInsnNode) i).name.equals("domain")) {
+                InsnList in = new InsnList(); in.add(new InsnNode(DUP)); hook(in, "adresse", "(Ljava/lang/String;)V"); m.instructions.insert(i, in); found = true;
+            }
+            if (!found) return null;
             ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             c.accept(w);
             return w.toByteArray();

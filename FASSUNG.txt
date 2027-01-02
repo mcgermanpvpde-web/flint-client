@@ -1,2 +1,3 @@
-2.1.0
-NoRisk-Packs (.noriskpack) lassen sich als neues Profil importieren, am selben Ort wie .mrpack und .zip
+0.0.0
+Freunde online, Emotes zu zweit, Ping-Markierung, mehrere Konten und automatisch gesicherte Welten
+Friends online
