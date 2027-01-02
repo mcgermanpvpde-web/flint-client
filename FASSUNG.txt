@@ -1,2 +1,2 @@
-2.2.0
-Lieblingsserver auf der Startseite mit Spielerzahl und Beitreten, Wegpunkte mit Taste N, Todespunkte auf Servern abschaltbar, Lobby und Spielwelten getrennt
+2.3.0
+Launcher und Menü auch auf Englisch, Outfits merken, Favoriten und Zufall in der Garderobe, Wegpunkte teilen, Schalter für die Serverliste, Otter in der Tab-Liste für bis zu 1000 Spieler
