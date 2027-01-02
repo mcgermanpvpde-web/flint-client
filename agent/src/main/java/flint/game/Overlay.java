@@ -14,6 +14,7 @@ public final class Overlay implements Client {
     final Kosmetik kosmetik;
     final Leute leute;
     final Wegpunkte punkte;
+    final Gastgeber gastgeber;
     final Skinleser skins;
     private final boolean[] down = new boolean[512], mouse = new boolean[8];
     Gl gl;
@@ -39,6 +40,7 @@ public final class Overlay implements Client {
         kosmetik = new Kosmetik(this, config);
         leute = new Leute(this, config);
         punkte = new Wegpunkte(this, config);
+        gastgeber = new Gastgeber(game);
         skins = new Skinleser(this, config);
         mods = new Modules(this, game, config);
         menu = new Menu(this);

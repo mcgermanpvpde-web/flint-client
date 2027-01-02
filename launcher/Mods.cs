@@ -32,7 +32,7 @@ public sealed partial class Core
 {
     const string Modrinth = "https://api.modrinth.com/v2";
     const string CurseForgeApi = "https://api.curseforge.com";
-    const string FabricApi = "P7dR8mSH";
+    const string FabricApi = "P7dR8mSH", E4mc = "qANg5Jrr", Krypton = "fQEb0iXm";
     /// <summary>Nur zum Testen gegen einen eigenen Server. Dorthin wird nie der echte Schlüssel geschickt.</summary>
     public static string CurseForge = CurseForgeApi;
 
@@ -54,6 +54,7 @@ public sealed partial class Core
         ("krypton", "", ""), ("badoptimizations", "", ""), ("dynamic-fps", "", ""), ("ksyxis", "", ""), ("clumps", "", ""), ("iris|oculus", "", ""), ("modmenu", "", ""), ("cubes-without-borders", "", ""),
         ("phosphor", "", "1.16.5"), ("starlight|starlight-forge", "1.17", "1.19.4"), ("scalablelux", "1.21", ""), // immer nur eine Licht-Engine
         ("lazydfu", "", "1.19.3"), // danach in Minecraft selbst behoben
+        ("e4mc", "1.18", ""), // die eigene Welt für Freunde im Internet, bedient von Gastgeber.java. Ältere Fassungen lassen sich nicht abschalten
     ];
 
     string ModList(string key) => Path.Combine(InstanceDir(key), "flint-mods.json");
@@ -75,6 +76,18 @@ public sealed partial class Core
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { } // das Spiel läuft gerade: beim nächsten Mal
     }
 
+    /// <summary>e4mc macht von sich aus jede im LAN geöffnete Welt auch im Internet auf. Bei uns nur, wenn man es im Flint-Menü will. Wer den Mod selbst ausgesucht oder eingestellt hat, behält seine Einstellung.</summary>
+    void LanBleibtLan(string key)
+    {
+        try
+        {
+            var datei = Path.Combine(InstanceDir(key), "config", "e4mc", "e4mc.toml");
+            if (File.Exists(datei) || !Mods(key).Any(m => m.Preset && m.Project == E4mc)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(datei)!); WriteAtomic(datei, "hostEnabled = false\n");
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
+    }
+
     // ---- Installieren ----
 
     /// <summary>Holt die neuesten Fassungen: unsere Performance-Mods und die selbst ausgesuchten.</summary>
@@ -91,6 +104,7 @@ public sealed partial class Core
         }));
         var without = File.Exists(Removed(key)) ? File.ReadAllLines(Removed(key)) : [];
         var presets = !p.Flint || p.Paket ? [] : (await Presets(v, loader)).Where(m => !without.Contains(m.Project)).ToList();
+        if (presets.Any(m => m.Project == E4mc)) presets.RemoveAll(m => m.Project == Krypton); // mit beiden lädt keine Welt
         if (!ForgeMods.ContainsKey(v.Id) || loader != Loader.Forge) presets = await Resolve(v, loader, presets, [.. own.Select(m => m.Key)]);
         var needed = await Resolve(v, loader, own, [.. presets.Select(m => m.Key)]);
         var hint = await Apply(p, [.. own, .. presets.Select(m => m with { Preset = true }), .. needed], log);
@@ -251,6 +265,7 @@ public sealed partial class Core
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IOException(Ü("Der Mods-Ordner ist in Benutzung. Schließe zuerst das Spiel."), e); }
             WriteAtomic(ModList(key), JsonSerializer.Serialize(keep, Pretty));
+            LanBleibtLan(key);
             return hint;
         }
         finally { Directory.Delete(stage, true); }
@@ -307,6 +322,7 @@ public sealed partial class Core
                 if (Regex.Match(alt, "\"logoFile\"\\s*:\\s*\"([^\"]+)\"") is { Success: true } l) bild ??= l.Groups[1].Value;
             }
             if (zeigen) { if (bild != null && zip.GetEntry(bild.TrimStart('.', '/')) is { } b) x.Bild = Lies(b); return x; }
+            if (x.Ids.Contains("e4mc")) x.Breaks.Add(("krypton", ["*"])); // steht nicht in der Datei: beide ändern dieselbe Stelle der Anmeldung, dann lädt keine Welt
             foreach (var e in zip.Entries.Where(e => Regex.IsMatch(e.FullName, @"^META-INF/(jars|jarjar)/.*\.jar$")))
             {
                 var copy = new MemoryStream(); using (var s = e.Open()) s.CopyTo(copy);

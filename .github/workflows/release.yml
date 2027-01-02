@@ -30,7 +30,8 @@ jobs:
       - run: dist/FlintClient.exe --selbsttest
       - name: Nummer in der Datei prüfen # sonst würde sich jeder Client endlos neu laden
         run: test "$(powershell -c "(Get-Item dist/FlintClient.exe).VersionInfo.FileVersion")" = "${TAG#v}.0"
-      - run: gh release create "$TAG" dist/FlintClient.exe --title "Flint ${TAG#v}" --notes "${NEU:-$(git log -1 --format=%s)}" --generate-notes --target "$GITHUB_SHA"
+      - run: cp dist/FlintClient.exe dist/FlintSetup.exe # dieselbe Datei, unter diesem Namen installiert sie sich (launcher/Einrichtung.cs)
+      - run: gh release create "$TAG" dist/FlintClient.exe dist/FlintSetup.exe --title "Flint ${TAG#v}" --notes "${NEU:-$(git log -1 --format=%s)}" --generate-notes --target "$GITHUB_SHA"
         env:
           NEU: ${{ inputs.neu }}
           GH_TOKEN: ${{ github.token }}

@@ -259,6 +259,7 @@ final class Menu {
         c.text(find.isEmpty() ? TABS[tab] : "Suche", X, 11, 0xFFFFFF, 2);
         c.text(find.isEmpty() ? INFO[tab] : show.isEmpty() ? "Kein Modul gefunden" : show.size() == 1 ? "1 Modul gefunden" : show.size() + " Module gefunden", X, 31, TEXT);
         if (find.isEmpty() && tab == 1 && m.points.available.getAsBoolean()) { add(BACK, X + LW - 72, 11, 72, 17, "Wegpunkte verwalten", "Punkte setzen, ändern und löschen", false, () -> open(new Punkteseite(o, this, null))); c.center("Wegpunkte", X + LW - 36, 16, 0xFFFFFF); }
+        if (find.isEmpty() && (tab == 0 || tab == 7) && o.game.eigeneWelt() != null) { add(BACK, X + LW - 72, 11, 72, 17, "Für Freunde öffnen", "Freunde spielen in deiner Welt mit, auch übers Internet", false, () -> open(new Freundeseite(o, this))); c.center("Für Freunde", X + LW - 36, 16, 0xFFFFFF); }
         finish(c, l, old);
     }
 
