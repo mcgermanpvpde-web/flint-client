@@ -89,7 +89,7 @@ public static class Server
             var name = Feld(Feld(w, "version"), "name"); var text = name.ValueKind == JsonValueKind.String ? Regex.Replace(name.GetString()!, @"§.|\p{C}", "").Trim() : "";
             return new(Wert(Feld(Feld(w, "players"), "online")), Wert(Feld(Feld(w, "players"), "max")), text.Length > 60 ? text[..60] + "…" : text, 0);
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException) { return null; }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { if (json.Length > 99) Console.WriteLine("JSON " + e.Message + "\n" + Encoding.UTF8.GetString(json)); return null; }
     }
 
     /// <summary>Für --selbsttest: Adressen, und ein nachgebauter Server auf diesem PC</summary>
