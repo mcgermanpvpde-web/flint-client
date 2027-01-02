@@ -45,7 +45,7 @@ public sealed partial class Core
         using (var von = await a.Content.ReadAsStreamAsync()) using (var nach = File.Create(file))
         {
             var b = new byte[1 << 17]; long da = 0, gemeldet = 0;
-            for (int n; (n = await von.ReadAsync(b)) > 0;) { await nach.WriteAsync(b.AsMemory(0, n)); da += n; if (da - gemeldet > 2_000_000) { gemeldet = da; log.Report(Üf($"Lade {name}: {da >> 20}") + (a.Content.Headers.ContentLength is { } ganz ? Üf($" von {ganz >> 20} MB") : " MB")); } }
+            for (int n; (n = await von.ReadAsync(b, Ab)) > 0;) { await nach.WriteAsync(b.AsMemory(0, n)); da += n; if (da - gemeldet > 2_000_000) { gemeldet = da; log.Report(Üf($"Lade {name}: {da >> 20}") + (a.Content.Headers.ContentLength is { } ganz ? Üf($" von {ganz >> 20} MB") : " MB")); } }
         }
         if (!await Stimmt(file, hash)) throw new InvalidDataException(Ü("Der Download ist beschädigt angekommen, bitte versuche es noch einmal."));
     }

@@ -433,7 +433,7 @@ public sealed partial class Core
     {
         using var r = new HttpRequestMessage(HttpMethod.Get, url);
         if (VonCurse(r.RequestUri!)) return await MitSchlüssel(r, wann);
-        var a = await Http.SendAsync(r, wann);
+        var a = await Http.SendAsync(r, wann, Ab);
         return a.EnsureSuccessStatusCode();
     }
 
@@ -444,7 +444,7 @@ public sealed partial class Core
         try { key = CurseForge != CurseForgeApi ? "test" : Entschlüssele(KeyFile); }
         catch (CryptographicException) { throw new IOException(Ü("Der gespeicherte CurseForge-Schlüssel ist nicht lesbar. Bitte gib ihn neu ein.")); } // anderes Windows-Konto
         if (!r.Headers.TryAddWithoutValidation("x-api-key", key)) throw new IOException(Ü("Der CurseForge-Schlüssel enthält ungültige Zeichen."));
-        var a = await Http.SendAsync(r, wann);
+        var a = await Http.SendAsync(r, wann, Ab);
         if (a.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new IOException(Ü("CurseForge hat den Schlüssel abgelehnt. Bitte gib ihn neu ein."));
         return a.EnsureSuccessStatusCode();
     }

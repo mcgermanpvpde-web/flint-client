@@ -720,15 +720,22 @@ public partial class Hauptfenster : Window
 
     void ZeigeKnopf() => Spielen.Content = Abgemeldet ? Ü("Anmelden") : P == null || Installiert ? Ü("Spielen") : Ü("Installieren");
 
-    async Task<bool> Arbeite(Func<Task> tun)
+    CancellationTokenSource? abbruch;
+
+    /// <summary>mitAbbruch: Neben dem Fortschritt steht so lange „Abbrechen“.</summary>
+    async Task<bool> Arbeite(Func<Task> tun, bool mitAbbruch = false)
     {
-        Aktiv(false);
+        Aktiv(false); using var weg = new CancellationTokenSource();
+        if (mitAbbruch) { abbruch = weg; Core.Ab = weg.Token; StartWeg.IsEnabled = true; StartWeg.Visibility = Visibility.Visible; }
         try { await tun(); return true; }
+        catch (Exception) when (weg.IsCancellationRequested) { Meldung.Text = Ü("Abgebrochen."); return false; }
         catch (Exception e) { Meldung.Text = Ü("Das hat nicht geklappt: ") + e.Message; return false; }
-        finally { updates = []; LiesProfile(); Aktiv(true); if (PListe.IsVisible) ZeigeProfile(); if (PProfil.IsVisible) { ZeigeKopf(); ZeigeInhalt(); } }
+        finally { if (mitAbbruch) { abbruch = null; StartWeg.Visibility = Visibility.Collapsed; } updates = []; LiesProfile(); Aktiv(true); if (PListe.IsVisible) ZeigeProfile(); if (PProfil.IsVisible) { ZeigeKopf(); ZeigeInhalt(); } }
     }
 
-    IProgress<string> Fortschritt => new Progress<string>(t => { if (beschäftigt) Meldung.Text = t; }); // späte Meldungen nach dem Ende verwerfen
+    IProgress<string> Fortschritt => new Progress<string>(t => { if (beschäftigt && abbruch is not { IsCancellationRequested: true }) Meldung.Text = t; }); // späte Meldungen nach dem Ende verwerfen
+
+    void StartAbbrechen(object s, RoutedEventArgs e) { Meldung.Text = Ü("Wird abgebrochen …"); StartWeg.IsEnabled = false; abbruch?.Cancel(); }
 
     async void Aktualisieren(object s, RoutedEventArgs e) { var p = P!; var hinweis = ""; if (await Arbeite(async () => hinweis = await core.MitSicherung(p, [], () => core.Install(p, ram, Fortschritt)))) Meldung.Text = hinweis != "" ? hinweis : Üf($"Mod-Loader und Mods in {p.Name} sind neu eingerichtet."); }
 
@@ -745,7 +752,7 @@ public partial class Hauptfenster : Window
         if (Abgemeldet) { await Melde(); return; }
         if (P is { } q && Core.AppId != "") { await Starte(q); return; }
         if (P is not { } p || !LauncherZu(() => Start(s, e))) return;
-        if (!await Arbeite(() => core.Installed(p.Id) ? core.WriteProfile(p, ram) : core.Install(p, ram, Fortschritt))) return;
+        if (!await Arbeite(() => core.Installed(p.Id) ? core.WriteProfile(p, ram) : core.Install(p, ram, Fortschritt), true)) return;
         Merke(p.Id); LiesProfile(); Aktiv(true);
         Meldung.Text = ÖffneLauncher() ? Üf($"Der Minecraft Launcher öffnet sich. „{Core.ProfileName(p)}“ ist dort schon ausgewählt.") : Ü("Installiert. Zum Spielen fehlt noch der Minecraft Launcher von Mojang, du findest ihn auf der Startseite.");
     }
@@ -753,14 +760,20 @@ public partial class Hauptfenster : Window
     /// <summary>Laden und starten ohne den offiziellen Launcher</summary>
     async Task Starte(Profil p, string? server = null)
     {
-        var log = Fortschritt; Process? spiel = null; Konto konto = null!; var seit = DateTime.Now;
+        var log = Fortschritt; Process? spiel = null; Konto konto = null!; var seit = DateTime.Now; var abgebrochen = false;
         var gut = await Arbeite(async () =>
         {
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
             konto = await core.Frisch(); seit = DateTime.Now; spiel = await Task.Run(() => core.Starte(p, ram, konto, log, server)); spiele++;
             Merke(p.Id); Meldung.Text = Üf($"{p.Name} startet …");
-            await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
-        });
+            try { await core.WarteAufFenster(spiel, p, konto); Core.Ab.ThrowIfCancellationRequested(); } // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
+            catch (OperationCanceledException)
+            {
+                abgebrochen = true; try { spiel.Kill(true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } // gerade schon zu Ende
+                await spiel.WaitForExitAsync(CancellationToken.None); await core.WarteAufFenster(spiel, p, konto); throw; // der Schlüssel soll auch jetzt nicht im Protokoll bleiben
+            }
+        }, true);
+        if (abgebrochen) { spiele--; if (!IsVisible && spiele == 0) Close(); return; }
         if (spiel == null) { ZeigeKonto(); Ordne(); return; } // vielleicht ist die Anmeldung abgelaufen
         if (gut) Meldung.Text = "";
         await Begleite(p, spiel, konto, seit);

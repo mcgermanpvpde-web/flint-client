@@ -78,6 +78,7 @@ public sealed partial class Core(string mc, string data)
         var profile = await InstallLoader(p, log);
         log.Report(Ü("Suche passende Mods …"));
         var hint = await InstallMods(p, log, wechsel);
+        Ab.ThrowIfCancellationRequested();
         await Abschluss(p, profile, ramGb);
         return hint;
     }
@@ -186,7 +187,7 @@ public sealed partial class Core(string mc, string data)
             foreach (var a in new[] { "-Djava.awt.headless=true", "-jar", "installer.jar", "--installClient", mc }) start.ArgumentList.Add(a);
             using var p = Process.Start(start)!;
             var output = p.StandardOutput.ReadToEndAsync(); var error = p.StandardError.ReadToEndAsync();
-            await p.WaitForExitAsync();
+            try { await p.WaitForExitAsync(Ab); } catch (OperationCanceledException) { p.Kill(true); await p.WaitForExitAsync(CancellationToken.None); throw; }
             if (p.ExitCode != 0) throw new IOException(Ü("Der Installer des Mod-Loaders ist gescheitert: ") + string.Join(" ", ((await error) + (await output)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(3)));
         }
         finally { WriteAtomic(profiles, before); Directory.Delete(temp, true); }
@@ -359,11 +360,16 @@ public sealed partial class Core(string mc, string data)
 
     static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
 
+    static readonly AsyncLocal<CancellationToken> ab = new();
+
+    /// <summary>Der Knopf „Abbrechen“. Gilt für alles, was die Aufgabe danach aufruft, und nur dort. Abgebrochen wird beim Laden, also genau da, wo auch das Internet ausfallen könnte.</summary>
+    public static CancellationToken Ab { get => ab.Value; set => ab.Value = value; }
+
     static async Task<JsonNode> Json(string url)
     {
         for (var i = 0; ; i++)
-            try { return JsonNode.Parse(await Http.GetStringAsync(url))!; }
-            catch (Exception e) when (i < 3 && e is HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError or System.Net.HttpStatusCode.TooManyRequests } or TaskCanceledException) { await Task.Delay(e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } ? 20_000 : 1000 << i); } // Modrinth erlaubt 300 Anfragen pro Minute
+            try { return JsonNode.Parse(await Http.GetStringAsync(url, Ab))!; }
+            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && e is HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError or System.Net.HttpStatusCode.TooManyRequests } or TaskCanceledException) { await Task.Delay(e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } ? 20_000 : 1000 << i, Ab); } // Modrinth erlaubt 300 Anfragen pro Minute
     }
 
     async Task Download(string url, string file, string sha1)
@@ -372,13 +378,13 @@ public sealed partial class Core(string mc, string data)
         for (var i = 0; ; i++)
             try
             {
-                using var a = await Hole(url); var b = await a.Content.ReadAsByteArrayAsync();
+                using var a = await Hole(url); var b = await a.Content.ReadAsByteArrayAsync(Ab);
                 if (sha1 != "" && Hash(b) != sha1) throw new InvalidDataException(Ü("Prüfsumme falsch: ") + url);
                 File.WriteAllBytes(file + ".tmp", b);
                 File.Move(file + ".tmp", file, true);
                 return;
             }
-            catch (Exception e) when (i < 3 && (e is HttpRequestException or TaskCanceledException or InvalidDataException)) { await Task.Delay(1000 << i); }
+            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && (e is HttpRequestException or TaskCanceledException or InvalidDataException)) { await Task.Delay(1000 << i, Ab); }
     }
 
     static string Hash(byte[] b) => Convert.ToHexString(SHA1.HashData(b)).ToLowerInvariant();

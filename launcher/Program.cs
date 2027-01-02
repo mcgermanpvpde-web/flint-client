@@ -42,6 +42,10 @@ static class Program
         if (core.Mods("1.21.1-forge").Count != 3) wrong.Add(("gesperrt", "NRC Mini", false));
         core.Profile([v]); var übrig = string.Join(' ', Directory.GetFiles(nrcOrdner).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)) + " | " + string.Join(' ', core.Mods("1.21.1-forge").Select(m => m.File));
         if (übrig != "a.jar nrc-mini-eigen.jar | a.jar") wrong.Add((übrig, "NRC Mini", false));
+        // Abbrechen: hört sofort auf, legt nichts an und gilt nur für diese eine Aufgabe
+        async Task Ab() { Core.Ab = new CancellationToken(true); await core.Install(new("abbruch", "Abbruch", v, Loader.Fabric, "", "stone"), 0, new Progress<string>()); }
+        try { Ab().Wait(20_000); wrong.Add(("läuft weiter", "Abbrechen", false)); } catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
+        if (core.Installed("abbruch") || Core.Ab.CanBeCanceled) wrong.Add(("bleibt hängen", "Abbrechen", false));
         // Von außen: Profile anderer Launcher erkennen, ein Modpack darf nichts neben seinen Ordner legen
         void Lege(string pfad, string text) { var f = Path.Combine(mc, "fremd", pfad); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text); }
         Lege("instances/a/mmc-pack.json", """{"components":[{"uid":"net.minecraft","version":"1.21.1"},{"uid":"net.fabricmc.fabric-loader","version":"0.16.5"}]}"""); Lege("instances/a/instance.cfg", "[General]\nname=Mein Pack\n"); Lege("instances/a/.minecraft/options.txt", "");

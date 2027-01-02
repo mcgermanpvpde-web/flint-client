@@ -543,10 +543,11 @@
           <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ProfilTitel" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ProfilText" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel>
         </DockPanel></Button></l:Glas></Grid>
         <l:Glas DockPanel.Dock="Right" Platz="6" Quelle="4" CornerRadius="30" Milch=".7" Padding="22,8" MinHeight="60" MaxWidth="420" Margin="16,3,2,3" VerticalAlignment="Center"><l:Glas.Style><Style TargetType="l:Glas"><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Meldung}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></l:Glas.Style>
+          <DockPanel><Button x:Name="StartWeg" DockPanel.Dock="Right" Content="{l:Ü 'Abbrechen'}" Click="StartAbbrechen" VerticalAlignment="Center" Margin="16,0,-8,0" Visibility="Collapsed"/>
           <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="Meldung" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" FontSize="13" MaxHeight="72" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             <ProgressBar x:Name="Balken" Height="3" MinWidth="180" Margin="0,7,0,0" IsIndeterminate="{Binding IsVisible, RelativeSource={RelativeSource Self}, Mode=OneWay}" Foreground="{StaticResource Glut}" Background="{StaticResource Hauch}" BorderThickness="0" Visibility="Collapsed" AutomationProperties.Name="{l:Ü 'Fortschritt'}"/>
-          </StackPanel>
+          </StackPanel></DockPanel>
         </l:Glas>
       </DockPanel>
 
