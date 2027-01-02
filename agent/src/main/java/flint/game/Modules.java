@@ -476,6 +476,7 @@ final class Modules {
             pointKey = (int) clamp(p.getProperty("pointKey2", p.getProperty("pointKey", "0")), 0, 511); pointDeaths = (int) clamp(p.getProperty("pointDeaths", "3"), 0, 5); pointServer = !"false".equals(p.getProperty("pointServer")); pointSplit = !"false".equals(p.getProperty("pointSplit")); pointBeam = !"false".equals(p.getProperty("pointBeam")); pointNether = "true".equals(p.getProperty("pointNether"));
             pingKey = (int) clamp(p.getProperty("pingKey", "0"), 0, 511);
             savedGamma = Double.parseDouble(p.getProperty("gamma", "NaN"));
+            if (p.getProperty("pingKey") != null && p.getProperty("pingmark") == null) p.setProperty("pingmark", "" + p.remove("ping")); // 2.5.0 speicherte die Markierung über die Ping-Anzeige, die ging dadurch von allein an
             for (Module m : all) {
                 m.on = Boolean.parseBoolean(p.getProperty(m.id, "" + m.on));
                 m.key = (int) clamp(p.getProperty(m.id + ".key", "0"), 0, 511); m.rgb = (int) clamp(p.getProperty(m.id + ".rgb", "" + m.rgb), -1, COLORS.length - 1); m.box = (int) clamp(p.getProperty(m.id + ".box", "-1"), -1, 1);

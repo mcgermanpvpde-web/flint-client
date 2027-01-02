@@ -158,7 +158,7 @@ public sealed partial class Core
         var v = versionen.Find(x => x.Id == version) ?? throw new IOException(Üf($"Minecraft {version} gibt es bei Mojang nicht."));
         if (loader == Loader.Fabric && !v.Loaders.Contains(Loader.Fabric) && v.Loaders.Contains(Loader.LegacyFabric)) loader = Loader.LegacyFabric;
         name = name.Trim() is { Length: > 40 } lang ? lang[..40].Trim() : name.Trim();
-        var p = new Profil(NeueId(name), name, v, loader, gruppe, Blöcke[Random.Shared.Next(Blöcke.Length)], loader == Loader.Vanilla ? "" : lv, Paket: true, Flint: flint); var dir = InstanceDir(p.Id);
+        var p = new Profil(NeueId(name), name, v, loader, gruppe, Blöcke[Random.Shared.Next(Blöcke.Length)], loader == Loader.Vanilla ? "" : lv, Flint: flint, Paket: true); var dir = InstanceDir(p.Id);
         try
         {
             Directory.CreateDirectory(Path.Combine(dir, "mods"));
@@ -168,7 +168,7 @@ public sealed partial class Core
             WriteAtomic(ModList(p.Id), JsonSerializer.Serialize(mods.DistinctBy(m => m.Key), Pretty));
             if (Directory.GetFiles(Path.Combine(dir, "mods"), "*.jar").Length > 60) p = p with { Ram = Empfohlen(v, Loader.Fabric) }; // große Modpacks laufen sonst voll, deshalb so viel wie mit Fabric
             log.Report(Ü("Suche passende Mods …"));
-            if (flint) try { await InstallMods(p, log, false); } catch (Exception e) when (!Ab.IsCancellationRequested && e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or JsonException or InvalidOperationException) { } // das Modpack läuft auch ohne die Mods von Flint, „Neu einrichten“ holt sie später
+            try { await InstallMods(p, log, false); } catch (Exception e) when (!Ab.IsCancellationRequested && e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or JsonException or InvalidOperationException) { } // das Modpack läuft auch ohne die Mods von Flint, „Neu einrichten“ holt sie später
             await Abschluss(p, start, ramGb);
             return p;
         }
