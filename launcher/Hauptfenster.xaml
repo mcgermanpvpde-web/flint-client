@@ -211,33 +211,33 @@
       <!-- Oben -->
       <l:Pixel Text="FLINT" Größe="4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,10"/>
       <l:Glas Platz="1" CornerRadius="26" Milch=".45" Padding="5" HorizontalAlignment="Center" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True"><StackPanel Orientation="Horizontal">
-        <RadioButton x:Name="SStart" Style="{StaticResource Seite}" GroupName="seite" Tag="⌂" Content="Start" IsChecked="True" Checked="Seite"/>
-        <RadioButton x:Name="SProfile" Style="{StaticResource Seite}" GroupName="seite" Tag="▤" Content="Profile" Checked="Seite" Click="ZurListe"/>
-        <RadioButton x:Name="SGarderobe" Style="{StaticResource Seite}" GroupName="seite" Tag="♙" Content="Garderobe" Checked="Seite"/>
-        <RadioButton x:Name="SOptionen" Style="{StaticResource Seite}" GroupName="seite" Tag="⚙" Content="Optionen" Checked="Seite"/>
+        <RadioButton x:Name="SStart" Style="{StaticResource Seite}" GroupName="seite" Tag="⌂" Content="{l:Ü 'Start'}" IsChecked="True" Checked="Seite"/>
+        <RadioButton x:Name="SProfile" Style="{StaticResource Seite}" GroupName="seite" Tag="▤" Content="{l:Ü 'Profile'}" Checked="Seite" Click="ZurListe"/>
+        <RadioButton x:Name="SGarderobe" Style="{StaticResource Seite}" GroupName="seite" Tag="♙" Content="{l:Ü 'Garderobe'}" Checked="Seite"/>
+        <RadioButton x:Name="SOptionen" Style="{StaticResource Seite}" GroupName="seite" Tag="⚙" Content="{l:Ü 'Optionen'}" Checked="Seite"/>
       </StackPanel></l:Glas>
       <l:Glas Platz="2" CornerRadius="19" Milch=".45" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,0,0" WindowChrome.IsHitTestVisibleInChrome="True"><StackPanel Orientation="Horizontal">
-        <Button Style="{StaticResource Fensterknopf}" Content="&#xE921;" AutomationProperties.Name="Minimieren" Click="Minimieren"/>
-        <Button Style="{StaticResource Fensterknopf}" Content="&#xE922;" AutomationProperties.Name="Maximieren" Click="Maximieren"/>
-        <Button Style="{StaticResource Fensterknopf}" Content="&#xE8BB;" AutomationProperties.Name="Schließen" Click="Schließen"/>
+        <Button Style="{StaticResource Fensterknopf}" Content="&#xE921;" AutomationProperties.Name="{l:Ü 'Minimieren'}" Click="Minimieren"/>
+        <Button Style="{StaticResource Fensterknopf}" Content="&#xE922;" AutomationProperties.Name="{l:Ü 'Maximieren'}" Click="Maximieren"/>
+        <Button Style="{StaticResource Fensterknopf}" Content="&#xE8BB;" AutomationProperties.Name="{l:Ü 'Schließen'}" Click="Schließen"/>
       </StackPanel></l:Glas>
       <l:Glas x:Name="LauncherFehlt" Platz="8" Quelle="1" CornerRadius="23" Milch=".6" Padding="20,5,5,5" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,66,0,0" Visibility="Collapsed"><StackPanel Orientation="Horizontal">
-        <TextBlock VerticalAlignment="Center" Text="Zum Anmelden und Spielen fehlt noch der Minecraft Launcher."/>
-        <Button Content="Herunterladen" Click="LauncherHolen" Margin="18,0,0,0"/>
+        <TextBlock VerticalAlignment="Center" Text="{l:Ü 'Zum Anmelden und Spielen fehlt noch der Minecraft Launcher.'}"/>
+        <Button Content="{l:Ü 'Herunterladen'}" Click="LauncherHolen" Margin="18,0,0,0"/>
       </StackPanel></l:Glas>
       <l:Glas x:Name="Willkommen" Platz="8" Quelle="1" Milch="1" CornerRadius="30" Padding="36,30" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,40" Visibility="Collapsed"><StackPanel Width="380">
-        <l:Pixel Text="Willkommen" Größe="4" HorizontalAlignment="Center"/>
-        <TextBlock TextAlignment="Center" TextWrapping="Wrap" Margin="0,20,0,22" Text="Melde dich zuerst mit dem Microsoft-Konto an, dem dein Minecraft gehört. Danach kannst du installieren und spielen."/>
-        <Button Style="{StaticResource Haupt}" Content="Mit Microsoft anmelden" Click="KontoGeklickt" FontSize="17" Height="54"/>
-        <TextBlock Style="{StaticResource Klein}" TextAlignment="Center" Margin="0,14,0,0" Text="Das passiert in deinem Browser. Flint sieht dein Passwort nicht."/>
+        <l:Pixel Text="{l:Ü 'Willkommen'}" Größe="4" HorizontalAlignment="Center"/>
+        <TextBlock TextAlignment="Center" TextWrapping="Wrap" Margin="0,20,0,22" Text="{l:Ü 'Melde dich zuerst mit dem Microsoft-Konto an, dem dein Minecraft gehört. Danach kannst du installieren und spielen.'}"/>
+        <Button Style="{StaticResource Haupt}" Content="{l:Ü 'Mit Microsoft anmelden'}" Click="KontoGeklickt" FontSize="17" Height="54"/>
+        <TextBlock Style="{StaticResource Klein}" TextAlignment="Center" Margin="0,14,0,0" Text="{l:Ü 'Das passiert in deinem Browser. Flint sieht dein Passwort nicht.'}"/>
         <TextBlock Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" FontWeight="SemiBold" TextAlignment="Center" Margin="0,14,0,0" Text="{Binding Text, ElementName=Meldung}"/>
       </StackPanel></l:Glas>
 
       <!-- Ordner, große Fläche und Profilliste sind dasselbe Stück Glas (Platz 7), es fließt von einer Form in die andere -->
       <l:Glas x:Name="Ordner" Platz="7" CornerRadius="24" Padding="6" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,0,40"><StackPanel>
         <Button Style="{StaticResource Eintrag}" Tag="mods" Click="ZuBereich" AutomationProperties.Name="Mods"><StackPanel Orientation="Horizontal"><l:Pixel Text="▦" Margin="0,1,12,0"/><TextBlock Text="Mods"/></StackPanel></Button>
-        <Button Style="{StaticResource Eintrag}" Tag="resourcepacks" Click="ZuBereich" AutomationProperties.Name="Texturen"><StackPanel Orientation="Horizontal"><l:Pixel Text="≋" Margin="0,1,12,0"/><TextBlock Text="Texturen"/></StackPanel></Button>
-        <Button Style="{StaticResource Eintrag}" Tag="saves" Click="ZuBereich" AutomationProperties.Name="Welten"><StackPanel Orientation="Horizontal"><l:Pixel Text="◍" Margin="0,1,12,0"/><TextBlock Text="Welten"/></StackPanel></Button>
+        <Button Style="{StaticResource Eintrag}" Tag="resourcepacks" Click="ZuBereich" AutomationProperties.Name="{l:Ü 'Texturen'}"><StackPanel Orientation="Horizontal"><l:Pixel Text="≋" Margin="0,1,12,0"/><TextBlock Text="{l:Ü 'Texturen'}"/></StackPanel></Button>
+        <Button Style="{StaticResource Eintrag}" Tag="saves" Click="ZuBereich" AutomationProperties.Name="{l:Ü 'Welten'}"><StackPanel Orientation="Horizontal"><l:Pixel Text="◍" Margin="0,1,12,0"/><TextBlock Text="{l:Ü 'Welten'}"/></StackPanel></Button>
         <Button Style="{StaticResource Eintrag}" Tag="screenshots" Click="ZuBereich" AutomationProperties.Name="Screenshots"><StackPanel Orientation="Horizontal"><l:Pixel Text="▣" Margin="0,1,12,0"/><TextBlock Text="Screenshots"/></StackPanel></Button>
       </StackPanel></l:Glas>
 
@@ -245,11 +245,11 @@
         <!-- Alle Profile -->
         <DockPanel x:Name="PListe" Margin="24,22,18,0" Visibility="Collapsed">
           <ScrollViewer DockPanel.Dock="Right" Width="186" Margin="14,0,0,12" VerticalScrollBarVisibility="Hidden"><StackPanel>
-            <TextBlock Text="Gruppen" Style="{StaticResource Klein}" FontSize="12" Margin="12,8,0,6"/>
+            <TextBlock Text="{l:Ü 'Gruppen'}" Style="{StaticResource Klein}" FontSize="12" Margin="12,8,0,6"/>
             <StackPanel x:Name="Gruppen"/>
           </StackPanel></ScrollViewer>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,12,0"><Button DockPanel.Dock="Right" Style="{StaticResource Haupt}" x:Name="Anlegen" Content="Erstellen" Click="Erstellen" ToolTip="Neues Profil erstellen" Margin="10,0,0,0" MinWidth="110"/>
-            <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ProfilSucheHinweis" Style="{StaticResource Hinweis}" Text="Profile durchsuchen"/><TextBox x:Name="ProfilSuche" AutomationProperties.Name="Profile durchsuchen" TextChanged="ProfileFiltern"/></Grid></Border></DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,12,0"><Button DockPanel.Dock="Right" Style="{StaticResource Haupt}" x:Name="Anlegen" Content="{l:Ü 'Erstellen'}" Click="Erstellen" ToolTip="{l:Ü 'Neues Profil erstellen'}" Margin="10,0,0,0" MinWidth="110"/>
+            <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ProfilSucheHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Profile durchsuchen'}"/><TextBox x:Name="ProfilSuche" AutomationProperties.Name="{l:Ü 'Profile durchsuchen'}" TextChanged="ProfileFiltern"/></Grid></Border></DockPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0"><StackPanel>
             <TextBlock x:Name="KeinProfil" Style="{StaticResource Rückmeldung}" Margin="2,4"/>
             <ItemsControl x:Name="Karten" Focusable="False" Margin="0,0,2,12">
@@ -261,7 +261,7 @@
                   <TextBlock Text="{Binding Status}" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,104,0"/>
                 </StackPanel></Button>
                 <Button Style="{StaticResource Symbol}" Tag="{Binding}" Click="ProfilBearbeiten" AutomationProperties.Name="{Binding BearbeitenName}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,9,0"><l:Pixel Text="☼"/></Button>
-                <Button Tag="{Binding}" Click="ProfilSpielen" AutomationProperties.Name="{Binding SpielenName}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,12" Padding="13,7"><StackPanel Orientation="Horizontal"><l:Pixel Text="▶" Größe="1" VerticalAlignment="Center" Margin="0,1,9,0"/><TextBlock Text="Spielen"/></StackPanel></Button>
+                <Button Tag="{Binding}" Click="ProfilSpielen" AutomationProperties.Name="{Binding SpielenName}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,12" Padding="13,7"><StackPanel Orientation="Horizontal"><l:Pixel Text="▶" Größe="1" VerticalAlignment="Center" Margin="0,1,9,0"/><TextBlock Text="{l:Ü 'Spielen'}"/></StackPanel></Button>
               </Grid></DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel></ScrollViewer>
@@ -270,55 +270,55 @@
         <!-- Ein Profil -->
         <DockPanel x:Name="PProfil" Margin="24,14,18,0" Visibility="Collapsed">
           <DockPanel DockPanel.Dock="Top" LastChildFill="False">
-            <Button Style="{StaticResource Eintrag}" Padding="4,7,10,7" Click="ZurListe" AutomationProperties.Name="Zurück zu allen Profilen"><StackPanel Orientation="Horizontal"><l:Pixel Text="←" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="Profile"/></StackPanel></Button>
+            <Button Style="{StaticResource Eintrag}" Padding="4,7,10,7" Click="ZurListe" AutomationProperties.Name="{l:Ü 'Zurück zu allen Profilen'}"><StackPanel Orientation="Horizontal"><l:Pixel Text="←" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{l:Ü 'Profile'}"/></StackPanel></Button>
             <TextBlock x:Name="Pfad" Foreground="{StaticResource Leise}" VerticalAlignment="Center"/>
-            <Button DockPanel.Dock="Right" x:Name="Weg" Style="{StaticResource Symbol}" Click="ProfilLöschen" AutomationProperties.Name="Profil löschen"><l:Pixel Text="♻"/></Button>
-            <Button DockPanel.Dock="Right" x:Name="Doppeln" Style="{StaticResource Symbol}" Click="ProfilKopieren" AutomationProperties.Name="Profil kopieren"><l:Pixel Text="❐"/></Button>
-            <Button DockPanel.Dock="Right" x:Name="ProfilOrdner" Style="{StaticResource Symbol}" Click="OrdnerÖffnen" AutomationProperties.Name="Profilordner öffnen"><l:Pixel Text="⌸"/></Button>
+            <Button DockPanel.Dock="Right" x:Name="Weg" Style="{StaticResource Symbol}" Click="ProfilLöschen" AutomationProperties.Name="{l:Ü 'Profil löschen'}"><l:Pixel Text="♻"/></Button>
+            <Button DockPanel.Dock="Right" x:Name="Doppeln" Style="{StaticResource Symbol}" Click="ProfilKopieren" AutomationProperties.Name="{l:Ü 'Profil kopieren'}"><l:Pixel Text="❐"/></Button>
+            <Button DockPanel.Dock="Right" x:Name="ProfilOrdner" Style="{StaticResource Symbol}" Click="OrdnerÖffnen" AutomationProperties.Name="{l:Ü 'Profilordner öffnen'}"><l:Pixel Text="⌸"/></Button>
           </DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,8,0,0">
             <Border DockPanel.Dock="Left" Background="#18FFFFFF" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="18" Width="84" Height="84" Margin="0,0,18,0"><Image x:Name="KopfBild" Width="48" Height="48"/></Border>
-            <Button DockPanel.Dock="Right" x:Name="Einstellen" Style="{StaticResource Karte}" Width="54" Height="54" Margin="8,0,2,0" Padding="0" Click="ProfilBearbeiten" ToolTip="Profil bearbeiten" AutomationProperties.Name="Profil bearbeiten"><l:Pixel Text="☼" HorizontalAlignment="Center"/></Button>
+            <Button DockPanel.Dock="Right" x:Name="Einstellen" Style="{StaticResource Karte}" Width="54" Height="54" Margin="8,0,2,0" Padding="0" Click="ProfilBearbeiten" ToolTip="{l:Ü 'Profil bearbeiten'}" AutomationProperties.Name="{l:Ü 'Profil bearbeiten'}"><l:Pixel Text="☼" HorizontalAlignment="Center"/></Button>
             <Grid DockPanel.Dock="Right" Width="210" Height="62" Margin="14,0,0,0"><l:Glas Style="{StaticResource Lava}" Platz="5" CornerRadius="28"><Button Style="{StaticResource Blank}" Foreground="#2A0F02" HorizontalContentAlignment="Center" Content="{Binding Content, ElementName=Spielen}" IsEnabled="{Binding IsEnabled, ElementName=Spielen}" ContentTemplate="{StaticResource Startschrift}" Click="Start"/></l:Glas></Grid>
             <StackPanel VerticalAlignment="Center">
               <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Height="32" Margin="0,0,0,10"><Grid><l:Pixel x:Name="KopfName" Größe="4" VerticalAlignment="Center"/><TextBlock x:Name="KopfNameFremd" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"/></Grid></Viewbox>
               <WrapPanel>
-                <Button x:Name="KopfVersion" Uid="WVersion" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="Version ändern"/>
-                <Button x:Name="KopfLoader" Uid="WLoader" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="Mod-Loader ändern"/>
-                <Button x:Name="KopfGruppe" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="Gruppe ändern"/>
+                <Button x:Name="KopfVersion" Uid="WVersion" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="{l:Ü 'Version ändern'}"/>
+                <Button x:Name="KopfLoader" Uid="WLoader" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="{l:Ü 'Mod-Loader ändern'}"/>
+                <Button x:Name="KopfGruppe" Style="{StaticResource Merkmal}" Click="ProfilBearbeiten" ToolTip="{l:Ü 'Gruppe ändern'}"/>
               </WrapPanel>
             </StackPanel>
           </DockPanel>
           <StackPanel x:Name="Kennzahlen" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,14,0,0">
-            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="◷" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="Zuletzt gespielt" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="ZuletztText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
-            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="⧗" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="Spielzeit" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="DauerText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
-            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="▥" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="Speicherplatz" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="GrößeText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
+            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="◷" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="{l:Ü 'Zuletzt gespielt'}" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="ZuletztText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
+            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="⧗" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="{l:Ü 'Spielzeit'}" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="DauerText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
+            <Border Style="{StaticResource Kennzahl}"><StackPanel Orientation="Horizontal"><l:Pixel Text="▥" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock Text="{l:Ü 'Speicherplatz'}" Style="{StaticResource Klein}" FontSize="12"/><TextBlock x:Name="GrößeText" FontWeight="SemiBold"/></StackPanel></StackPanel></Border>
           </StackPanel>
           <Rectangle DockPanel.Dock="Top" Height="1" Fill="{StaticResource Linie}" Margin="-24,16,-18,0"/>
           <ScrollViewer DockPanel.Dock="Right" Width="186" Margin="14,12,0,8" VerticalScrollBarVisibility="Hidden"><StackPanel x:Name="Bereiche">
-              <TextBlock Text="Inhalt" Style="{StaticResource Klein}" FontSize="12" Margin="12,0,0,4"/>
+              <TextBlock Text="{l:Ü 'Inhalt'}" Style="{StaticResource Klein}" FontSize="12" Margin="12,0,0,4"/>
               <RadioButton x:Name="BMods" Style="{StaticResource Punkt}" Uid="mods" Tag="▦" Content="Mods" Checked="BereichGewählt"/>
-              <RadioButton Style="{StaticResource Punkt}" Uid="resourcepacks" Tag="≋" Content="Texturen" Checked="BereichGewählt"/>
-              <RadioButton Style="{StaticResource Punkt}" Uid="shaderpacks" Tag="☀" Content="Shader" Checked="BereichGewählt"/>
-              <RadioButton Style="{StaticResource Punkt}" Uid="datapacks" Tag="⛁" Content="Datenpakete" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="resourcepacks" Tag="≋" Content="{l:Ü 'Texturen'}" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="shaderpacks" Tag="☀" Content="{l:Ü 'Shader'}" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="datapacks" Tag="⛁" Content="{l:Ü 'Datenpakete'}" Checked="BereichGewählt"/>
               <RadioButton x:Name="BFlint" Style="{StaticResource Punkt}" Uid="flint" Tag="⚡" Content="Flint Client" Checked="BereichGewählt"/>
-              <TextBlock Text="Welt" Style="{StaticResource Klein}" FontSize="12" Margin="12,12,0,4"/>
-              <RadioButton Style="{StaticResource Punkt}" Uid="saves" Tag="◍" Content="Welten" Checked="BereichGewählt"/>
+              <TextBlock Text="{l:Ü 'Welt'}" Style="{StaticResource Klein}" FontSize="12" Margin="12,12,0,4"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="saves" Tag="◍" Content="{l:Ü 'Welten'}" Checked="BereichGewählt"/>
               <RadioButton Style="{StaticResource Punkt}" Uid="screenshots" Tag="▣" Content="Screenshots" Checked="BereichGewählt"/>
-              <RadioButton Style="{StaticResource Punkt}" Uid="logs" Tag="≡" Content="Protokolle" Checked="BereichGewählt"/>
+              <RadioButton Style="{StaticResource Punkt}" Uid="logs" Tag="≡" Content="{l:Ü 'Protokolle'}" Checked="BereichGewählt"/>
           </StackPanel></ScrollViewer>
           <DockPanel DockPanel.Dock="Top" Margin="0,14,12,8">
-            <Button x:Name="Neu" DockPanel.Dock="Right" Content="Neu einrichten" Click="Aktualisieren" ToolTip="Holt den Mod-Loader und alle Mods neu. Hilft, wenn etwas fehlt oder kaputt ist." Margin="8,0,0,0"/>
-            <Button x:Name="ModOrdner" DockPanel.Dock="Right" Content="Ordner" Click="OrdnerÖffnen" Margin="8,0,0,0"/>
+            <Button x:Name="Neu" DockPanel.Dock="Right" Content="{l:Ü 'Neu einrichten'}" Click="Aktualisieren" ToolTip="{l:Ü 'Holt den Mod-Loader und alle Mods neu. Hilft, wenn etwas fehlt oder kaputt ist.'}" Margin="8,0,0,0"/>
+            <Button x:Name="ModOrdner" DockPanel.Dock="Right" Content="{l:Ü 'Ordner'}" Click="OrdnerÖffnen" Margin="8,0,0,0"/>
             <StackPanel x:Name="Anbieterwahl" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,0,-6">
-              <RadioButton x:Name="TProfil" Style="{StaticResource Wahl}" GroupName="tab" IsChecked="True" Content="Installiert" Checked="Reiter"/>
+              <RadioButton x:Name="TProfil" Style="{StaticResource Wahl}" GroupName="tab" IsChecked="True" Content="{l:Ü 'Installiert'}" Checked="Reiter"/>
               <RadioButton x:Name="TModrinth" Style="{StaticResource Wahl}" GroupName="tab" Content="Modrinth" Checked="Reiter"/>
               <RadioButton x:Name="TCurse" Style="{StaticResource Wahl}" GroupName="tab" Content="CurseForge" Checked="Reiter"/>
             </StackPanel>
-            <Border x:Name="ModSucheFeld" Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ModSucheHinweis" Style="{StaticResource Hinweis}"/><TextBox x:Name="ModSuche" AutomationProperties.Name="Suchen" TextChanged="ModFiltern"/></Grid></Border>
+            <Border x:Name="ModSucheFeld" Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="ModSucheHinweis" Style="{StaticResource Hinweis}"/><TextBox x:Name="ModSuche" AutomationProperties.Name="{l:Ü 'Suchen'}" TextChanged="ModFiltern"/></Grid></Border>
           </DockPanel>
           <Border x:Name="Updateleiste" DockPanel.Dock="Top" Background="#14FFFFFF" BorderBrush="#90FFB45C" BorderThickness="1" CornerRadius="16" Padding="14,6,6,6" Margin="0,2,12,6" Visibility="Collapsed"><DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0"><Button x:Name="Rückgängig" Content="Rückgängig" Click="ZurückNehmen" ToolTip="Holt die Dateien vor dem letzten Update zurück"/><Button x:Name="AlleUpdates" Style="{StaticResource Haupt}" Content="Alle aktualisieren" Click="AlleAktualisieren" Margin="8,0,0,0"/></StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0"><Button x:Name="Rückgängig" Content="{l:Ü 'Rückgängig'}" Click="ZurückNehmen" ToolTip="{l:Ü 'Holt die Dateien vor dem letzten Update zurück'}"/><Button x:Name="AlleUpdates" Style="{StaticResource Haupt}" Content="{l:Ü 'Alle aktualisieren'}" Click="AlleAktualisieren" Margin="8,0,0,0"/></StackPanel>
             <l:Pixel Text="↑" Foreground="{StaticResource Glut}" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBlock x:Name="UpdateText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
           </DockPanel></Border>
           <ScrollViewer x:Name="ModBereich" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,16">
@@ -340,13 +340,13 @@
                     <Button Style="{StaticResource Blank}" Visibility="{Binding FassungDa}" Tag="{Binding}" Click="FassungWählen" HorizontalAlignment="Left" Foreground="{StaticResource Leise}" AutomationProperties.Name="{Binding FassungName}"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" Größe="1" VerticalAlignment="Center" Margin="7,2,0,0" RenderTransformOrigin=".5,.5"><l:Pixel.RenderTransform><RotateTransform Angle="90"/></l:Pixel.RenderTransform></l:Pixel><TextBlock Text="{Binding Zusatz}" FontSize="12.5" TextTrimming="CharacterEllipsis"/></DockPanel></Button>
                   </StackPanel>
                 </DockPanel>
-                <Button Visibility="{Binding WegDa}" Tag="{Binding}" Click="Wegwerfen" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,3,0" Cursor="Hand" FocusVisualStyle="{StaticResource Fokus}" AutomationProperties.Name="{Binding WegName}" ToolTip="Entfernen">
+                <Button Visibility="{Binding WegDa}" Tag="{Binding}" Click="Wegwerfen" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,3,0" Cursor="Hand" FocusVisualStyle="{StaticResource Fokus}" AutomationProperties.Name="{Binding WegName}" ToolTip="{l:Ü 'Entfernen'}">
                   <Button.Template><ControlTemplate TargetType="Button"><Border x:Name="b" Background="Transparent" Padding="5" Opacity=".35"><TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="8" Foreground="White"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="1"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Opacity" Value="1"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
                 </Button>
               </Grid></DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
             <ItemsControl x:Name="ModListe" Focusable="False" ItemTemplate="{StaticResource Trefferzeile}"/>
-            <Button x:Name="Mehr" Content="Mehr laden" Click="MehrLaden" HorizontalAlignment="Center" Margin="0,14,0,4" Visibility="Collapsed"/>
+            <Button x:Name="Mehr" Content="{l:Ü 'Mehr laden'}" Click="MehrLaden" HorizontalAlignment="Center" Margin="0,14,0,4" Visibility="Collapsed"/>
           </StackPanel></ScrollViewer>
         </DockPanel>
 
@@ -354,97 +354,104 @@
         <!-- Garderobe -->
         <ScrollViewer x:Name="PGarderobe" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,26,18,16">
           <l:Pixel Text="Skin" Größe="2"/>
-          <StackPanel x:Name="SkinAnmelden" Margin="0,10,0,0"><TextBlock Style="{StaticResource Klein}" Text="Melde dich an, dann wechselst du deinen Skin hier, ohne Minecraft zu starten."/><Button Content="Mit Microsoft anmelden" Click="KontoGeklickt" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel>
+          <StackPanel x:Name="SkinAnmelden" Margin="0,10,0,0"><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Melde dich an, dann wechselst du deinen Skin hier, ohne Minecraft zu starten.'}"/><Button Content="{l:Ü 'Mit Microsoft anmelden'}" Click="KontoGeklickt" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel>
           <StackPanel x:Name="SkinTeil" Margin="0,10,0,0">
-            <TextBlock Style="{StaticResource Klein}" Text="Ein Klick zieht ihn sofort an, alle Spieler sehen ihn. Mit einem Rechtsklick entfernst du einen aus der Sammlung."/>
+            <TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Ein Klick zieht ihn sofort an, alle Spieler sehen ihn. Mit einem Rechtsklick entfernst du einen aus der Sammlung.'}"/>
             <WrapPanel x:Name="Skins" Margin="0,12,0,0"/>
-            <WrapPanel Margin="0,4,0,0"><Button Content="Skin-Datei auswählen" Click="SkinWählen" Margin="0,0,14,6"/><WrapPanel x:Name="Arme"/></WrapPanel>
+            <WrapPanel Margin="0,4,0,0"><Button Content="{l:Ü 'Skin-Datei auswählen'}" Click="SkinWählen" Margin="0,0,14,6"/><WrapPanel x:Name="Arme"/></WrapPanel>
           </StackPanel>
           <TextBlock x:Name="SkinAntwort" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
           <StackPanel x:Name="KontoUmhangTeil" Visibility="Collapsed"><Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,18,10,20"/>
-            <l:Pixel Text="Minecraft-Umhang" Größe="2"/><TextBlock x:Name="KontoUmhangText" Style="{StaticResource Klein}" Margin="0,10,0,0"/><WrapPanel x:Name="KontoUmhänge" Margin="0,12,0,0"/>
+            <l:Pixel Text="{l:Ü 'Minecraft-Umhang'}" Größe="2"/><TextBlock x:Name="KontoUmhangText" Style="{StaticResource Klein}" Margin="0,10,0,0"/><WrapPanel x:Name="KontoUmhänge" Margin="0,12,0,0"/>
             <TextBlock x:Name="UmhangAntwort" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/></StackPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,18,10,20"/>
-          <l:Pixel Text="Von Flint" Größe="2"/>
-          <TextBlock x:Name="FlintHinweis" Style="{StaticResource Klein}" Margin="0,10,0,0" Text="Diese Sachen siehst nur du. Läuft Minecraft gerade, wechseln sie dort sofort mit."/>
+          <l:Pixel Text="{l:Ü 'Von Flint'}" Größe="2"/>
+          <TextBlock x:Name="FlintHinweis" Style="{StaticResource Klein}" Margin="0,10,0,0" Text="{l:Ü 'Diese Sachen siehst nur du. Läuft Minecraft gerade, wechseln sie dort sofort mit.'}"/>
           <TextBlock x:Name="KleiderMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
-          <DockPanel Margin="0,16,10,10"><TextBlock Text="Umhang" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerUmhang"/></DockPanel><WrapPanel x:Name="FlintUmhänge"/>
-          <WrapPanel Margin="0,4,0,0"><Button x:Name="EigenWählen" Content="Eigenes Bild auswählen" Click="EigenGewählt" Margin="0,0,8,6"/><Button x:Name="EigenWeg" Content="Eigenes Bild entfernen" Click="EigenEntfernt" Margin="0,0,0,6" Visibility="Collapsed"/></WrapPanel>
-          <TextBlock Style="{StaticResource Klein}" Margin="0,2,10,0" Text="Nimm eine Umhang-Datei mit 64 × 32 Pixeln (oder ein Vielfaches) oder irgendein Bild, davon bleibt die Mitte. Deinen eigenen Umhang siehst nur du."/>
+          <DockPanel Margin="0,16,10,10"><TextBlock Text="Outfits" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><Button Content="{l:Ü 'Zufall'}" ToolTip="{l:Ü 'Würfelt ein Outfit, am liebsten aus deinen Favoriten'}" Click="ZufallGeklickt" HorizontalAlignment="Left"/></DockPanel><WrapPanel x:Name="Outfits"/>
+          <DockPanel HorizontalAlignment="Left" Margin="0,4,10,0"><Button DockPanel.Dock="Right" Content="{l:Ü 'Outfit merken'}" Click="OutfitGemerkt" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="OutfitHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Name des Outfits'}"/><TextBox x:Name="OutfitName" MaxLength="16" AutomationProperties.Name="{l:Ü 'Name des Outfits'}" TextChanged="OutfitGetippt" KeyDown="OutfitTaste"/></Grid></Border></DockPanel>
+          <TextBlock Style="{StaticResource Klein}" Margin="0,8,10,0" Text="{l:Ü 'Ein Outfit merkt sich alles von Flint, was du gerade trägst. Mit einem Rechtsklick löschst du eins oder machst unten ein Stück zum Favoriten, Favoriten stehen vorn.'}"/>
+          <DockPanel Margin="0,16,10,10"><TextBlock Text="{l:Ü 'Umhang'}" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerUmhang"/></DockPanel><WrapPanel x:Name="FlintUmhänge"/>
+          <WrapPanel Margin="0,4,0,0"><Button x:Name="EigenWählen" Content="{l:Ü 'Eigenes Bild auswählen'}" Click="EigenGewählt" Margin="0,0,8,6"/><Button x:Name="EigenWeg" Content="{l:Ü 'Eigenes Bild entfernen'}" Click="EigenEntfernt" Margin="0,0,0,6" Visibility="Collapsed"/></WrapPanel>
+          <TextBlock Style="{StaticResource Klein}" Margin="0,2,10,0" Text="{l:Ü 'Nimm eine Umhang-Datei mit 64 × 32 Pixeln (oder ein Vielfaches) oder irgendein Bild, davon bleibt die Mitte. Deinen eigenen Umhang siehst nur du.'}"/>
           <TextBlock x:Name="EigenMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,4,0,0"/>
-          <DockPanel Margin="0,10,10,10"><TextBlock Text="Flügel" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerFlügel"/></DockPanel><WrapPanel x:Name="FlintFlügel"/>
-          <DockPanel Margin="0,10,10,10"><TextBlock Text="Haustier" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerHaustier"/></DockPanel><WrapPanel x:Name="FlintTiere"/>
-          <DockPanel HorizontalAlignment="Left" Margin="0,4,10,0"><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="TierHinweis" Style="{StaticResource Hinweis}" Text="Name des Haustiers"/><TextBox x:Name="TierName" MaxLength="16" AutomationProperties.Name="Name des Haustiers" TextChanged="TierGetippt"/></Grid></Border><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Margin="12,0,0,0" Text="Der Name steht im Spiel über dem Tier. Nur du siehst ihn."/></DockPanel>
-          <DockPanel Margin="0,18,10,10"><TextBlock Text="Kopf" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerKopf"/></DockPanel><WrapPanel x:Name="FlintKopf"/>
-          <DockPanel Margin="0,10,10,10"><TextBlock Text="Rücken" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerRücken"/></DockPanel><WrapPanel x:Name="FlintRücken"/>
+          <DockPanel Margin="0,10,10,10"><TextBlock Text="{l:Ü 'Flügel'}" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerFlügel"/></DockPanel><WrapPanel x:Name="FlintFlügel"/>
+          <DockPanel Margin="0,10,10,10"><TextBlock Text="{l:Ü 'Haustier'}" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerHaustier"/></DockPanel><WrapPanel x:Name="FlintTiere"/>
+          <DockPanel HorizontalAlignment="Left" Margin="0,4,10,0"><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="TierHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Name des Haustiers'}"/><TextBox x:Name="TierName" MaxLength="16" AutomationProperties.Name="{l:Ü 'Name des Haustiers'}" TextChanged="TierGetippt"/></Grid></Border><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Margin="12,0,0,0" Text="{l:Ü 'Der Name steht im Spiel über dem Tier. Nur du siehst ihn.'}"/></DockPanel>
+          <DockPanel Margin="0,18,10,10"><TextBlock Text="{l:Ü 'Kopf'}" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerKopf"/></DockPanel><WrapPanel x:Name="FlintKopf"/>
+          <DockPanel Margin="0,10,10,10"><TextBlock Text="{l:Ü 'Rücken'}" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerRücken"/></DockPanel><WrapPanel x:Name="FlintRücken"/>
           <StackPanel x:Name="TeilenTeil" Visibility="Collapsed"><Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,18,10,20"/>
-            <l:Pixel Text="Freunde" Größe="2"/>
-            <TextBlock Style="{StaticResource Klein}" Margin="0,10,0,0" Text="Trage die Minecraft-Namen ein. Sie sehen dann, was oben auf „Freunde“ steht, wenn sie auch Flint haben und auf demselben Server sind. Die Liste bleibt auf diesem PC."/>
-            <DockPanel HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="Hinzufügen" Click="FreundGeklickt" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="FreundHinweis" Style="{StaticResource Hinweis}" Text="Minecraft-Name"/><TextBox x:Name="FreundName" MaxLength="16" AutomationProperties.Name="Name des Freundes" TextChanged="FreundGetippt" KeyDown="FreundTaste"/></Grid></Border></DockPanel>
+            <l:Pixel Text="{l:Ü 'Freunde'}" Größe="2"/>
+            <TextBlock Style="{StaticResource Klein}" Margin="0,10,0,0" Text="{l:Ü 'Trage die Minecraft-Namen ein. Sie sehen dann, was oben auf „Freunde“ steht, wenn sie auch Flint haben und auf demselben Server sind. Die Liste bleibt auf diesem PC.'}"/>
+            <DockPanel HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="{l:Ü 'Hinzufügen'}" Click="FreundGeklickt" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="FreundHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Minecraft-Name'}"/><TextBox x:Name="FreundName" MaxLength="16" AutomationProperties.Name="{l:Ü 'Name des Freundes'}" TextChanged="FreundGetippt" KeyDown="FreundTaste"/></Grid></Border></DockPanel>
             <TextBlock x:Name="FreundMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
             <WrapPanel x:Name="Freunde" Margin="0,8,0,0"/>
-            <DockPanel Margin="0,18,10,0"><CheckBox x:Name="NetzAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Checked="NetzGeklickt" Unchecked="NetzGeklickt" AutomationProperties.Name="Mit anderen Flint-Nutzern verbinden"/><StackPanel Margin="0,0,16,0"><TextBlock Text="Mit anderen Flint-Nutzern verbinden" FontWeight="SemiBold"/>
-              <TextBlock Style="{StaticResource Klein}" Margin="0,4,0,0" Text="Ihr seht gegenseitig eure Emotes und was ihr freigebt, und in der Tab-Liste steht vor euren Namen ein Otter. Dafür erfährt unser Vermittler auf Servern deine Minecraft-ID, die der Spieler um dich herum, gekürzt die aus der Tab-Liste und wer davon dein Freund ist. Er speichert nichts. Aus: Du siehst nur deine eigenen Sachen, andere sehen nichts von dir."/></StackPanel></DockPanel></StackPanel>
+            <DockPanel Margin="0,18,10,0"><CheckBox x:Name="NetzAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Checked="NetzGeklickt" Unchecked="NetzGeklickt" AutomationProperties.Name="{l:Ü 'Mit anderen Flint-Nutzern verbinden'}"/><StackPanel Margin="0,0,16,0"><TextBlock Text="{l:Ü 'Mit anderen Flint-Nutzern verbinden'}" FontWeight="SemiBold"/>
+              <TextBlock Style="{StaticResource Klein}" Margin="0,4,0,0" Text="{l:Ü 'Ihr seht gegenseitig eure Emotes und was ihr freigebt, und in der Tab-Liste steht vor euren Namen ein Otter. Dafür erfährt unser Vermittler auf Servern deine Minecraft-ID, die der Spieler um dich herum, gekürzt die aus der Tab-Liste und wer davon dein Freund ist. Er speichert nichts. Aus: Du siehst nur deine eigenen Sachen, andere sehen nichts von dir.'}"/></StackPanel></DockPanel></StackPanel>
         </StackPanel></ScrollViewer>
         <ScrollViewer x:Name="POptionen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,28,24,20">
-          <DockPanel><TextBlock x:Name="KontoTitel" Style="{StaticResource Feldname}" Text="Dein Skin" Margin="0,1,0,0"/><StackPanel>
+          <DockPanel><TextBlock x:Name="KontoTitel" Style="{StaticResource Feldname}" Text="{l:Ü 'Dein Skin'}" Margin="0,1,0,0"/><StackPanel>
             <TextBlock x:Name="KontoText" Style="{StaticResource Klein}"/>
             <Button x:Name="KontoKnopf" Click="KontoGeklickt" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed"/>
-            <DockPanel x:Name="NameFeld" HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="Skin laden" Click="SkinHolen" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="NameHinweis" Style="{StaticResource Hinweis}" Text="Minecraft-Name"/><TextBox x:Name="SpielerName" MaxLength="16" AutomationProperties.Name="Minecraft-Name" TextChanged="NameGetippt"/></Grid></Border></DockPanel>
+            <DockPanel x:Name="NameFeld" HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="{l:Ü 'Skin laden'}" Click="SkinHolen" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="NameHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Minecraft-Name'}"/><TextBox x:Name="SpielerName" MaxLength="16" AutomationProperties.Name="{l:Ü 'Minecraft-Name'}" TextChanged="NameGetippt"/></Grid></Border></DockPanel>
             <TextBlock x:Name="SkinMeldung" Style="{StaticResource Rückmeldung}" Margin="0,10,0,0"/>
           </StackPanel></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
           <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="CurseForge" Margin="0,1,0,0"/><StackPanel>
-            <TextBlock Style="{StaticResource Klein}" Text="CurseForge verlangt einen eigenen API-Schlüssel. Du bekommst ihn kostenlos auf console.curseforge.com unter „API keys“. Er wird verschlüsselt auf diesem PC gespeichert."/>
+            <TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'CurseForge verlangt einen eigenen API-Schlüssel. Du bekommst ihn kostenlos auf console.curseforge.com unter „API keys“. Er wird verschlüsselt auf diesem PC gespeichert.'}"/>
             <DockPanel HorizontalAlignment="Left" Margin="0,12,0,0">
-              <Button DockPanel.Dock="Right" Content="Seite öffnen" Click="SchlüsselSeite" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="Speichern" Click="SchlüsselSpeichern" Margin="8,0,0,0"/>
-              <Border Style="{StaticResource Eingabe}" Width="280"><PasswordBox x:Name="SchlüsselFeld" AutomationProperties.Name="CurseForge API-Schlüssel" Background="Transparent" Foreground="White" CaretBrush="White" BorderThickness="0" Padding="12,7"/></Border>
+              <Button DockPanel.Dock="Right" Content="{l:Ü 'Seite öffnen'}" Click="SchlüsselSeite" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="{l:Ü 'Speichern'}" Click="SchlüsselSpeichern" Margin="8,0,0,0"/>
+              <Border Style="{StaticResource Eingabe}" Width="280"><PasswordBox x:Name="SchlüsselFeld" AutomationProperties.Name="{l:Ü 'CurseForge API-Schlüssel'}" Background="Transparent" Foreground="White" CaretBrush="White" BorderThickness="0" Padding="12,7"/></Border>
             </DockPanel>
             <TextBlock x:Name="SchlüsselMeldung" Style="{StaticResource Rückmeldung}" Margin="0,10,0,0"/>
           </StackPanel></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
-          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Hintergrund" Margin="0,7,0,0"/><WrapPanel x:Name="Animation"/></DockPanel>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Hintergrund'}" Margin="0,7,0,0"/><WrapPanel x:Name="Animation"/></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,14,0,20"/>
-          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Beim Spielen" Margin="0,1,0,0"/><CheckBox x:Name="SchließtAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="SchließtGewählt" Unchecked="SchließtGewählt" AutomationProperties.Name="Launcher beim Spielstart schließen"/><StackPanel><TextBlock Text="Launcher beim Spielstart schließen"/><TextBlock Style="{StaticResource Klein}" Text="Nach einem Absturz kommt er mit einer Erklärung zurück."/></StackPanel></DockPanel>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Beim Spielen'}" Margin="0,1,0,0"/><CheckBox x:Name="SchließtAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="SchließtGewählt" Unchecked="SchließtGewählt" AutomationProperties.Name="{l:Ü 'Launcher beim Spielstart schließen'}"/><StackPanel><TextBlock Text="{l:Ü 'Launcher beim Spielstart schließen'}"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Nach einem Absturz kommt er mit einer Erklärung zurück.'}"/></StackPanel></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
-          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Speicherort" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Öffnen" Click="FlintOrdner" Margin="16,0,0,0"/><TextBlock x:Name="Datenordner" Style="{StaticResource Klein}" VerticalAlignment="Center"/></DockPanel>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Serverliste'}" Margin="0,1,0,0"/><CheckBox x:Name="EintragAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Margin="16,0,0,0" Checked="EintragGewählt" Unchecked="EintragGewählt" AutomationProperties.Name="{l:Ü 'germanpvp.de in die Serverliste eintragen'}"/><StackPanel><TextBlock Text="{l:Ü 'germanpvp.de in die Serverliste eintragen'}"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Einmal je Profil, beim ersten Start. Was schon in einer Liste steht, löschst du in Minecraft unter „Mehrspieler“.'}"/></StackPanel></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
-          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Otter-Modell" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Seite öffnen" Click="OtterSeite" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="von Nocsy und Joshua" VerticalAlignment="Center"/></DockPanel>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Sprache'}" Margin="0,7,0,0"/><StackPanel><WrapPanel x:Name="Sprachen"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Gilt, sobald du Flint neu öffnest, und im Spiel ab dem nächsten Start.'}"/></StackPanel></DockPanel>
           <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
-          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="Garderobe" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="Lizenz anzeigen" Click="SumiLizenz" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="Hüte, Rückenstücke und die Flügel aus Federn stammen aus dem Sumi Client (MIT-Lizenz)" VerticalAlignment="Center"/></DockPanel>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Speicherort'}" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="{l:Ü 'Öffnen'}" Click="FlintOrdner" Margin="16,0,0,0"/><TextBlock x:Name="Datenordner" Style="{StaticResource Klein}" VerticalAlignment="Center"/></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Otter-Modell'}" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="{l:Ü 'Seite öffnen'}" Click="OtterSeite" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'von Nocsy und Joshua'}" VerticalAlignment="Center"/></DockPanel>
+          <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,20"/>
+          <DockPanel><TextBlock Style="{StaticResource Feldname}" Text="{l:Ü 'Garderobe'}" Margin="0,8,0,0"/><Button DockPanel.Dock="Right" Content="{l:Ü 'Lizenz anzeigen'}" Click="SumiLizenz" Margin="16,0,0,0"/><TextBlock Style="{StaticResource Klein}" Text="{l:Ü 'Hüte, Rückenstücke und die Flügel aus Federn stammen aus dem Sumi Client (MIT-Lizenz)'}" VerticalAlignment="Center"/></DockPanel>
         </StackPanel></ScrollViewer>
       </Grid></l:Glas>
 
-      <Border x:Name="Drehknopf" Background="#B0101828" CornerRadius="18" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,0,0,98" Visibility="Collapsed"><Button x:Name="Umdrehen" Content="Von hinten zeigen" Click="UmdrehenGeklickt"/></Border>
+      <Border x:Name="Drehknopf" Background="#B0101828" CornerRadius="18" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,0,0,98" Visibility="Collapsed"><Button x:Name="Umdrehen" Content="{l:Ü 'Von hinten zeigen'}" Click="UmdrehenGeklickt"/></Border>
 
       <!-- Neues Profil, Schritt für Schritt. Auch dieses Fenster ist die große Fläche (Platz 7), sie zieht sich zusammen. -->
       <l:Glas x:Name="Dialog" Platz="7" Milch="1" CornerRadius="30" Width="680" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,74,0,86" Visibility="Collapsed"><DockPanel Margin="28,24,24,22">
         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,20">
           <l:Pixel x:Name="DialogTitel" Größe="3" VerticalAlignment="Center"/>
-          <Button DockPanel.Dock="Right" Style="{StaticResource Symbol}" Click="Abbrechen" AutomationProperties.Name="Abbrechen" Margin="0,-6,0,-6"><TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="12"/></Button>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Symbol}" Click="Abbrechen" AutomationProperties.Name="{l:Ü 'Abbrechen'}" Margin="0,-6,0,-6"><TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="12"/></Button>
         </DockPanel>
-        <DockPanel x:Name="Fuß" DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,18,4,0"><Button x:Name="Zurück" Content="Zurück" Click="ZurückGeklickt" MinWidth="110"/><Button x:Name="Fertig" DockPanel.Dock="Right" Style="{StaticResource Haupt}" Click="WeiterGeklickt" IsDefault="True" MinWidth="130"/></DockPanel>
+        <DockPanel x:Name="Fuß" DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,18,4,0"><Button x:Name="Zurück" Content="{l:Ü 'Zurück'}" Click="ZurückGeklickt" MinWidth="110"/><Button x:Name="Fertig" DockPanel.Dock="Right" Style="{StaticResource Haupt}" Click="WeiterGeklickt" IsDefault="True" MinWidth="130"/></DockPanel>
         <Grid x:Name="Schritte">
-          <StackPanel x:Name="WNeu" Tag="Neues Profil" Margin="0,0,4,0">
-            <Button Style="{StaticResource Weg}" Height="86" Click="EigenesProfil" AutomationProperties.Name="Eigenes Profil" BorderBrush="{StaticResource Glut}"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center"/><Border Background="{StaticResource Hauch}" CornerRadius="14" Width="50" Height="50" Margin="0,0,16,0"><l:Pixel Text="▦" Größe="3" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel VerticalAlignment="Center"><TextBlock Text="Eigenes Profil" FontWeight="SemiBold" FontSize="17"/><TextBlock Text="Minecraft-Version und Mod-Loader selbst wählen" Style="{StaticResource Klein}"/></StackPanel></DockPanel></Button>
-            <TextBlock Text="oder etwas mitbringen" Style="{StaticResource Klein}" HorizontalAlignment="Center" Margin="0,8,0,14"/>
-            <Button Style="{StaticResource Weg}" Click="AusModpack" AutomationProperties.Name="Aus einem Modpack"><DockPanel><l:Pixel Text="⛁" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Aus einem Modpack" FontWeight="SemiBold"/><TextBlock Text="Modrinth und CurseForge durchsuchen und ein Pack als Profil installieren" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
-            <Button Style="{StaticResource Weg}" Click="AusDatei" AutomationProperties.Name="Aus einer Datei"><DockPanel><l:Pixel Text="⌸" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Aus einer Datei" FontWeight="SemiBold"/><TextBlock Text="Modpack importieren: .mrpack, .noriskpack oder .zip" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
-            <Button Style="{StaticResource Weg}" Click="AusLauncher" AutomationProperties.Name="Aus einem anderen Launcher" Margin="0"><DockPanel><l:Pixel Text="❐" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="Aus einem anderen Launcher" FontWeight="SemiBold"/><TextBlock Text="Profile aus CurseForge, Prism und MultiMC übernehmen" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
+          <StackPanel x:Name="WNeu" Tag="{l:Ü 'Neues Profil'}" Margin="0,0,4,0">
+            <Button Style="{StaticResource Weg}" Height="86" Click="EigenesProfil" AutomationProperties.Name="{l:Ü 'Eigenes Profil'}" BorderBrush="{StaticResource Glut}"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center"/><Border Background="{StaticResource Hauch}" CornerRadius="14" Width="50" Height="50" Margin="0,0,16,0"><l:Pixel Text="▦" Größe="3" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Eigenes Profil'}" FontWeight="SemiBold" FontSize="17"/><TextBlock Text="{l:Ü 'Minecraft-Version und Mod-Loader selbst wählen'}" Style="{StaticResource Klein}"/></StackPanel></DockPanel></Button>
+            <TextBlock Text="{l:Ü 'oder etwas mitbringen'}" Style="{StaticResource Klein}" HorizontalAlignment="Center" Margin="0,8,0,14"/>
+            <Button Style="{StaticResource Weg}" Click="AusModpack" AutomationProperties.Name="{l:Ü 'Aus einem Modpack'}"><DockPanel><l:Pixel Text="⛁" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Aus einem Modpack'}" FontWeight="SemiBold"/><TextBlock Text="{l:Ü 'Modrinth und CurseForge durchsuchen und ein Pack als Profil installieren'}" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
+            <Button Style="{StaticResource Weg}" Click="AusDatei" AutomationProperties.Name="{l:Ü 'Aus einer Datei'}"><DockPanel><l:Pixel Text="⌸" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Aus einer Datei'}" FontWeight="SemiBold"/><TextBlock Text="{l:Ü 'Modpack importieren: .mrpack, .noriskpack oder .zip'}" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
+            <Button Style="{StaticResource Weg}" Click="AusLauncher" AutomationProperties.Name="{l:Ü 'Aus einem anderen Launcher'}" Margin="0"><DockPanel><l:Pixel Text="❐" VerticalAlignment="Center" Margin="2,0,18,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="{l:Ü 'Aus einem anderen Launcher'}" FontWeight="SemiBold"/><TextBlock Text="{l:Ü 'Profile aus CurseForge, Prism und MultiMC übernehmen'}" Style="{StaticResource Klein}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button>
           </StackPanel>
 
-          <DockPanel x:Name="WVersion" Tag="Minecraft-Version" Visibility="Collapsed">
+          <DockPanel x:Name="WVersion" Tag="{l:Ü 'Minecraft-Version'}" Visibility="Collapsed">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,4,6">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,-6,-6">
                 <RadioButton x:Name="FRelease" Style="{StaticResource Wahl}" GroupName="f" IsChecked="True" Content="Release" Checked="Filtern"/>
                 <RadioButton x:Name="FSnapshot" Style="{StaticResource Wahl}" GroupName="f" Content="Snapshot" Checked="Filtern"/>
-                <RadioButton x:Name="FAlt" Style="{StaticResource Wahl}" GroupName="f" Content="Beta und Alpha" Checked="Filtern"/>
+                <RadioButton x:Name="FAlt" Style="{StaticResource Wahl}" GroupName="f" Content="{l:Ü 'Beta und Alpha'}" Checked="Filtern"/>
               </StackPanel>
-              <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="SucheHinweis" Style="{StaticResource Hinweis}" Text="Versionen suchen"/><TextBox x:Name="Suche" AutomationProperties.Name="Versionen suchen" TextChanged="Filtern"/></Grid></Border>
+              <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="SucheHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Versionen suchen'}"/><TextBox x:Name="Suche" AutomationProperties.Name="{l:Ü 'Versionen suchen'}" TextChanged="Filtern"/></Grid></Border>
             </DockPanel>
             <Grid x:Name="VersionsRaum">
-              <TextBlock x:Name="NichtsGefunden" Style="{StaticResource Klein}" Text="Dazu gibt es keine Version." Margin="4,10" Visibility="Collapsed"/>
-              <ListBox x:Name="Liste" AutomationProperties.Name="Versionen" Background="Transparent" BorderThickness="0" Padding="0,6,0,0" SelectionChanged="VersionGewählt" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
+              <TextBlock x:Name="NichtsGefunden" Style="{StaticResource Klein}" Text="{l:Ü 'Dazu gibt es keine Version.'}" Margin="4,10" Visibility="Collapsed"/>
+              <ListBox x:Name="Liste" AutomationProperties.Name="{l:Ü 'Versionen'}" Background="Transparent" BorderThickness="0" Padding="0,6,0,0" SelectionChanged="VersionGewählt" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
                 <ListBox.ItemsPanel><ItemsPanelTemplate><l:Raster Breite="190" VerticalAlignment="Top"/></ItemsPanelTemplate></ListBox.ItemsPanel>
                 <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
                   <Border x:Name="b" Background="#14FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1.5" CornerRadius="14" Padding="8,9" Margin="0,0,8,8"><ContentPresenter HorizontalAlignment="Center"/></Border>
@@ -455,53 +462,53 @@
             </Grid>
           </DockPanel>
 
-          <StackPanel x:Name="WLoader" Tag="Mod-Loader" Visibility="Collapsed">
+          <StackPanel x:Name="WLoader" Tag="{l:Ü 'Mod-Loader'}" Visibility="Collapsed">
             <l:Raster x:Name="LoaderWahl" Breite="260" Margin="0,0,-4,0"/>
-            <Button x:Name="LoaderFassung" Style="{StaticResource Karte}" Height="46" Margin="0,8,4,0" Padding="18,0" Click="LoaderFassungWählen" AutomationProperties.Name="Fassung des Mod-Loaders"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" RenderTransformOrigin=".5,.5"><l:Pixel.RenderTransform><RotateTransform Angle="90"/></l:Pixel.RenderTransform></l:Pixel><TextBlock x:Name="FassungText"/></DockPanel></Button>
+            <Button x:Name="LoaderFassung" Style="{StaticResource Karte}" Height="46" Margin="0,8,4,0" Padding="18,0" Click="LoaderFassungWählen" AutomationProperties.Name="{l:Ü 'Fassung des Mod-Loaders'}"><DockPanel><l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" RenderTransformOrigin=".5,.5"><l:Pixel.RenderTransform><RotateTransform Angle="90"/></l:Pixel.RenderTransform></l:Pixel><TextBlock x:Name="FassungText"/></DockPanel></Button>
             <TextBlock x:Name="Info" Style="{StaticResource Klein}" Margin="4,14,4,0" LineHeight="19"/>
           </StackPanel>
 
-          <ScrollViewer x:Name="WDetails" Tag="Dein Profil" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="0,0,4,0">
+          <ScrollViewer x:Name="WDetails" Tag="{l:Ü 'Dein Profil'}" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="0,0,4,0">
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
               <Border Background="#18FFFFFF" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="14" Width="60" Height="60" Margin="0,0,16,0"><Image x:Name="NeuesBild" Width="36" Height="36"/></Border>
-              <StackPanel Grid.Column="1"><TextBlock Text="Profilname" Style="{StaticResource Klein}" Margin="4,0,0,5"/><Border Style="{StaticResource Eingabe}"><TextBox x:Name="ProfilName" MaxLength="40" AutomationProperties.Name="Profilname"/></Border></StackPanel>
-              <StackPanel Grid.Column="3"><TextBlock Text="Gruppe (optional)" Style="{StaticResource Klein}" Margin="4,0,0,5"/><Border Style="{StaticResource Eingabe}"><TextBox x:Name="ProfilGruppe" MaxLength="24" AutomationProperties.Name="Gruppe"/></Border></StackPanel>
+              <StackPanel Grid.Column="1"><TextBlock Text="{l:Ü 'Profilname'}" Style="{StaticResource Klein}" Margin="4,0,0,5"/><Border Style="{StaticResource Eingabe}"><TextBox x:Name="ProfilName" MaxLength="40" AutomationProperties.Name="{l:Ü 'Profilname'}"/></Border></StackPanel>
+              <StackPanel Grid.Column="3"><TextBlock Text="{l:Ü 'Gruppe (optional)'}" Style="{StaticResource Klein}" Margin="4,0,0,5"/><Border Style="{StaticResource Eingabe}"><TextBox x:Name="ProfilGruppe" MaxLength="24" AutomationProperties.Name="{l:Ü 'Gruppe'}"/></Border></StackPanel>
             </Grid>
             <WrapPanel x:Name="Bilder" Margin="0,16,0,0"/>
-            <DockPanel Margin="4,20,4,4"><TextBlock x:Name="RamText" DockPanel.Dock="Right" Style="{StaticResource Klein}"/><TextBlock Text="Arbeitsspeicher" FontWeight="SemiBold"/></DockPanel>
-            <Slider x:Name="RamRegler" Minimum="1" TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="1" SmallChange="1" ValueChanged="RamGewählt" AutomationProperties.Name="Arbeitsspeicher in GB"/>
-            <DockPanel Margin="4,20,4,0"><CheckBox x:Name="FlintAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" AutomationProperties.Name="Flint Client nutzen"/><StackPanel><TextBlock Text="Flint Client nutzen" FontWeight="SemiBold"/><TextBlock x:Name="FlintText" Style="{StaticResource Klein}"/></StackPanel></DockPanel>
+            <DockPanel Margin="4,20,4,4"><TextBlock x:Name="RamText" DockPanel.Dock="Right" Style="{StaticResource Klein}"/><TextBlock Text="{l:Ü 'Arbeitsspeicher'}" FontWeight="SemiBold"/></DockPanel>
+            <Slider x:Name="RamRegler" Minimum="1" TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="1" SmallChange="1" ValueChanged="RamGewählt" AutomationProperties.Name="{l:Ü 'Arbeitsspeicher in GB'}"/>
+            <DockPanel Margin="4,20,4,0"><CheckBox x:Name="FlintAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" AutomationProperties.Name="{l:Ü 'Flint Client nutzen'}"/><StackPanel><TextBlock Text="{l:Ü 'Flint Client nutzen'}" FontWeight="SemiBold"/><TextBlock x:Name="FlintText" Style="{StaticResource Klein}"/></StackPanel></DockPanel>
           </StackPanel></ScrollViewer>
 
           <DockPanel x:Name="WPakete" Tag="Modpacks" Visibility="Collapsed">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,4,8">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,1,-6,-6"><RadioButton x:Name="PModrinth" Style="{StaticResource Wahl}" GroupName="pack" IsChecked="True" Content="Modrinth" Checked="PaketeSuchen"/><RadioButton x:Name="PCurse" Style="{StaticResource Wahl}" GroupName="pack" Content="CurseForge" Checked="PaketeSuchen"/></StackPanel>
-              <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="PaketSucheHinweis" Style="{StaticResource Hinweis}" Text="Modpacks durchsuchen"/><TextBox x:Name="PaketSuche" AutomationProperties.Name="Modpacks durchsuchen" TextChanged="PaketeFiltern"/></Grid></Border>
+              <Border Style="{StaticResource Eingabe}"><Grid><TextBlock x:Name="PaketSucheHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Modpacks durchsuchen'}"/><TextBox x:Name="PaketSuche" AutomationProperties.Name="{l:Ü 'Modpacks durchsuchen'}" TextChanged="PaketeFiltern"/></Grid></Border>
             </DockPanel>
             <ScrollViewer x:Name="PaketRaum" VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,0">
               <TextBlock x:Name="PaketHinweis" Style="{StaticResource Rückmeldung}" Margin="4,8"/>
-              <Button x:Name="ZumSchlüssel" Style="{StaticResource Haupt}" Content="Schlüssel eintragen" HorizontalAlignment="Left" Margin="0,6" Click="ZuOptionen" Visibility="Collapsed"/>
+              <Button x:Name="ZumSchlüssel" Style="{StaticResource Haupt}" Content="{l:Ü 'Schlüssel eintragen'}" HorizontalAlignment="Left" Margin="0,6" Click="ZuOptionen" Visibility="Collapsed"/>
               <ItemsControl x:Name="Pakete" Focusable="False" ItemTemplate="{StaticResource Trefferzeile}"/>
-              <Button x:Name="MehrPakete" Content="Mehr laden" Click="MehrPaketeLaden" HorizontalAlignment="Center" Margin="0,14,0,4" Visibility="Collapsed"/>
+              <Button x:Name="MehrPakete" Content="{l:Ü 'Mehr laden'}" Click="MehrPaketeLaden" HorizontalAlignment="Center" Margin="0,14,0,4" Visibility="Collapsed"/>
             </StackPanel></ScrollViewer>
           </DockPanel>
 
           <TextBlock x:Name="WFrage" FontSize="15" LineHeight="23" TextWrapping="Wrap" Margin="0,0,4,6" AutomationProperties.LiveSetting="Assertive" Visibility="Collapsed"/>
 
-          <ScrollViewer x:Name="WAbsturz" Tag="Absturz" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="0,0,6,0">
+          <ScrollViewer x:Name="WAbsturz" Tag="{l:Ü 'Absturz'}" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="0,0,6,0">
             <TextBlock x:Name="AbsturzText" FontSize="15" LineHeight="23" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
             <WrapPanel x:Name="AbsturzTun" Margin="0,16,0,0"/>
             <TextBlock x:Name="AbsturzMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="2,2,0,10"/>
             <Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,8,0,14"/>
-            <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BerichtAuf" Content="Bericht öffnen" Click="BerichtÖffnen" Margin="16,0,0,0"/><Button x:Name="BerichtKopie" Content="Bericht kopieren" Click="BerichtKopieren" Margin="8,0,0,0"/></StackPanel><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Text="Flint verschickt nichts. Zum Fragen kannst du den Bericht kopieren, ohne deinen Namen und dein Konto."/></DockPanel>
+            <DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BerichtAuf" Content="{l:Ü 'Bericht öffnen'}" Click="BerichtÖffnen" Margin="16,0,0,0"/><Button x:Name="BerichtKopie" Content="{l:Ü 'Bericht kopieren'}" Click="BerichtKopieren" Margin="8,0,0,0"/></StackPanel><TextBlock Style="{StaticResource Klein}" VerticalAlignment="Center" Text="{l:Ü 'Flint verschickt nichts. Zum Fragen kannst du den Bericht kopieren, ohne deinen Namen und dein Konto.'}"/></DockPanel>
           </StackPanel></ScrollViewer>
 
-          <DockPanel x:Name="WLauncher" Tag="Aus einem anderen Launcher" Visibility="Collapsed">
+          <DockPanel x:Name="WLauncher" Tag="{l:Ü 'Aus einem anderen Launcher'}" Visibility="Collapsed">
             <TextBlock x:Name="FremdHinweis" DockPanel.Dock="Top" Style="{StaticResource Klein}" Margin="2,0,4,14"/>
-            <Button DockPanel.Dock="Bottom" Content="Ordner wählen" Click="FremdOrdner" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+            <Button DockPanel.Dock="Bottom" Content="{l:Ü 'Ordner wählen'}" Click="FremdOrdner" HorizontalAlignment="Left" Margin="0,10,0,0"/>
             <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="Fremde" Focusable="False" Margin="0,0,6,0"><ItemsControl.ItemTemplate><DataTemplate>
-              <Button Style="{StaticResource Weg}" Tag="{Binding}" Click="FremdÜbernehmen" AutomationProperties.Name="{Binding Name}"><StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Style="{StaticResource Klein}" TextWrapping="NoWrap"><Run Text="{Binding Version, Mode=OneTime}"/><Run Text=", "/><Run Text="{Binding Loader, Mode=OneTime}"/><Run Text=", aus "/><Run Text="{Binding Herkunft, Mode=OneTime}"/></TextBlock></StackPanel></Button>
+              <Button Style="{StaticResource Weg}" Tag="{Binding}" Click="FremdÜbernehmen" AutomationProperties.Name="{Binding Name}"><StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Style="{StaticResource Klein}" TextWrapping="NoWrap"><Run Text="{Binding Version, Mode=OneTime}"/><Run Text=", "/><Run Text="{Binding Loader, Mode=OneTime}"/><Run Text="{l:Ü ', aus '}"/><Run Text="{Binding Herkunft, Mode=OneTime}"/></TextBlock></StackPanel></Button>
             </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
           </DockPanel>
         </Grid>
@@ -510,27 +517,27 @@
       <!-- Der Lieblingsserver, nur auf der Startseite. Platz 8 ist dann frei. -->
       <l:Glas x:Name="Favorit" Platz="8" Quelle="1" CornerRadius="28" Milch=".6" Width="462" Height="58" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,76" Visibility="Collapsed"><Grid>
         <DockPanel x:Name="ServerTeil" Margin="20,0,10,0">
-          <Button x:Name="Beitreten" DockPanel.Dock="Right" Style="{StaticResource Haupt}" Content="Beitreten" Click="ServerBeitreten" ToolTip="Startet das gewählte Profil und geht gleich auf den Server" VerticalAlignment="Center" Margin="6,0,0,0"/>
-          <Button DockPanel.Dock="Right" Style="{StaticResource Symbol}" Click="ServerÄndern" ToolTip="Anderen Server eintragen" AutomationProperties.Name="Lieblingsserver ändern" VerticalAlignment="Center"><l:Pixel Text="✎"/></Button>
+          <Button x:Name="Beitreten" DockPanel.Dock="Right" Style="{StaticResource Haupt}" Content="{l:Ü 'Beitreten'}" Click="ServerBeitreten" ToolTip="{l:Ü 'Startet das gewählte Profil und geht gleich auf den Server'}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Symbol}" Click="ServerÄndern" ToolTip="{l:Ü 'Anderen Server eintragen'}" AutomationProperties.Name="{l:Ü 'Lieblingsserver ändern'}" VerticalAlignment="Center"><l:Pixel Text="✎"/></Button>
           <Ellipse x:Name="ServerPunkt" Width="10" Height="10" Fill="Gray" VerticalAlignment="Center" Margin="0,0,14,0"/>
           <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ServerName" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ServerText" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/></StackPanel>
         </DockPanel>
         <DockPanel x:Name="ServerFeld" Margin="12,0,10,0" Visibility="Collapsed">
-          <Button DockPanel.Dock="Right" Style="{StaticResource Haupt}" Content="Speichern" Click="ServerSpeichern" VerticalAlignment="Center" Margin="8,0,0,0"/>
-          <Border Style="{StaticResource Eingabe}" VerticalAlignment="Center"><TextBox x:Name="ServerAdresse" MaxLength="260" AutomationProperties.Name="Serveradresse" KeyDown="ServerTaste"/></Border>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Haupt}" Content="{l:Ü 'Speichern'}" Click="ServerSpeichern" VerticalAlignment="Center" Margin="8,0,0,0"/>
+          <Border Style="{StaticResource Eingabe}" VerticalAlignment="Center"><TextBox x:Name="ServerAdresse" MaxLength="260" AutomationProperties.Name="{l:Ü 'Serveradresse'}" KeyDown="ServerTaste"/></Border>
         </DockPanel>
       </Grid></l:Glas>
 
       <!-- Unten, auf jeder Seite: wer spielt, was läuft gerade, welches Profil, los -->
       <DockPanel VerticalAlignment="Bottom" LastChildFill="False">
-        <Grid Height="66" DockPanel.Dock="Left"><l:Glas Style="{StaticResource Tropfen}" Platz="3" CornerRadius="30"><Button Style="{StaticResource Blank}" Padding="16,0,24,0" Click="ZurGarderobe" AutomationProperties.Name="Garderobe"><StackPanel Orientation="Horizontal">
+        <Grid Height="66" DockPanel.Dock="Left"><l:Glas Style="{StaticResource Tropfen}" Platz="3" CornerRadius="30"><Button Style="{StaticResource Blank}" Padding="16,0,24,0" Click="ZurGarderobe" AutomationProperties.Name="{l:Ü 'Garderobe'}"><StackPanel Orientation="Horizontal">
           <Grid Width="32" Height="32" RenderOptions.BitmapScalingMode="NearestNeighbor"><Image x:Name="Gesicht"/><Image x:Name="Hut"/></Grid>
           <StackPanel Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="Name" FontWeight="SemiBold" MaxWidth="130" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Konto" Style="{StaticResource Klein}" FontSize="12" TextWrapping="NoWrap"/></StackPanel>
         </StackPanel></Button></l:Glas></Grid>
         <Grid DockPanel.Dock="Right" Width="216" Height="66"><l:Glas x:Name="Lava" Style="{StaticResource Lava}" Platz="5" CornerRadius="30">
-          <Button x:Name="Spielen" Style="{StaticResource Blank}" Foreground="#2A0F02" HorizontalContentAlignment="Center" Content="Spielen" ContentTemplate="{StaticResource Startschrift}" Click="Start"/>
+          <Button x:Name="Spielen" Style="{StaticResource Blank}" Foreground="#2A0F02" HorizontalContentAlignment="Center" Content="{l:Ü 'Spielen'}" ContentTemplate="{StaticResource Startschrift}" Click="Start"/>
         </l:Glas></Grid>
-        <Grid DockPanel.Dock="Right" Width="250" Height="66" Margin="0,0,2,0"><l:Glas Style="{StaticResource Tropfen}" Platz="4" CornerRadius="30"><Button x:Name="Profilwahl" Style="{StaticResource Blank}" Click="ProfileZeigen" Padding="18,0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Profil wechseln"><DockPanel>
+        <Grid DockPanel.Dock="Right" Width="250" Height="66" Margin="0,0,2,0"><l:Glas Style="{StaticResource Tropfen}" Platz="4" CornerRadius="30"><Button x:Name="Profilwahl" Style="{StaticResource Blank}" Click="ProfileZeigen" Padding="18,0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{l:Ü 'Profil wechseln'}"><DockPanel>
           <l:Pixel DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" Margin="10,0,0,0" RenderTransformOrigin=".5,.5"><l:Pixel.RenderTransform><RotateTransform Angle="-90"/></l:Pixel.RenderTransform></l:Pixel>
           <Image x:Name="Blockbild" Width="28" Height="28" Margin="0,0,13,0"/>
           <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ProfilTitel" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ProfilText" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel>
@@ -538,17 +545,17 @@
         <l:Glas DockPanel.Dock="Right" Platz="6" Quelle="4" CornerRadius="30" Milch=".7" Padding="22,8" MinHeight="60" MaxWidth="420" Margin="16,3,2,3" VerticalAlignment="Center"><l:Glas.Style><Style TargetType="l:Glas"><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Meldung}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></l:Glas.Style>
           <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="Meldung" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" FontSize="13" MaxHeight="72" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-            <ProgressBar x:Name="Balken" Height="3" MinWidth="180" Margin="0,7,0,0" IsIndeterminate="{Binding IsVisible, RelativeSource={RelativeSource Self}, Mode=OneWay}" Foreground="{StaticResource Glut}" Background="{StaticResource Hauch}" BorderThickness="0" Visibility="Collapsed" AutomationProperties.Name="Fortschritt"/>
+            <ProgressBar x:Name="Balken" Height="3" MinWidth="180" Margin="0,7,0,0" IsIndeterminate="{Binding IsVisible, RelativeSource={RelativeSource Self}, Mode=OneWay}" Foreground="{StaticResource Glut}" Background="{StaticResource Hauch}" BorderThickness="0" Visibility="Collapsed" AutomationProperties.Name="{l:Ü 'Fortschritt'}"/>
           </StackPanel>
         </l:Glas>
       </DockPanel>
 
       <Border x:Name="Fänger" Margin="-24,-22" Background="Transparent" Visibility="Collapsed" MouseDown="ListeZu" WindowChrome.IsHitTestVisibleInChrome="True"/>
       <l:Glas x:Name="Profilliste" Platz="7" Milch=".9" CornerRadius="26" Padding="7" Width="310" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,190,80" Visibility="Collapsed"><StackPanel>
-        <ListBox x:Name="Profile" AutomationProperties.Name="Profile" Background="Transparent" BorderThickness="0" Padding="0" MaxHeight="320" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ProfilGewählt">
+        <ListBox x:Name="Profile" AutomationProperties.Name="{l:Ü 'Profile'}" Background="Transparent" BorderThickness="0" Padding="0" MaxHeight="320" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ProfilGewählt">
           <ListBox.ItemTemplate><DataTemplate><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Kurz}" Style="{StaticResource Klein}" VerticalAlignment="Center"/><TextBlock Text="{Binding Titel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></ListBox.ItemTemplate>
         </ListBox>
-        <Button Style="{StaticResource Eintrag}" Padding="18,10" Content="Neues Profil erstellen" Click="Erstellen"/>
+        <Button Style="{StaticResource Eintrag}" Padding="18,10" Content="{l:Ü 'Neues Profil erstellen'}" Click="Erstellen"/>
       </StackPanel></l:Glas>
     </Grid>
   </Grid>

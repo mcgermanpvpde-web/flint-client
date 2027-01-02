@@ -23,7 +23,7 @@ import java.util.function.Supplier;
 /** Alle Module samt Einstellungen. */
 final class Modules {
     static final int[] COLORS = {0xFFFFFF, 0xFFAA00, 0x55FFFF, 0x55FF55, 0xFF55FF, 0xFF5555, 0xFFFF55};
-    private static final String[] DIRS = {"S", "SW", "W", "NW", "N", "NO", "O", "SO"};
+    private static final String[] DIRS = Sprache.englisch() ? new String[] {"S", "SW", "W", "NW", "N", "NE", "E", "SE"} : new String[] {"S", "SW", "W", "NW", "N", "NO", "O", "SO"};
     private static final int BOX = 0x78000000;
     private static final String[][] EFFECTS = { // Teil des Effektnamens (neu/alt) -> Anzeige
         {"slowness", "Langsamkeit"}, {"moveSlowdown", "Langsamkeit"}, {"speed", "Tempo"}, {"moveSpeed", "Tempo"}, {"haste", "Eile"}, {"digSpeed", "Eile"}, {"mining_fatigue", "Abbaulähmung"}, {"digSlowDown", "Abbaulähmung"},
@@ -247,7 +247,7 @@ final class Modules {
 
     private String day() {
         Long t = g.time("dayTime");
-        return t == null ? null : "Tag " + (t / 24000 + 1) + ", " + two((t / 1000 + 6) % 24) + ":" + two(t % 1000 * 60 / 1000);
+        return t == null ? null : Sprache.t("Tag") + " " + (t / 24000 + 1) + ", " + two((t / 1000 + 6) % 24) + ":" + two(t % 1000 * 60 / 1000);
     }
 
     /** Die Weltzeit läuft auf dem Client weiter und wird vom Server jede Sekunde gestellt, über 10 Sekunden ergibt das die echte Rate. */

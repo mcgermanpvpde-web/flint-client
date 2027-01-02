@@ -21,7 +21,7 @@ import java.util.Set;
  * Wer was sieht, steht in teilen.txt im Flint-Ordner, die schreibt nur der Launcher. Die Namen der Freunde verlassen den PC nicht.
  */
 final class Leute {
-    private static final int MOST = 40, MOST_TAB = 300;
+    private static final int MOST = 40, MOST_TAB = 300, VIELE = 1000;
     /** Der Otter vor den Namen in der Tab-Liste */
     private static final String[] OTTER = {".bb...bb.", "bdbbbbbdb", "bbbbbbbbb", "bkbbbbbkb", "bbwwnwwbb", "bwwwnwwwb", ".wwwwwww.", "..bwwwb.."};
 
@@ -55,6 +55,8 @@ final class Leute {
     private String sentSee = "", sentWear = "", sentMore = "", emote = "-";
     /** Der Vermittler gibt auch Kopf und Rücken weiter. Er sagt das selbst an, ein älterer würde bei der Zeile auflegen. */
     private boolean more;
+    /** Er nimmt auch lange Tab-Listen an, ein älterer würde bei mehr als 300 Namen auflegen. */
+    private boolean many;
 
     Leute(Overlay o, String dir) { this.o = o; g = o.game; file = Paths.get(dir, "teilen.txt"); }
 
@@ -87,7 +89,7 @@ final class Leute {
         Set<Long> tab = on ? tabIds(n) : new HashSet<>();
         if (on && (!near.isEmpty() || tab != null && tab.size() > 1)) net.want();
         if (!net.open()) return;
-        if (tab != null && !sentTab.containsAll(tab) && n - tabAt > 15_000 || !on && !sentTab.isEmpty()) { // wer nur geht, ändert nichts: Er steht dann auch nicht mehr in der Liste
+        if (tab != null && !sentTab.containsAll(tab) && n - tabAt > (tab.size() > MOST_TAB ? 30_000 : 15_000) || !on && !sentTab.isEmpty()) { // wer nur geht, ändert nichts: Er steht dann auch nicht mehr in der Liste
             StringBuilder b = new StringBuilder("liste "); for (long k : tab) b.append(String.format("%010x", k));
             if (on) net.send(b.toString()); else { net.send("liste " + String.format("%010x", me)); otters.clear(); }
             sentTab = tab; tabAt = n;
@@ -106,9 +108,9 @@ final class Leute {
 
     /** Eine Zeile vom Vermittler */
     void hear(String[] s) {
-        if (s[0].equals("getrennt")) { known.clear(); otters.clear(); more = false; }
-        else if (s[0].equals("da")) { sentSee = sentWear = sentMore = ""; more = false; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
-        else if (s[0].equals("kann")) more = Arrays.asList(s).contains("mehr");
+        if (s[0].equals("getrennt")) { known.clear(); otters.clear(); more = many = false; }
+        else if (s[0].equals("da")) { sentSee = sentWear = sentMore = ""; more = many = false; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
+        else if (s[0].equals("kann")) { more = Arrays.asList(s).contains("mehr"); many = Arrays.asList(s).contains("viele"); tabNext = 0; }
         else if (s[0].equals("auch") && s.length == 4) { Mensch m = known.get(s[1]); if (m != null) for (int k = 0; k < 2; k++) m.wearer.wear(Kosmetik.KOPF + k, s[2 + k]); }
         else if (s[0].equals("weg") && s.length == 2) known.remove(s[1]);
         else if (s[0].equals("mit") || s[0].equals("ohne")) for (int i = 1; i < s.length; i++) { long k = Long.parseLong(s[i], 16); if (s[0].equals("mit")) otters.add(k); else otters.remove(k); }
@@ -133,7 +135,7 @@ final class Leute {
         String own = g.uuid();
         if (own.length() == 32) me = Long.parseLong(own.substring(0, 10), 16);
         Set<Long> r = new LinkedHashSet<>(); r.add(me);
-        for (long k : all) if (r.size() < MOST_TAB) r.add(k);
+        for (long k : all) if (r.size() < (many ? VIELE : MOST_TAB)) r.add(k);
         return r;
     }
 

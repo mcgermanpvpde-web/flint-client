@@ -10,8 +10,11 @@ function Foto($n) { $r = $script:f.Current.BoundingRectangle; $b = New-Object Dr
 for ($i = 0; $i -lt 60; $i++) { $w = Get-Process FlintClient -ErrorAction Ignore | Where-Object MainWindowHandle -ne 0; if ($w) { break }; Start-Sleep 1 }
 $h = $w.MainWindowHandle; $f = $A::FromHandle($h); [W]::MoveWindow($h, 60, 40, 1240, 780, $true) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null
 for ($i = 0; $i -lt 90 -and -not (Test-Path "$D/texturen/steve.png"); $i++) { Start-Sleep 1 }; Start-Sleep 12
-Foto start
-function Tippe($t) { $e = Finde 'Serveradresse'; $p = $null; if ($e -and $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { $p.SetValue($t) } }
-Wähle 'Lieblingsserver ändern'; Foto feld; Tippe '-x y'; Wähle Speichern; Foto falsch; Tippe '127.0.0.1:25999'; Wähle Speichern; Foto lokal
-Wähle 'Lieblingsserver ändern'; Tippe '127.0.0.1:1'; Wähle Speichern; Start-Sleep 5; Foto weg; Wähle 'Lieblingsserver ändern'; Tippe ''; Wähle Speichern; Foto keiner
-Wähle 'Lieblingsserver ändern'; Tippe 'germanpvp.de'; Wähle Speichern; Start-Sleep 3; Wähle 'Profil wechseln'; Foto liste; [W]::MoveWindow($h, 60, 40, 1040, 640, $true) | Out-Null; Wähle Garderobe; Wähle Start; Start-Sleep 2; Foto klein
+$en = Test-Path "$D/en"
+$L = if ($en) { @('Wardrobe','Options','Random','Save outfit','Crown','Home','Straw hat') } else { @('Garderobe','Optionen','Zufall','Outfit merken','Krone','Start','Strohhut') }
+$v = if ($en) { 'en-' } else { 'de-' }
+function Rolle($p) { foreach ($e in $script:f.FindAll($S::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) { $x = $null; if ($e.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$x) -and $x.Current.VerticallyScrollable) { $x.SetScrollPercent(-1, $p) } }; Start-Sleep 1 }
+Foto "${v}start"
+Wähle $L[0]; Wähle $L[4]; Wähle $L[3]; Foto "${v}garderobe1"; Wähle $L[2]; Wähle $L[3]; Rolle 45; Foto "${v}garderobe2"; Rolle 100; Foto "${v}garderobe3"
+Wähle $L[1]; Foto "${v}optionen1"; Rolle 60; Foto "${v}optionen2"; Rolle 100; Foto "${v}optionen3"
+foreach ($e in $script:f.FindAll($S::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -match '[äöüß]') { Write-Host "deutsch: $($e.Current.Name)" } }

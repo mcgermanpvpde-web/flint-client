@@ -77,7 +77,7 @@ public sealed partial class Core
         var alle = Directory.GetFiles(von, "*", System.IO.SearchOption.AllDirectories).Select(f => Path.GetRelativePath(von, f)).Where(f => !Regex.IsMatch(f, @"^(logs|crash-reports|flint-rueckgaengig)\\") && f is not (Spielzeit or LäuftDatei)).ToList();
         for (var i = 0; i < alle.Count; i++)
         {
-            if (i % 50 == 0) log.Report($"Kopiere Datei {i + 1} von {alle.Count} …");
+            if (i % 50 == 0) log.Report(Üf($"Kopiere Datei {i + 1} von {alle.Count} …"));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(nach, alle[i]))!);
             File.Copy(Path.Combine(von, alle[i]), Path.Combine(nach, alle[i]), true);
         }
@@ -120,7 +120,7 @@ public sealed partial class Core
         IEnumerable<string> Ordner(string ordner, string kennzeichen) => Directory.Exists(Path.Combine(dir, ordner)) ? Directory.GetDirectories(Path.Combine(dir, ordner)).Where(d => File.Exists(Path.Combine(d, kennzeichen)) || Directory.Exists(Path.Combine(d, kennzeichen))) : [];
         IEnumerable<Inhalt> Pakete(string ordner, string kennzeichen, string zusatz) => Dateien(ordner, ".zip", ".zip" + Aus).Select(f => new Inhalt(f, OhneEndung(f), zusatz, AusZip(f, "pack.png"), !f.EndsWith(Aus), null))
             .Concat(Ordner(ordner, kennzeichen).Select(d => new Inhalt(d, Path.GetFileName(d), zusatz, Falls(Path.Combine(d, "pack.png")), null, null))).OrderBy(x => x.Name);
-        IEnumerable<Inhalt> Neueste(IEnumerable<string> dateien, bool bild) => dateien.OrderByDescending(File.GetLastWriteTime).Take(60).Select(f => new Inhalt(f, bild ? File.GetLastWriteTime(f).ToString("d. MMMM yyyy", Deutsch) : Path.GetFileName(f), File.GetLastWriteTime(f).ToString(bild ? "HH:mm 'Uhr'" : "d. MMMM, HH:mm 'Uhr'", Deutsch), bild ? f : null, null, null));
+        IEnumerable<Inhalt> Neueste(IEnumerable<string> dateien, bool bild) => dateien.OrderByDescending(File.GetLastWriteTime).Take(60).Select(f => new Inhalt(f, bild ? File.GetLastWriteTime(f).ToString("d. MMMM yyyy", Sprache.Land) : Path.GetFileName(f), File.GetLastWriteTime(f).ToString(bild ? "HH:mm 'Uhr'" : "d. MMMM, HH:mm 'Uhr'", Sprache.Land), bild ? f : null, null, null));
         switch (bereich)
         {
             case "mods" or "flint":
@@ -134,13 +134,12 @@ public sealed partial class Core
             case "resourcepacks": return [.. Pakete(bereich, "pack.mcmeta", "")];
             case "shaderpacks": return [.. Pakete(bereich, "shaders", "")];
             case "datapacks": return [.. Ordner("saves", "level.dat").SelectMany(w => Pakete(Path.Combine("saves", Path.GetFileName(w), "datapacks"), "pack.mcmeta", "in " + Path.GetFileName(w)))];
-            case "saves": return [.. Ordner(bereich, "level.dat").Select(d => (D: d, Z: File.GetLastWriteTime(Path.Combine(d, "level.dat")))).OrderByDescending(x => x.Z).Select(x => new Inhalt(x.D, Path.GetFileName(x.D), "zuletzt am " + x.Z.ToString("d. MMMM yyyy", Deutsch), Falls(Path.Combine(x.D, "icon.png")), null, null))];
+            case "saves": return [.. Ordner(bereich, "level.dat").Select(d => (D: d, Z: File.GetLastWriteTime(Path.Combine(d, "level.dat")))).OrderByDescending(x => x.Z).Select(x => new Inhalt(x.D, Path.GetFileName(x.D), Ü("zuletzt am ") + x.Z.ToString("d. MMMM yyyy", Sprache.Land), Falls(Path.Combine(x.D, "icon.png")), null, null))];
             case "screenshots": return [.. Neueste(Dateien(bereich, ".png"), true)];
             default: return [.. Neueste(Dateien("logs", ".log").Concat(Dateien("crash-reports", ".txt")), false)];
         }
     }
 
-    public static readonly System.Globalization.CultureInfo Deutsch = new("de-DE");
 
     static string? Falls(string datei) => File.Exists(datei) ? datei : null;
 
@@ -155,7 +154,7 @@ public sealed partial class Core
     public string Schalte(Profil p, Inhalt x, bool an)
     {
         var neu = an ? x.Pfad[..^Aus.Length] : x.Pfad + Aus;
-        try { File.Move(x.Pfad, neu); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IOException("Die Datei ist in Benutzung. Schließe zuerst das Spiel.", e); }
+        try { File.Move(x.Pfad, neu); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IOException(Ü("Die Datei ist in Benutzung. Schließe zuerst das Spiel."), e); }
         if (x.Mod is { } m) WriteAtomic(ModList(p.Id), JsonSerializer.Serialize(Mods(p.Id).Select(o => o.Key == m.Key ? o with { Aus = !an } : o), Pretty));
         return Path.GetFileName(Path.GetDirectoryName(neu)) == "mods" ? Fehlt(p) : "";
     }
@@ -165,7 +164,7 @@ public sealed partial class Core
     {
         var alle = Directory.GetFiles(Path.Combine(InstanceDir(p.Id), "mods"), "*.jar").Select(f => { using var s = File.OpenRead(f); return Inspect(s, p.Loader); }).ToList();
         var da = alle.SelectMany(i => i.Has).Select(h => h.Id).ToHashSet();
-        foreach (var i in alle) foreach (var (id, _) in i.Needs) if (!BuiltIn.Contains(id) && !da.Contains(id)) return $"Achtung: „{i.Name ?? i.Ids.First()}“ braucht „{id}“. Schalte beide aus oder beide ein, sonst startet das Spiel nicht.";
+        foreach (var i in alle) foreach (var (id, _) in i.Needs) if (!BuiltIn.Contains(id) && !da.Contains(id)) return Üf($"Achtung: „{i.Name ?? i.Ids.First()}“ braucht „{id}“. Schalte beide aus oder beide ein, sonst startet das Spiel nicht.");
         return "";
     }
 
@@ -189,11 +188,11 @@ public sealed partial class Core
 
     public async Task AddPack(Profil p, Art art, Source source, string project, IProgress<string> log)
     {
-        log.Report("Suche die passende Datei …");
-        var m = (await Files(source, project, p.V, p.Loader, true, art)).FirstOrDefault() ?? throw new IOException($"Für {p.V.Id} gibt es davon keine Datei.");
+        log.Report(Ü("Suche die passende Datei …"));
+        var m = (await Files(source, project, p.V, p.Loader, true, art)).FirstOrDefault() ?? throw new IOException(Üf($"Für {p.V.Id} gibt es davon keine Datei."));
         var ordner = Path.Combine(InstanceDir(p.Id), ("" + art).ToLowerInvariant()); var ziel = Path.Combine(ordner, SafeName(m.File, ".zip"));
         Directory.CreateDirectory(ordner);
-        log.Report($"Lade {m.File} …");
+        log.Report(Üf($"Lade {m.File} …"));
         await Download(Adresse(m), ziel, m.Sha1);
         File.AppendAllLines(PaketListe(p.Id), [$"{source}|{project}|{m.File}"]);
     }

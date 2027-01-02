@@ -28,28 +28,28 @@ static class Deuter
         ModDatei? Mit(string id) => mods.FirstOrDefault(m => m.Ids.Any(i => Ein(i) == Ein(id))) ?? mods.FirstOrDefault(m => m.Dabei.Any(i => Ein(i) == Ein(id)));
         string Nenne(string id) => Mit(id) is { } m && m.Ids.Any(i => Ein(i) == Ein(id)) ? m.Name : id;
         List<ModDatei> Liste(params string[] ids) => [.. ids.Select(Mit).OfType<ModDatei>().Distinct()];
-        Befund Mod(ModDatei t, string mehr = "") => new(Ursache.Mod, $"Wahrscheinlich liegt es am Mod „{t.Name}“.{mehr} Schalte ihn aus und starte noch einmal.", [t]);
+        Befund Mod(ModDatei t, string mehr = "") => new(Ursache.Mod, Üf($"Wahrscheinlich liegt es am Mod „{t.Name}“.{mehr} Schalte ihn aus und starte noch einmal."), [t]);
         var text = Regex.Replace(bericht + "\n" + log, "§.", "");
 
         // Java selbst ist abgestürzt
         if (jvm.Contains("insufficient memory for the Java Runtime") || Regex.IsMatch(text, @"java\.lang\.OutOfMemoryError: unable to create (new )?native thread"))
-            return new(Ursache.PcSpeicher, "Auf deinem PC war kein Arbeitsspeicher mehr frei. Schließe andere Programme, zum Beispiel den Browser. Hilft das nicht, gib dem Profil weniger Arbeitsspeicher.", []);
+            return new(Ursache.PcSpeicher, Ü("Auf deinem PC war kein Arbeitsspeicher mehr frei. Schließe andere Programme, zum Beispiel den Browser. Hilft das nicht, gib dem Profil weniger Arbeitsspeicher."), []);
         if (Regex.IsMatch(text + jvm, @"java\.lang\.OutOfMemoryError: (Java heap space|GC overhead limit exceeded|Direct buffer memory|Cannot reserve)|OutOfMemory encountered: Java heap space"))
-            return new(Ursache.Speicher, "Minecraft hatte zu wenig Arbeitsspeicher.", []);
+            return new(Ursache.Speicher, Ü("Minecraft hatte zu wenig Arbeitsspeicher."), []);
         if (Regex.Match(jvm, @"^# Problematic frame:\s*\n# C\s+\[([^\]+]+)", Zeilen) is { Success: true } rahmen)
         {
             var dll = rahmen.Groups[1].Value.Trim(); var klein = dll.ToLowerInvariant();
             foreach (var (muster, firma, seite) in new[] { ("^(ati|amd)", "AMD", "https://www.amd.com/de/support"), ("^nv(ogl|wgf|api|gpu|d3d)", "NVIDIA", "https://www.nvidia.com/de-de/drivers/"), (@"^ig.*(icd|d3d|gl|xe|um)\w*\.dll", "Intel", "https://www.intel.de/content/www/de/de/download-center/home.html") })
-                if (Regex.IsMatch(klein, muster)) return new(Ursache.Treiber, $"Der Grafiktreiber von {firma} ist abgestürzt ({dll}). Hol dir dort den neuesten Treiber und starte den PC danach neu.", [], null, seite);
-            foreach (var (muster, programm) in new[] { ("rtsshooks", "RivaTuner oder MSI Afterburner"), ("gameoverlayrenderer", "das Steam-Overlay"), ("discordhook", "das Discord-Overlay"), ("graphics-hook", "OBS"), ("nvspcap", "die Aufnahme von NVIDIA") })
-                if (klein.Contains(muster)) return new(Ursache.Programm, $"Ein anderes Programm hat sich in Minecraft eingehängt und es abstürzen lassen: {programm} ({dll}). Schalte es aus und starte noch einmal.", []);
+                if (Regex.IsMatch(klein, muster)) return new(Ursache.Treiber, Üf($"Der Grafiktreiber von {firma} ist abgestürzt ({dll}). Hol dir dort den neuesten Treiber und starte den PC danach neu."), [], null, seite);
+            foreach (var (muster, programm) in new[] { ("rtsshooks", Ü("RivaTuner oder MSI Afterburner")), ("gameoverlayrenderer", Ü("das Steam-Overlay")), ("discordhook", Ü("das Discord-Overlay")), ("graphics-hook", "OBS"), ("nvspcap", Ü("die Aufnahme von NVIDIA")) })
+                if (klein.Contains(muster)) return new(Ursache.Programm, Üf($"Ein anderes Programm hat sich in Minecraft eingehängt und es abstürzen lassen: {programm} ({dll}). Schalte es aus und starte noch einmal."), []);
         }
 
         // Fabric: Mods, die nicht zusammenpassen
         foreach (var m in Regex.Matches(text, @"^\s*- Mod (?:'(?<wn>[^'\n]+)' \((?<w>[^)\n]+)\)|(?<w>[\w-]+))(?: \S+)? (?<was>requires|is incompatible with|breaks|conflicts with) (?<v>.+?) of (?:mod )?(?:'(?<dn>[^'\n]+)' \((?<d>[^)\n]+)\)|(?<d>[\w-]+)), (?<rest>.+)$", Zeilen).OrderBy(m => m.Groups["rest"].Value.Contains("missing") ? 0 : 1)) // was fehlt, lässt sich am leichtesten beheben
         {
             string w = m.Groups["w"].Value, d = m.Groups["d"].Value, wn = m.Groups["wn"] is { Success: true } a ? a.Value : Nenne(w), dn = m.Groups["dn"] is { Success: true } b ? b.Value : Nenne(d), rest = m.Groups["rest"].Value;
-            if (m.Groups["was"].Value != "requires") return new(Ursache.Streit, $"„{wn}“ und „{dn}“ vertragen sich nicht. Schalte einen von beiden aus.", Liste(w, d));
+            if (m.Groups["was"].Value != "requires") return new(Ursache.Streit, Üf($"„{wn}“ und „{dn}“ vertragen sich nicht. Schalte einen von beiden aus."), Liste(w, d));
             if (rest.Contains("missing")) return Fehlend(w, wn, d);
             return Falsch(w, wn, d, dn);
         }
@@ -61,13 +61,13 @@ static class Deuter
         if (Regex.Match(text, @"MissingModsException: Mod (\S+) \(.*?\) requires \[?([\w-]+)") is { Success: true } h) return Braucht(h.Groups[1].Value, h.Groups[2].Value, Mit(h.Groups[2].Value) == null);
 
         Befund Braucht(string w, string d, bool fehlt) => fehlt ? Fehlend(w, Nenne(w), d) : Falsch(w, Nenne(w), d, Nenne(d));
-        Befund Fehlend(string w, string wn, string d) => d is "minecraft" or "java" ? Falsch(w, wn, d, d) : new(Ursache.Fehlt, $"„{wn}“ braucht den Mod „{d}“, und der ist nicht installiert.", Liste(w), d);
+        Befund Fehlend(string w, string wn, string d) => d is "minecraft" or "java" ? Falsch(w, wn, d, d) : new(Ursache.Fehlt, Üf($"„{wn}“ braucht den Mod „{d}“, und der ist nicht installiert."), Liste(w), d);
         Befund Falsch(string w, string wn, string d, string dn) => d switch
         {
-            "minecraft" => new(Ursache.Fassung, $"„{wn}“ ist für eine andere Minecraft-Version gemacht. Schalte den Mod aus oder nimm eine passende Fassung.", Liste(w)),
-            "java" => new(Ursache.Fassung, $"„{wn}“ braucht ein anderes Java, als diese Minecraft-Version benutzt. Meist ist der Mod für eine andere Version gemacht.", Liste(w)),
-            "fabricloader" or "fabric-loader" or "forge" or "neoforge" => new(Ursache.Lader, $"„{wn}“ braucht eine andere Fassung des Mod-Loaders.", Liste(w)),
-            _ => new(Ursache.Fassung, $"„{wn}“ passt nicht zu dieser Fassung von „{dn}“. Aktualisiere beide auf der Profilseite oder schalte „{wn}“ aus.", Liste(w)),
+            "minecraft" => new(Ursache.Fassung, Üf($"„{wn}“ ist für eine andere Minecraft-Version gemacht. Schalte den Mod aus oder nimm eine passende Fassung."), Liste(w)),
+            "java" => new(Ursache.Fassung, Üf($"„{wn}“ braucht ein anderes Java, als diese Minecraft-Version benutzt. Meist ist der Mod für eine andere Version gemacht."), Liste(w)),
+            "fabricloader" or "fabric-loader" or "forge" or "neoforge" => new(Ursache.Lader, Üf($"„{wn}“ braucht eine andere Fassung des Mod-Loaders."), Liste(w)),
+            _ => new(Ursache.Fassung, Üf($"„{wn}“ passt nicht zu dieser Fassung von „{dn}“. Aktualisiere beide auf der Profilseite oder schalte „{wn}“ aus."), Liste(w)),
         };
 
         // Ein Mod ist schon beim Laden gescheitert
@@ -75,7 +75,7 @@ static class Deuter
             if (Regex.Match(text, muster) is { Success: true } l && Mit(l.Groups[1].Value) is { } schuld) return Mod(schuld);
         foreach (var z in text.Split('\n').Where(z => Regex.IsMatch(z, @"Mixin apply .*failed|MixinApplyError|InvalidInjectionException|InvalidMixinException|InjectionError|MixinPreProcessorException")))
             if ((Regex.Match(z, @"(?:from|for) mod ([\w-]+)") is { Success: true } v && Mit(v.Groups[1].Value) is { } mm ? mm : Regex.Match(z, @"([\w.-]+\.json):") is { Success: true } j ? Einer(wer(j.Groups[1].Value)) : null) is { } schuld)
-                return Mod(schuld, " Er passt nicht zu dieser Version oder zu einem anderen Mod.");
+                return Mod(schuld, Ü(" Er passt nicht zu dieser Version oder zu einem anderen Mod."));
         if (Regex.Match(text, @"UnsupportedClassVersionError: ([\w/$]+) has been compiled") is { Success: true } k && Einer(wer(k.Groups[1].Value + ".class")) is { } neuer) return Falsch(neuer.Ids.FirstOrDefault() ?? "", neuer.Name, "java", "Java") with { Schuld = [neuer] };
         if (Regex.Match(bericht, @"Suspected Mods?:(?<a>[^\n]*(?:\n\t\t[^\n]*)*)") is { Success: true } s && Liste([.. Regex.Matches(s.Groups["a"].Value, @"\(([\w-]+)\)").Select(x => x.Groups[1].Value)]).Where(t => !Gerüst(t)).ToList() is [var einziger]) return Mod(einziger);
 
@@ -98,10 +98,10 @@ static class Deuter
             }
         }
         var satz = kopf != "" ? Fehlerzeilen(kopf).FirstOrDefault("") : Fehlerzeilen(log).LastOrDefault("");
-        return new(Ursache.Unklar, "Flint hat die Ursache nicht erkannt." + (kopf == "" && jvm != "" ? " Java selbst ist abgestürzt." : satz == "" ? "" : kopf != "" ? $" Im Bericht steht: {satz}" : $" Zuletzt steht im Protokoll: {satz}"), []);
+        return new(Ursache.Unklar, Ü("Flint hat die Ursache nicht erkannt.") + (kopf == "" && jvm != "" ? Ü(" Java selbst ist abgestürzt.") : satz == "" ? "" : kopf != "" ? Üf($" Im Bericht steht: {satz}") : Üf($" Zuletzt steht im Protokoll: {satz}")), []);
 
         static ModDatei? Einer(List<ModDatei> alle) => alle is [var t] ? t : null;
-        static Befund Selbst() => new(Ursache.Flint, "Der Fehler steckt wohl in Flint selbst. Kopiere den Bericht und gib uns Bescheid. Bis dahin hilft es, Flint in diesem Profil auszuschalten.", []);
+        static Befund Selbst() => new(Ursache.Flint, Ü("Der Fehler steckt wohl in Flint selbst. Kopiere den Bericht und gib uns Bescheid. Bis dahin hilft es, Flint in diesem Profil auszuschalten."), []);
         static bool Gerüst(ModDatei t) => t.Ids.Any(i => i is "fabric-api" or "fabric" or "legacy-fabric-api" or "forge" or "neoforge" or "mixinbooter" or "unimixins"); // durch sie läuft jeder Aufruf
     }
 
@@ -181,6 +181,6 @@ public sealed partial class Core
         var neu = Mods(p.Id).Where(m => !vorher.Contains(m.Key)).ToList();
         if (neu.Any(Hat)) return hinweis;
         foreach (var m in neu) await RemoveMod(p, m, log);
-        throw new IOException($"Der Mod von Modrinth ist nicht der gesuchte „{id}“.");
+        throw new IOException(Üf($"Der Mod von Modrinth ist nicht der gesuchte „{id}“."));
     }
 }

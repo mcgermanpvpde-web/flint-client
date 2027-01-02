@@ -29,6 +29,9 @@ final class Lwjgl2 extends Platform {
     @Override void ints(int pname, IntBuffer out) { GL11.glGetInteger(pname, out); }
     @Override void floats(int pname, java.nio.FloatBuffer out) { GL11.glGetFloat(pname, out); }
 
+    @Override String paste() { return org.lwjgl.Sys.getClipboard(); }
+    @Override void copy(String s) { java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(s), null); }
+
     @Override boolean event(Object event, int kind) {
         char c = kind == 1 ? Keyboard.getEventCharacter() : 0;
         if (kind == 1) return o.key(glfw(Keyboard.getEventKey()), !Keyboard.getEventKeyState() ? 0 : Keyboard.isRepeatEvent() ? 2 : 1, c >= 32 && c < 256 && c != 127 ? c : 0);

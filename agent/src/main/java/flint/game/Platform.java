@@ -18,6 +18,10 @@ abstract class Platform {
     abstract void ints(int pname, IntBuffer out);
     abstract void floats(int pname, java.nio.FloatBuffer out);
 
+    /** Zwischenablage. null = geht hier nicht oder es steht kein Text darin */
+    abstract String paste();
+    abstract void copy(String s);
+
     Object wrap(String setter, Object callback) { return callback; }
 
     boolean event(Object event, int kind) { return false; }

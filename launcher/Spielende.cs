@@ -53,6 +53,8 @@ public partial class Hauptfenster
 {
     bool Schließt => Lies("schliessen.txt") != "aus";
 
+    void EintragGewählt(object s, RoutedEventArgs e) { if (IsLoaded) Schreibe("serverliste.txt", EintragAn.IsChecked == true ? "an" : "aus"); }
+
     void SchließtGewählt(object s, RoutedEventArgs e) { if (IsLoaded) Schreibe("schliessen.txt", SchließtAn.IsChecked == true ? "an" : "aus"); }
 
     /// <summary>Wer das Fenster beim Spielen von Hand schließt, bekommt denselben Rest.</summary>
@@ -96,7 +98,7 @@ public partial class Hauptfenster
             await core.WarteAufFenster(spiel, p, konto); // Java schreibt bei einem Absturz den ganzen Startbefehl auf, samt Schlüssel
             Absturz? absturz;
             try { absturz = await Task.Run(() => core.Untersuche(p, spiel.Id, seit, !da || DateTime.Now - seit < TimeSpan.FromSeconds(30))); }
-            catch (Exception e) { absturz = new(new(Ursache.Unklar, "Flint konnte den Bericht nicht auswerten: " + e.Message, []), null, ""); } // lieber eine dürftige Hilfe als gar keine
+            catch (Exception e) { absturz = new(new(Ursache.Unklar, Ü("Flint konnte den Bericht nicht auswerten: ") + e.Message, []), null, ""); } // lieber eine dürftige Hilfe als gar keine
             if (absturz == null) return;
             HoleHervor(); while (beschäftigt) await Task.Delay(300);
             ZeigeAbsturz(p, absturz, konto);
@@ -129,7 +131,7 @@ sealed class Einzeln : IDisposable
             if (EventWaitHandle.TryOpenExisting(name + "-Zeig", out var z)) { using (z) { AllowSetForegroundWindow(-1); z.Set(); } return true; }
             try { if (mutex.WaitOne(250)) { mutex.ReleaseMutex(); return false; } } catch (AbandonedMutexException) { mutex.ReleaseMutex(); return false; }
         }
-        MessageBox.Show("Flint Client läuft schon.", "Flint Client"); return true; // eine ältere Fassung, die das noch nicht kann
+        MessageBox.Show(Ü("Flint Client läuft schon."), "Flint Client"); return true; // eine ältere Fassung, die das noch nicht kann
     }
 
     /// <summary>Ab jetzt nimmt dieser Flint keinen Ruf mehr an. true: Es kam noch einer.</summary>

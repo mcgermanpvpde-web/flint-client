@@ -53,15 +53,15 @@ static class Program
             if (Core.NoRiskOrt(pfad, "1.12.2") != ziel) wrong.Add((pfad, "NoRisk-Pack", false));
         if (File.Exists(Path.Combine(mc, "raus.txt")) || Directory.Exists(core.InstanceDir("bose"))) wrong.Add(("Modpack", "Reste", false));
         // Serverliste: einmal eintragen, gelöscht bleibt gelöscht, eine beschädigte Datei bleibt, wie sie ist
-        string ServerNach(byte[]? vorher, bool nochmal = false)
+        string ServerNach(byte[]? vorher, bool nochmal = false, bool aus = false)
         {
             var p = new Profil("server-" + Guid.NewGuid().ToString("N"), "S", v with { Date = new(2024, 1, 1) }, Loader.Fabric, "", "stone"); var f = Path.Combine(core.InstanceDir(p.Id), "servers.dat"); Directory.CreateDirectory(core.InstanceDir(p.Id));
             if (vorher != null) File.WriteAllBytes(f, vorher);
-            core.TrageServerEin(p); if (nochmal) { File.Delete(f); core.TrageServerEin(p); }
+            var schalter = Path.Combine(mc, "serverliste.txt"); if (aus) File.WriteAllText(schalter, "aus"); core.TrageServerEin(p); File.Delete(schalter); if (nochmal) { File.Delete(f); core.TrageServerEin(p); }
             return File.Exists(f) ? File.ReadAllBytes(f) is var b && vorher != null && b.AsSpan().SequenceEqual(vorher) ? "gleich" : "" + b.Length : "keine";
         }
-        foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
-        wrong.AddRange(Serverliste.Prüfe().Concat(Server.Prüfe()).Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
+        foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine"), (ServerNach(null, aus: true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
+        wrong.AddRange(Serverliste.Prüfe().Concat(Server.Prüfe()).Concat(Outfit.Prüfe()).Concat(Sprache.Prüfe()).Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
         foreach (var (jahr, schnell, port, soll) in new[] { (2024, true, 0, " | --quickPlayMultiplayer 127.0.0.1"), (2024, true, 9, " | --quickPlayMultiplayer 127.0.0.1:9"), (2015, false, 0, "-Dflint.server=127.0.0.1 | --server 127.0.0.1 --port 25565"), (2021, false, 9, "-Dflint.server=127.0.0.1:9 -Dflint.beitreten=127.0.0.1:9 127.0.0.1 9 | "), (2012, false, 0, " | ") })
             if (Core.NachServer(("127.0.0.1", port), schnell, new("s", "S", v with { Date = new(jahr, 1, 1) }, Loader.Fabric, "", "stone")) is var n && $"{string.Join(' ', n.Java)} | {string.Join(' ', n.Spiel)}" is var ist && ist != soll) wrong.Add((ist, "Beitreten", false));
         wrong.AddRange(core.PrüfeUpdates(v).Select(f => (f, "", false)));
@@ -132,6 +132,7 @@ static class Program
         void Nochmal() { var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!); foreach (var a in args) start.ArgumentList.Add(a); System.Diagnostics.Process.Start(start); }
         using var einzeln = new Einzeln(data == Data ? "FlintClient" : "FlintClient-Test-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(data).ToLowerInvariant())))[..12]);
         if (!einzeln.Erster) { if (!einzeln.Rufe()) { einzeln.Dispose(); Nochmal(); } return 0; }
+        Sprache.Lade(data);
         var app = new Application();
         app.DispatcherUnhandledException += (_, e) => { MessageBox.Show(e.Exception.Message, "Flint Client", MessageBoxButton.OK, MessageBoxImage.Error); e.Handled = true; };
         var fenster = new Hauptfenster(core, data); einzeln.Horche(fenster);

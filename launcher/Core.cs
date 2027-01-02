@@ -74,9 +74,9 @@ public sealed partial class Core(string mc, string data)
     {
         var (v, loader) = (p.V, p.Loader); var dir = InstanceDir(p.Id);
         Directory.CreateDirectory(Path.Combine(dir, "mods"));
-        log.Report($"Hole {(loader == Loader.Vanilla ? "Einstellungen" : loader)} für {v.Id} …");
+        log.Report(Üf($"Hole {(loader == Loader.Vanilla ? Ü("Einstellungen") : loader)} für {v.Id} …"));
         var profile = await InstallLoader(p, log);
-        log.Report("Suche passende Mods …");
+        log.Report(Ü("Suche passende Mods …"));
         var hint = await InstallMods(p, log, wechsel);
         await Abschluss(p, profile, ramGb);
         return hint;
@@ -105,7 +105,7 @@ public sealed partial class Core(string mc, string data)
         await WriteProfile(p, ramGb);
     }
 
-    static string SafeName(string n, string endung = ".jar") => Path.GetFileName(n) is { Length: > 0 } s && s == n && s.EndsWith(endung, StringComparison.OrdinalIgnoreCase) ? s : throw new InvalidDataException("Ungültiger Dateiname: " + n);
+    static string SafeName(string n, string endung = ".jar") => Path.GetFileName(n) is { Length: > 0 } s && s == n && s.EndsWith(endung, StringComparison.OrdinalIgnoreCase) ? s : throw new InvalidDataException(Ü("Ungültiger Dateiname: ") + n);
 
     // Schnelle Startwerte. Minecraft ignoriert Schlüssel, die eine Version nicht kennt. useVbo bringt 1.8.9 auf einer Intel-GPU von 26 auf 204 FPS.
     const string Options = "useVbo:true\nrenderDistance:10\nsimulationDistance:6\nmaxFps:260\nfpsLimit:0\nenableVsync:false\ngraphicsMode:0\nfancyGraphics:false\nrenderClouds:\"false\"\nparticles:1\nentityShadows:false\nbiomeBlendRadius:1\nentityDistanceScaling:0.75\n";
@@ -168,7 +168,7 @@ public sealed partial class Core(string mc, string data)
         var all = Json(ForgeFiles + "/maven-metadata.json");
         var promos = (await Json(ForgeFiles + "/promotions_slim.json"))["promos"]!;
         var build = fest != "" ? fest : (string)(promos[id + "-recommended"] ?? promos[id + "-latest"])!;
-        var full = (await all)[id]!.AsArray().Select(x => (string)x!).LastOrDefault(x => x == $"{id}-{build}" || x.StartsWith($"{id}-{build}-")) ?? throw new IOException($"Forge {build} für {id} gibt es nicht."); // manche tragen die Minecraft-Version noch einmal hinten
+        var full = (await all)[id]!.AsArray().Select(x => (string)x!).LastOrDefault(x => x == $"{id}-{build}" || x.StartsWith($"{id}-{build}-")) ?? throw new IOException(Üf($"Forge {build} für {id} gibt es nicht.")); // manche tragen die Minecraft-Version noch einmal hinten
         return $"{ForgeMaven}/{full}/forge-{full}-installer.jar";
     }
 
@@ -183,7 +183,7 @@ public sealed partial class Core(string mc, string data)
     async Task RunInstaller(byte[] jar, IProgress<string> log)
     {
         var java = await Java(Installer, log);
-        log.Report("Der Installer richtet den Mod-Loader ein, das dauert etwa eine Minute …");
+        log.Report(Ü("Der Installer richtet den Mod-Loader ein, das dauert etwa eine Minute …"));
         var temp = Directory.CreateTempSubdirectory("flint").FullName;
         var profiles = Path.Combine(mc, "launcher_profiles.json");
         var before = File.Exists(profiles) ? await File.ReadAllTextAsync(profiles) : "{\"profiles\":{},\"settings\":{},\"version\":3}";
@@ -197,7 +197,7 @@ public sealed partial class Core(string mc, string data)
             using var p = Process.Start(start)!;
             var output = p.StandardOutput.ReadToEndAsync(); var error = p.StandardError.ReadToEndAsync();
             await p.WaitForExitAsync();
-            if (p.ExitCode != 0) throw new IOException("Der Installer des Mod-Loaders ist gescheitert: " + string.Join(" ", ((await error) + (await output)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(3)));
+            if (p.ExitCode != 0) throw new IOException(Ü("Der Installer des Mod-Loaders ist gescheitert: ") + string.Join(" ", ((await error) + (await output)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(3)));
         }
         finally { WriteAtomic(profiles, before); Directory.Delete(temp, true); }
     }
@@ -250,7 +250,7 @@ public sealed partial class Core(string mc, string data)
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
         if (Mods(p.Id).Any(m => m.Source == Source.NoRisk)) Directory.CreateDirectory(Path.Combine(InstanceDir(p.Id), "mods", ".index")); // daran erkennt NRC Mini, dass ein Launcher seine Datei verwaltet, und meldet keine Updates mehr
-        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} " : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
+        return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} {(Englisch ? "-Dflint.sprache=en " : "")}" : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
     }
 
     /// <summary>Trägt das Profil ein und macht es zum zuletzt benutzten, damit der Launcher es vorauswählt.</summary>
@@ -291,7 +291,7 @@ public sealed partial class Core(string mc, string data)
     {
         if (path.All(c => c > ' ' && c < 127)) return path;
         var b = new StringBuilder(260);
-        return GetShortPathName(path, b, b.Capacity) > 0 && !b.ToString().Contains(' ') ? b.ToString() : throw new IOException($"Der Ordner „{path}“ enthält Leerzeichen oder Umlaute, mit denen Java-Argumente nicht umgehen können.");
+        return GetShortPathName(path, b, b.Capacity) > 0 && !b.ToString().Contains(' ') ? b.ToString() : throw new IOException(Üf($"Der Ordner „{path}“ enthält Leerzeichen oder Umlaute, mit denen Java-Argumente nicht umgehen können."));
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetShortPathName(string path, StringBuilder buffer, int size);
@@ -330,7 +330,7 @@ public sealed partial class Core(string mc, string data)
         var temp = Path.Combine(data, "texturen.jar");
         Directory.CreateDirectory(data);
         await Download((string)client["url"]!, temp, (string)client["sha1"]!);
-        try { return Unpack(temp) ? dir : throw new IOException("Die neueste Minecraft-Version hat ihre Texturen umbenannt."); } finally { File.Delete(temp); }
+        try { return Unpack(temp) ? dir : throw new IOException(Ü("Die neueste Minecraft-Version hat ihre Texturen umbenannt.")); } finally { File.Delete(temp); }
     }
 
     public (string Id, string Name)? Account() => AppId == "" ? LauncherKonto() : Angemeldet() is { } k ? (k.Id, k.Name) : null;
@@ -351,9 +351,9 @@ public sealed partial class Core(string mc, string data)
     /// <summary>Spieler-ID zu einem Minecraft-Namen, für den Fall, dass noch kein Konto angemeldet ist</summary>
     public async Task<string> FindPlayer(string name)
     {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z0-9_]{2,16}$")) throw new IOException("Ein Minecraft-Name hat 2 bis 16 Buchstaben, Ziffern oder Unterstriche.");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z0-9_]{2,16}$")) throw new IOException(Ü("Ein Minecraft-Name hat 2 bis 16 Buchstaben, Ziffern oder Unterstriche."));
         try { return (string)(await Json("https://api.mojang.com/users/profiles/minecraft/" + name))["id"]!; }
-        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { throw new IOException($"Den Namen „{name}“ kennt Mojang nicht."); }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { throw new IOException(Üf($"Den Namen „{name}“ kennt Mojang nicht.")); }
     }
 
     /// <summary>Holt den Skin eines Spielers von Mojang nach skin.png. skin-schmal gibt es nur bei Skins mit schmalen Armen.</summary>
@@ -384,7 +384,7 @@ public sealed partial class Core(string mc, string data)
             try
             {
                 using var a = await Hole(url); var b = await a.Content.ReadAsByteArrayAsync();
-                if (sha1 != "" && Hash(b) != sha1) throw new InvalidDataException("Prüfsumme falsch: " + url);
+                if (sha1 != "" && Hash(b) != sha1) throw new InvalidDataException(Ü("Prüfsumme falsch: ") + url);
                 File.WriteAllBytes(file + ".tmp", b);
                 File.Move(file + ".tmp", file, true);
                 return;

@@ -20,10 +20,10 @@ public sealed partial class Core
     /// <summary>Neueste Fassung eines Modpacks als neues Profil. Liefert dazu einen Hinweis, falls etwas von Hand zu laden ist.</summary>
     public async Task<(Profil, string)> InstallPack(Hit h, List<McVersion> versionen, int ramGb, IProgress<string> log)
     {
-        log.Report($"Suche {h.Title} …");
+        log.Report(Üf($"Suche {h.Title} …"));
         Mod datei;
-        if (h.Source == Source.Modrinth) datei = (await Json($"{Modrinth}/project/{h.Project}/version?include_changelog=false")).AsArray().OrderBy(v => (string)v!["version_type"]! == "release" ? 0 : 1).Select(v => FromModrinth(v!)).FirstOrDefault() ?? throw new IOException("Dieses Modpack hat noch keine Datei.");
-        else datei = (await Curse($"/v1/mods/{h.Project}/files?pageSize=50"))["data"]!.AsArray().Select(f => f!).Where(f => (bool?)f["isServerPack"] != true).OrderByDescending(f => (DateTime)f["fileDate"]!).OrderBy(f => (int)f["releaseType"]! == 1 ? 0 : 1).Select(f => FromCurse(f, h.Project)).FirstOrDefault() ?? throw new IOException("Dieses Modpack hat noch keine Datei.");
+        if (h.Source == Source.Modrinth) datei = (await Json($"{Modrinth}/project/{h.Project}/version?include_changelog=false")).AsArray().OrderBy(v => (string)v!["version_type"]! == "release" ? 0 : 1).Select(v => FromModrinth(v!)).FirstOrDefault() ?? throw new IOException(Ü("Dieses Modpack hat noch keine Datei."));
+        else datei = (await Curse($"/v1/mods/{h.Project}/files?pageSize=50"))["data"]!.AsArray().Select(f => f!).Where(f => (bool?)f["isServerPack"] != true).OrderByDescending(f => (DateTime)f["fileDate"]!).OrderBy(f => (int)f["releaseType"]! == 1 ? 0 : 1).Select(f => FromCurse(f, h.Project)).FirstOrDefault() ?? throw new IOException(Ü("Dieses Modpack hat noch keine Datei."));
         foreach (var rest in Directory.Exists(data) ? Directory.GetFiles(data, "paket-*.tmp") : []) File.Delete(rest); // von einem Abbruch mittendrin
         var temp = Path.Combine(data, "paket-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
@@ -45,9 +45,9 @@ public sealed partial class Core
         using (var von = await a.Content.ReadAsStreamAsync()) using (var nach = File.Create(file))
         {
             var b = new byte[1 << 17]; long da = 0, gemeldet = 0;
-            for (int n; (n = await von.ReadAsync(b)) > 0;) { await nach.WriteAsync(b.AsMemory(0, n)); da += n; if (da - gemeldet > 2_000_000) { gemeldet = da; log.Report($"Lade {name}: {da >> 20}" + (a.Content.Headers.ContentLength is { } ganz ? $" von {ganz >> 20} MB" : " MB")); } }
+            for (int n; (n = await von.ReadAsync(b)) > 0;) { await nach.WriteAsync(b.AsMemory(0, n)); da += n; if (da - gemeldet > 2_000_000) { gemeldet = da; log.Report(Üf($"Lade {name}: {da >> 20}") + (a.Content.Headers.ContentLength is { } ganz ? Üf($" von {ganz >> 20} MB") : " MB")); } }
         }
-        if (!await Stimmt(file, hash)) throw new InvalidDataException("Der Download ist beschädigt angekommen, bitte versuche es noch einmal.");
+        if (!await Stimmt(file, hash)) throw new InvalidDataException(Ü("Der Download ist beschädigt angekommen, bitte versuche es noch einmal."));
     }
 
     /// <summary>GitHub nennt SHA-256, alle anderen SHA-1.</summary>
@@ -65,19 +65,19 @@ public sealed partial class Core
     public async Task<(Profil, string)> InstallFile(string datei, string? name, List<McVersion> versionen, int ramGb, IProgress<string> log)
     {
         ZipArchive zip;
-        try { zip = ZipFile.OpenRead(datei); } catch (InvalidDataException) { throw new IOException("Diese Datei ist kein Modpack."); }
+        try { zip = ZipFile.OpenRead(datei); } catch (InvalidDataException) { throw new IOException(Ü("Diese Datei ist kein Modpack.")); }
         using var _ = zip;
-        var teile = new List<Teil>(); var fehlt = new List<string>(); string[] eigenes; string version, titel, lv, nachricht = "", warum = "Die Autoren erlauben das nur über die CurseForge-Seite."; Loader loader; Func<string, string?> ort = pfad => pfad;
+        var teile = new List<Teil>(); var fehlt = new List<string>(); string[] eigenes; string version, titel, lv, nachricht = "", warum = Ü("Die Autoren erlauben das nur über die CurseForge-Seite."); Loader loader; Func<string, string?> ort = pfad => pfad;
         if (zip.GetEntry("modrinth.index.json") != null)
         {
             var i = Read(zip, "modrinth.index.json"); var braucht = i["dependencies"]!.AsObject();
-            if (braucht.ContainsKey("quilt-loader")) throw new IOException("Dieses Modpack braucht Quilt, das unterstützt Flint nicht.");
+            if (braucht.ContainsKey("quilt-loader")) throw new IOException(Ü("Dieses Modpack braucht Quilt, das unterstützt Flint nicht."));
             version = (string)braucht["minecraft"]!; titel = (string?)i["name"] ?? "Modpack"; eigenes = ["overrides/", "client-overrides/"];
             (loader, lv) = braucht.Select(b => (b.Key switch { "fabric-loader" => Loader.Fabric, "forge" => Loader.Forge, "neoforge" => Loader.NeoForge, _ => Loader.Vanilla }, (string)b.Value!)).FirstOrDefault(b => b.Item1 != Loader.Vanilla, (Loader.Vanilla, ""));
             foreach (var f in i["files"]!.AsArray().Where(f => (string?)f!["env"]?["client"] != "unsupported"))
             {
                 string pfad = (string)f!["path"]!, url = (string)f["downloads"]![0]!, sha1 = (string)f["hashes"]!["sha1"]!;
-                if (new Uri(url) is not { Scheme: "https", Host: "cdn.modrinth.com" or "github.com" or "raw.githubusercontent.com" or "gitlab.com" }) throw new InvalidDataException("Unerwartete Download-Adresse: " + url); // mehr erlaubt das Format nicht
+                if (new Uri(url) is not { Scheme: "https", Host: "cdn.modrinth.com" or "github.com" or "raw.githubusercontent.com" or "gitlab.com" }) throw new InvalidDataException(Ü("Unerwartete Download-Adresse: ") + url); // mehr erlaubt das Format nicht
                 teile.Add(new(pfad, url, sha1, Regex.Match(url, @"^https://cdn\.modrinth\.com/data/([^/]+)/versions/([^/]+)/") is { Success: true } m && Regex.IsMatch(pfad, @"^mods/[^/]+\.jar$") ? new Mod(Source.Modrinth, m.Groups[1].Value, m.Groups[2].Value, Path.GetFileName(pfad), url, sha1, false) : null));
             }
         }
@@ -105,7 +105,7 @@ public sealed partial class Core
         }
         else if (zip.GetEntry("profile.json") != null && Read(zip, "profile.json") is var n && n["game_version"] != null)
         {
-            version = (string)n["game_version"]!; titel = (string?)n["name"] ?? "NoRisk-Pack"; eigenes = ["overrides/"]; warum = "Flint kann sie nicht selbst holen.";
+            version = (string)n["game_version"]!; titel = (string?)n["name"] ?? "NoRisk-Pack"; eigenes = ["overrides/"]; warum = Ü("Flint kann sie nicht selbst holen.");
             var s = n["settings"]; var lader = (string?)n["loader"] ?? "vanilla"; var fest = (bool?)s?["use_overwrite_loader_version"] == true ? (string?)s["overwrite_loader_version"] : null;
             loader = lader == "vanilla" ? Loader.Vanilla : Lader(lader).Item1; lv = (fest ?? (string?)n["loader_version"] ?? "").Replace("(stable)", "").Trim();
             var dabei = zip.Entries.Select(e => NoRiskOrt(e.FullName.StartsWith("overrides/") ? e.FullName["overrides/".Length..] : "", version)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase); var aus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -122,9 +122,9 @@ public sealed partial class Core
             }
             teile = [.. teile.DistinctBy(t => t.Pfad.ToLowerInvariant())];
             ort = pfad => NoRiskOrt(pfad, version) is { } z ? aus.Contains(z) ? z + Aus : z : null;
-            if (n["selected_norisk_pack_id"] != null) nachricht = "Deine Mods sind da. Der NoRisk Client selbst steckt nicht in der Datei.";
+            if (n["selected_norisk_pack_id"] != null) nachricht = Ü("Deine Mods sind da. Der NoRisk Client selbst steckt nicht in der Datei.");
         }
-        else throw new IOException("Diese Datei ist kein Modpack. Flint kennt .mrpack von Modrinth, .noriskpack von NoRisk, .zip von CurseForge und Exporte von Prism und MultiMC.");
+        else throw new IOException(Ü("Diese Datei ist kein Modpack. Flint kennt .mrpack von Modrinth, .noriskpack von NoRisk, .zip von CurseForge und Exporte von Prism und MultiMC."));
 
         var p = await Aufnehmen(name ?? titel, version, loader, lv, "Modpacks", versionen, ramGb, log, async dir =>
         {
@@ -132,16 +132,16 @@ public sealed partial class Core
             string Ziel(string pfad)
             {
                 var z = Path.GetFullPath(Path.Combine(dir, pfad));
-                if (!z.StartsWith(Path.GetFullPath(dir) + Path.DirectorySeparatorChar)) throw new InvalidDataException("Unerlaubter Pfad im Modpack: " + pfad);
+                if (!z.StartsWith(Path.GetFullPath(dir) + Path.DirectorySeparatorChar)) throw new InvalidDataException(Ü("Unerlaubter Pfad im Modpack: ") + pfad);
                 Directory.CreateDirectory(Path.GetDirectoryName(z)!);
                 return z;
             }
-            await Parallel.ForEachAsync(teile, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (t, _) => { await Download(t.Url, Ziel(t.Pfad), t.Sha1); log.Report($"Lade Datei {Interlocked.Increment(ref n)} von {teile.Count} …"); });
-            log.Report("Packe das Modpack aus …");
+            await Parallel.ForEachAsync(teile, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (t, _) => { await Download(t.Url, Ziel(t.Pfad), t.Sha1); log.Report(Üf($"Lade Datei {Interlocked.Increment(ref n)} von {teile.Count} …")); });
+            log.Report(Ü("Packe das Modpack aus …"));
             await Task.Run(() => { foreach (var vor in eigenes) foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith(vor) && e.Name != "" && !e.Name.StartsWith("flint-"))) if (ort(e.FullName[vor.Length..]) is { } wohin) e.ExtractToFile(Ziel(wohin), true); });
             return [.. teile.Select(t => t.Mod).OfType<Mod>()];
         });
-        return (p, fehlt.Count == 0 ? nachricht : $"Von Hand laden musst du noch: {string.Join(", ", fehlt)}. {warum} Lege die Dateien über „Ordner“ zu den Mods.");
+        return (p, fehlt.Count == 0 ? nachricht : Üf($"Von Hand laden musst du noch: {string.Join(", ", fehlt)}. {warum} Lege die Dateien über „Ordner“ zu den Mods."));
     }
 
     /// <summary>Wohin eine Datei aus einem .noriskpack gehört, null = weglassen. Der NoRisk Launcher sammelt unter „mods“ je Version einen Ordner mit geladenen Dateien, oft Hunderte Megabyte und von anderen Versionen. Was davon zum Profil gehört, steht in profile.json.</summary>
@@ -155,14 +155,14 @@ public sealed partial class Core
     /// <summary>Gemeinsamer Rahmen für alles, was von außen kommt. Klappt etwas nicht, bleibt nichts Halbes liegen.</summary>
     async Task<Profil> Aufnehmen(string name, string version, Loader loader, string lv, string gruppe, List<McVersion> versionen, int ramGb, IProgress<string> log, Func<string, Task<List<Mod>>> fülle)
     {
-        var v = versionen.Find(x => x.Id == version) ?? throw new IOException($"Minecraft {version} gibt es bei Mojang nicht.");
+        var v = versionen.Find(x => x.Id == version) ?? throw new IOException(Üf($"Minecraft {version} gibt es bei Mojang nicht."));
         if (loader == Loader.Fabric && !v.Loaders.Contains(Loader.Fabric) && v.Loaders.Contains(Loader.LegacyFabric)) loader = Loader.LegacyFabric;
         name = name.Trim() is { Length: > 40 } lang ? lang[..40].Trim() : name.Trim();
         var p = new Profil(NeueId(name), name, v, loader, gruppe, Blöcke[Random.Shared.Next(Blöcke.Length)], loader == Loader.Vanilla ? "" : lv, Paket: true); var dir = InstanceDir(p.Id);
         try
         {
             Directory.CreateDirectory(Path.Combine(dir, "mods"));
-            log.Report($"Hole {(loader == Loader.Vanilla ? "Minecraft" : loader)} für {v.Id} …");
+            log.Report(Üf($"Hole {(loader == Loader.Vanilla ? "Minecraft" : loader)} für {v.Id} …"));
             var start = await InstallLoader(p, log);
             var mods = await fülle(dir);
             WriteAtomic(ModList(p.Id), JsonSerializer.Serialize(mods.DistinctBy(m => m.Key), Pretty));
@@ -190,7 +190,7 @@ public sealed partial class Core
                 if (File.Exists(mmc))
                 {
                     var (version, loader, lv) = Komponenten(JsonNode.Parse(File.ReadAllText(mmc))!); var spiel = new[] { ".minecraft", "minecraft" }.Select(n => Path.Combine(d, n)).FirstOrDefault(Directory.Exists);
-                    if (spiel != null) liste.Add(new((File.Exists(cfg) ? InstanzName(File.ReadAllText(cfg)) : null) ?? Path.GetFileName(d), version, loader, lv, spiel, "Prism oder MultiMC"));
+                    if (spiel != null) liste.Add(new((File.Exists(cfg) ? InstanzName(File.ReadAllText(cfg)) : null) ?? Path.GetFileName(d), version, loader, lv, spiel, Ü("Prism oder MultiMC")));
                 }
                 else if (File.Exists(curse))
                 {
@@ -209,13 +209,13 @@ public sealed partial class Core
     {
         if (string.IsNullOrEmpty(id)) return (Loader.Vanilla, "");
         var t = id.Split('-');
-        return (t[0].ToLowerInvariant() switch { "forge" => Loader.Forge, "neoforge" => Loader.NeoForge, "fabric" => Loader.Fabric, _ => throw new IOException($"Den Mod-Loader „{t[0]}“ unterstützt Flint nicht.") }, t.Length > 1 ? t[1] : "");
+        return (t[0].ToLowerInvariant() switch { "forge" => Loader.Forge, "neoforge" => Loader.NeoForge, "fabric" => Loader.Fabric, _ => throw new IOException(Üf($"Den Mod-Loader „{t[0]}“ unterstützt Flint nicht.")) }, t.Length > 1 ? t[1] : "");
     }
 
     static (string Version, Loader, string) Komponenten(JsonNode j)
     {
         var teile = j["components"]!.AsArray().ToDictionary(c => (string)c!["uid"]!, c => (string?)c!["version"] ?? "");
-        if (teile.ContainsKey("org.quiltmc.quilt-loader")) throw new IOException("Quilt unterstützt Flint nicht.");
+        if (teile.ContainsKey("org.quiltmc.quilt-loader")) throw new IOException(Ü("Quilt unterstützt Flint nicht."));
         var (loader, lv) = teile.TryGetValue("net.fabricmc.fabric-loader", out var f) ? (Loader.Fabric, f) : teile.TryGetValue("net.neoforged", out var n) ? (Loader.NeoForge, n) : teile.TryGetValue("net.minecraftforge", out var m) ? (Loader.Forge, m) : (Loader.Vanilla, "");
         return (teile["net.minecraft"], loader, lv);
     }

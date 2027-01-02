@@ -90,17 +90,41 @@ final class Wegpunkte {
         if (at == null || welt == null || dim == null) { melde("Hier geht das nicht"); return null; }
         Punkt p = neu(at, false);
         look(true);
-        int n = 1;
-        while (gibt("Punkt " + n)) n++;
-        p.name = "Punkt " + n;
+        p.name = frei();
         int[] zahl = new int[Modules.COLORS.length];
         for (Punkt q : hier()) if (!q.tod && da(q)) zahl[q.rgb]++;
         int best = 1;
         for (int i = 1; i < zahl.length; i++) if (i != TOD && zahl[i] < zahl[best]) best = i;
         p.rgb = best; // die Farbe, die hier am seltensten vorkommt, Rot gehört den Toden
-        alle.add(p); save(); melde(p.name + " gesetzt");
+        alle.add(p); save(); melde(Sprache.roh(p.name + " " + Sprache.t("gesetzt")));
         return p;
     }
+
+    private static final String ZEICHEN = "Flint-Punkt";
+    private static final java.util.regex.Pattern GETEILT = java.util.regex.Pattern.compile(ZEICHEN + " \\[([^\\]]*)\\] (-?\\d{1,8}) (-?\\d{1,8}) (-?\\d{1,8}) ([a-z0-9_:./-]{1,80}) ([0-6])"),
+        ZAHLEN = java.util.regex.Pattern.compile("\\s*(?:[xX][:=]?\\s*)?(-?\\d{1,8})[\\s,;/|]+(?:[yY][:=]?\\s*)?(-?\\d{1,8})[\\s,;/|]+(?:[zZ][:=]?\\s*)?(-?\\d{1,8})\\s*");
+
+    /** Ein Punkt als eine Zeile Text, kurz genug für den Chat. Der Server steht nicht dabei. */
+    static String text(Punkt p) { return ZEICHEN + " [" + name(p).replace('[', '(').replace(']', ')') + "] " + p.x + " " + p.y + " " + p.z + " " + p.dim + " " + p.rgb; }
+
+    /** Der erste geteilte Punkt in einem Text oder drei bloße Zahlen. Er gehört danach in die Welt, in der man steht. null = nichts gefunden */
+    Punkt einfuegen(String s) {
+        if (s == null || s.length() > 10_000 || welt == null || dim == null) return null;
+        java.util.regex.Matcher m = GETEILT.matcher(s); boolean unserer = m.find();
+        if (!unserer && !(m = ZAHLEN.matcher(s)).matches()) return null;
+        int a = unserer ? 2 : 1, x = Integer.parseInt(m.group(a)), y = Integer.parseInt(m.group(a + 1)), z = Integer.parseInt(m.group(a + 2));
+        if (Math.abs(x) > WEITESTE || Math.abs(y) > WEITESTE || Math.abs(z) > WEITESTE) return null;
+        look(true);
+        Punkt p = neu(new double[] {x, y, z}, false);
+        if (unserer) { p.dim = m.group(5); p.rgb = Integer.parseInt(m.group(6)); for (char c : m.group(1).toCharArray()) if (c >= 32 && c < 256 && c != 127 && p.name.length() < NAME) p.name += c; p.name = p.name.trim(); }
+        else p.rgb = 1;
+        if (p.name.isEmpty()) p.name = frei();
+        for (Punkt q : hier()) if (da(q) && !q.tod && q.x == x && q.y == y && q.z == z && q.dim.equals(p.dim) && q.name.equals(p.name)) return q; // schon eingefügt
+        alle.add(p); save();
+        return p;
+    }
+
+    private String frei() { int n = 1; String s = Sprache.t("Punkt") + " "; while (gibt(s + n)) n++; return s + n; }
 
     private boolean gibt(String name) { for (Punkt p : alle) if (da(p) && p.name.equals(name)) return true; return false; }
 
@@ -143,7 +167,7 @@ final class Wegpunkte {
 
     static String ort(String dim) {
         if (dim == null) return "?";
-        switch (dim) { case "overworld": return "Oberwelt"; case "nether": return "Nether"; case "end": return "Ende"; }
+        switch (dim) { case "overworld": return Sprache.t("Oberwelt"); case "nether": return "Nether"; case "end": return Sprache.t("Ende"); }
         String s = dim.substring(dim.indexOf(':') + 1).replace('_', ' ');
         return s.isEmpty() ? dim : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
@@ -153,12 +177,15 @@ final class Wegpunkte {
 
     private static final DateTimeFormatter UHR = DateTimeFormatter.ofPattern("HH:mm"), TAG = DateTimeFormatter.ofPattern("d.M.");
 
+    /** Zum Malen: So bleibt ein eigener Name auch auf Englisch, wie er ist. */
+    static String roh(Punkt p) { return Sprache.roh(name(p)); }
+
     /** "Tod 20:15", an späteren Tagen mit Datum */
     static String name(Punkt p) {
-        if (!p.tod) return p.name.isEmpty() ? "Ohne Namen" : p.name;
+        if (!p.tod) return p.name.isEmpty() ? Sprache.t("Ohne Namen") : p.name;
         if (!p.name.isEmpty()) return p.name;
         ZonedDateTime t = Instant.ofEpochMilli(p.zeit).atZone(ZoneId.systemDefault());
-        return "Tod " + t.format(t.toLocalDate().equals(LocalDate.now()) ? UHR : TAG);
+        return Sprache.t("Tod") + " " + t.format(t.toLocalDate().equals(LocalDate.now()) ? UHR : TAG);
     }
 
     private void melde(String s) { note = s; noteAt = System.currentTimeMillis(); }
@@ -192,7 +219,7 @@ final class Wegpunkte {
             double d = p.dim.equals(dim) ? Math.sqrt(Math.pow(p.x + .5 - at[0], 2) + Math.pow(p.y - at[1], 2) + Math.pow(p.z + .5 - at[2], 2)) : 1e9;
             if (d > 10) p.fort = true; else if (p.fort && d < 2.5) da = p;
         }
-        if (da != null) { String s = name(da); look(true); Punkt q = finde(da); if (q != null) { alle.remove(q); save(); } melde(s + " erreicht"); }
+        if (da != null) { String s = name(da); look(true); Punkt q = finde(da); if (q != null) { alle.remove(q); save(); } melde(Sprache.roh(s + " " + Sprache.t("erreicht"))); }
     }
 
     private void gestorben(double[] at) {
@@ -352,7 +379,7 @@ final class Wegpunkte {
         if (p.tex == null || !key.equals(p.shown) && (n >= p.next || an != (p.shown.split("\n").length == 4))) {
             p.shown = key; p.next = n + 200;
             if (p.tex == null) p.tex = gl.new Tex();
-            p.tex.set(schild(name(p), dist, an ? p.x + " " + p.y + " " + p.z : null, Modules.COLORS[p.rgb]));
+            p.tex.set(schild(roh(p), dist, an ? p.x + " " + p.y + " " + p.z : null, Modules.COLORS[p.rgb]));
         }
         int u = d > 400 && !an && s > 1 ? s - 1 : s, r = 9 * u; // weit weg etwas kleiner
         gl.tint(raute, (float) q[0] - r / 2f, (float) q[1] - r / 2f, r, r, Modules.COLORS[p.rgb], f);

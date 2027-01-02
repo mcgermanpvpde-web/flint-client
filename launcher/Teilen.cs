@@ -7,7 +7,7 @@ namespace FlintClient;
 /// <summary>Wer die Sachen von Flint sieht. Das Spiel liest dieselbe Datei teilen.txt, siehe Leute.java.</summary>
 public sealed class Teilen
 {
-    public static readonly (string Id, string Name)[] Stufen = [("ich", "Nur ich"), ("freunde", "Freunde"), ("alle", "Alle mit Flint")];
+    public static readonly (string Id, string Name)[] Stufen = [("ich", Ü("Nur ich")), ("freunde", Ü("Freunde")), ("alle", Ü("Alle mit Flint"))];
     public Dictionary<string, string> Wer = Stück.Arten.ToDictionary(a => a, _ => "alle");
     public List<string> Freunde = [];
     public bool An = true;

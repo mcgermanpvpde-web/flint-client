@@ -82,7 +82,7 @@ public sealed partial class Core
         if (!ForgeMods.ContainsKey(v.Id) || loader != Loader.Forge) presets = await Resolve(v, loader, presets, [.. own.Select(m => m.Key)]);
         var needed = await Resolve(v, loader, own, [.. presets.Select(m => m.Key)]);
         var hint = await Apply(p, [.. own, .. presets.Select(m => m with { Preset = true }), .. needed], log);
-        return wechsel && own.Where(m => m.Aus).Select(m => m.File).ToList() is { Count: > 0 } ohne ? $"Für {v.Id} mit {loader} gibt es {string.Join(", ", ohne)} nicht. Das bleibt ausgeschaltet." : hint;
+        return wechsel && own.Where(m => m.Aus).Select(m => m.File).ToList() is { Count: > 0 } ohne ? Üf($"Für {v.Id} mit {loader} gibt es {string.Join(", ", ohne)} nicht. Das bleibt ausgeschaltet.") : hint;
     }
 
     /// <summary>Stürzen beim Start ab oder bleiben im Ladebild hängen, ohne dass die Mod-Datei es verrät. Gefunden, indem jede Version einmal gestartet wurde.</summary>
@@ -105,13 +105,13 @@ public sealed partial class Core
     {
         var (key, v, loader) = (p.Id, p.V, p.Loader);
         if (!Installed(key)) await Install(p, ramGb, log);
-        log.Report("Suche die passende Datei …");
-        var m = await Latest(source, project, v, loader, true) ?? throw new IOException($"Für {v.Id} mit {loader} gibt es davon keine Datei.");
+        log.Report(Ü("Suche die passende Datei …"));
+        var m = await Latest(source, project, v, loader, true) ?? throw new IOException(Üf($"Für {v.Id} mit {loader} gibt es davon keine Datei."));
         var old = Mods(key);
-        if (old.FirstOrDefault(o => o.Source == source && m.Conflicts.Contains(o.Project)) is { } c) throw new IOException($"{m.File} verträgt sich laut Autor nicht mit {c.File}. Entferne zuerst diesen Mod.");
+        if (old.FirstOrDefault(o => o.Source == source && m.Conflicts.Contains(o.Project)) is { } c) throw new IOException(Üf($"{m.File} verträgt sich laut Autor nicht mit {c.File}. Entferne zuerst diesen Mod."));
         var all = await Resolve(v, loader, [m], [.. old.Select(o => o.Key)]);
         var hint = await Apply(p, [m, .. old, .. all.Skip(1)], log);
-        if (!Mods(key).Any(k => k.Key == m.Key)) throw new IOException($"{m.File} liegt schon als eigene Datei im Mods-Ordner.");
+        if (!Mods(key).Any(k => k.Key == m.Key)) throw new IOException(Üf($"{m.File} liegt schon als eigene Datei im Mods-Ordner."));
         return hint != "" ? hint : Fehlt(p);
     }
 
@@ -130,7 +130,7 @@ public sealed partial class Core
         var rest = Mods(p.Id).Where(o => o.Key != alt.Key).ToList();
         var dazu = await Resolve(p.V, p.Loader, [neu], [.. rest.Select(o => o.Key)]);
         var hint = await Apply(p, [neu with { Preset = alt.Preset }, .. rest, .. dazu.Skip(1).Select(m => m with { Preset = alt.Preset })], log);
-        return hint != "" || Mods(p.Id).Any(m => m.Id == neu.Id) ? hint : $"{neu.File} verträgt sich nicht mit den anderen Mods, es bleibt bei der alten Fassung.";
+        return hint != "" || Mods(p.Id).Any(m => m.Id == neu.Id) ? hint : Üf($"{neu.File} verträgt sich nicht mit den anderen Mods, es bleibt bei der alten Fassung.");
     }
 
     /// <summary>Ergänzt Pflicht-Abhängigkeiten. Was in have steht, ist schon da und bleibt, wie es ist.</summary>
@@ -171,7 +171,7 @@ public sealed partial class Core
             if (!File.Exists(Now(m)) || Hash(File.ReadAllBytes(Now(m))) != m.Sha1)
             {
                 await Download(url, New(m), m.Sha1);
-                log.Report($"Mod {Interlocked.Increment(ref n)} geladen: {m.File}");
+                log.Report(Üf($"Mod {Interlocked.Increment(ref n)} geladen: {m.File}"));
             }
             using var file = File.OpenRead(File.Exists(New(m)) ? New(m) : Now(m));
             infos[m] = Inspect(file, loader);
@@ -215,14 +215,14 @@ public sealed partial class Core
                                 infos.TryRemove(dep, out _);
                             }
                         }
-                        if (await Drop(m, $"braucht „{id}“ {string.Join(" oder ", ranges)}, das hier nicht dabei ist.")) return true;
+                        if (await Drop(m, Üf($"braucht „{id}“ {string.Join(Ü(" oder "), ranges)}, das hier nicht dabei ist."))) return true;
                     }
                     foreach (var (id, ranges) in infos[m].Breaks)
                     {
                         if (!Versions(id, false).Any(x => Fits(x, ranges, false))) continue;
                         var other = list.FirstOrDefault(o => !o.Aus && infos[o].Ids.Contains(id));
                         var weaker = list.LastOrDefault(x => x.Preset && (x == m || x == other)) ?? m; // vorn in der Liste steht das Wichtige
-                        if (await Drop(weaker, $"verträgt sich nicht mit {(weaker == m ? $"„{id}“" : m.File)}.")) return true;
+                        if (await Drop(weaker, Üf($"verträgt sich nicht mit {(weaker == m ? Üf($"„{id}“") : m.File)}."))) return true;
                     }
                 }
                 return false;
@@ -237,7 +237,7 @@ public sealed partial class Core
                 foreach (var m in old.Where(o => !keep.Any(k => k.Datei.Equals(o.Datei, StringComparison.OrdinalIgnoreCase)))) File.Delete(Now(m));
                 foreach (var m in keep.Where(m => File.Exists(New(m)))) File.Move(New(m), Now(m), true);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IOException("Der Mods-Ordner ist in Benutzung. Schließe zuerst das Spiel.", e); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IOException(Ü("Der Mods-Ordner ist in Benutzung. Schließe zuerst das Spiel."), e); }
             WriteAtomic(ModList(key), JsonSerializer.Serialize(keep, Pretty));
             return hint;
         }
@@ -353,8 +353,8 @@ public sealed partial class Core
 
     static string Adresse(Mod m)
     {
-        if (m.Url == null) throw new IOException($"{m.File} gibt es nur direkt auf der CurseForge-Seite. Lade die Datei dort und lege sie selbst in den Ordner.");
-        return new Uri(m.Url) is var u && (u is { Scheme: "https", Host: "cdn.modrinth.com" or "maven.norisk.gg" } || VonCurse(u)) ? m.Url : throw new InvalidDataException("Unerwartete Download-Adresse: " + m.Url);
+        if (m.Url == null) throw new IOException(Üf($"{m.File} gibt es nur direkt auf der CurseForge-Seite. Lade die Datei dort und lege sie selbst in den Ordner."));
+        return new Uri(m.Url) is var u && (u is { Scheme: "https", Host: "cdn.modrinth.com" or "maven.norisk.gg" } || VonCurse(u)) ? m.Url : throw new InvalidDataException(Ü("Unerwartete Download-Adresse: ") + m.Url);
     }
 
     public async Task<List<Hit>> Search(Source source, string text, McVersion v, Loader loader, int offset, Art art = Art.Mods)
@@ -438,13 +438,13 @@ public sealed partial class Core
 
     async Task<HttpResponseMessage> MitSchlüssel(HttpRequestMessage r, HttpCompletionOption wann = HttpCompletionOption.ResponseContentRead)
     {
-        if (!HasCurseKey) throw new IOException("Für CurseForge fehlt noch der API-Schlüssel.");
+        if (!HasCurseKey) throw new IOException(Ü("Für CurseForge fehlt noch der API-Schlüssel."));
         string key;
         try { key = CurseForge != CurseForgeApi ? "test" : Entschlüssele(KeyFile); }
-        catch (CryptographicException) { throw new IOException("Der gespeicherte CurseForge-Schlüssel ist nicht lesbar. Bitte gib ihn neu ein."); } // anderes Windows-Konto
-        if (!r.Headers.TryAddWithoutValidation("x-api-key", key)) throw new IOException("Der CurseForge-Schlüssel enthält ungültige Zeichen.");
+        catch (CryptographicException) { throw new IOException(Ü("Der gespeicherte CurseForge-Schlüssel ist nicht lesbar. Bitte gib ihn neu ein.")); } // anderes Windows-Konto
+        if (!r.Headers.TryAddWithoutValidation("x-api-key", key)) throw new IOException(Ü("Der CurseForge-Schlüssel enthält ungültige Zeichen."));
         var a = await Http.SendAsync(r, wann);
-        if (a.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new IOException("CurseForge hat den Schlüssel abgelehnt. Bitte gib ihn neu ein.");
+        if (a.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new IOException(Ü("CurseForge hat den Schlüssel abgelehnt. Bitte gib ihn neu ein."));
         return a.EnsureSuccessStatusCode();
     }
 

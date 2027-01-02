@@ -5,7 +5,10 @@ import java.util.List;
 /** Der Reiter Garderobe: links die eigene Figur zum Drehen, rechts alle Stücke einer Art mit Bild. Was es gibt und wie es aussieht, kommt nur aus Kosmetik. */
 final class Kleiderschrank extends Menu.Seite {
     /** Breite der Figurfläche, Kacheln je Zeile mit Breite, Höhe und Abstand */
-    private static final int BREIT = 88, REIHE = 3, KB = 68, KH = 48, LUECKE = 3, BILDB = 60, BILDH = 32, BODEN = 130;
+    private static final int BREIT = 88, REIHE = 3, KB = 68, KH = 48, LUECKE = 3, BILDB = 60, BILDH = 32, FH = Menu.LH - 42, BODEN = 117;
+    /** Die Seite mit den gemerkten Kombinationen, sie zählt wie eine weitere Art */
+    private static final int OUTFITS = Kosmetik.ARTEN.length;
+    private static final String STERN = "...#... ...#... ####### .#####. ..###.. .##.##. .#...#.", PLUS = "....#.... ....#.... ....#.... ....#.... ######### ....#.... ....#.... ....#.... ....#....";
     private static final String KREUZ = "##.....## ###...### .###.###. ..#####.. ...###... ..#####.. .###.###. ###...### ##.....##";
     private final Overlay o;
     private final Kosmetik k;
@@ -22,21 +25,23 @@ final class Kleiderschrank extends Menu.Seite {
     private Gl.Tex[][] klein;
     /** Diese Bilder stimmen noch. Der eigene Umhang kann sich im Launcher ändern, deshalb gelten sie nur, solange das Menü offen ist. */
     private boolean[][] fertig = new boolean[Kosmetik.ARTEN.length][];
+    private final java.util.Map<String, Gl.Tex> ganze = new java.util.HashMap<>();
+    private final java.util.Set<String> frisch = new java.util.HashSet<>();
     private int fein;
     private Figur figur;
 
     Kleiderschrank(Overlay o, Menu menu) { this.o = o; this.menu = menu; k = o.kosmetik; x = Menu.X + Menu.LW - REIHE * (KB + LUECKE) + LUECKE; w = REIHE * (KB + LUECKE) - LUECKE; waehle(0); ziel = 25; }
 
     /** Über den Tieren ist noch Platz für den Namen. */
-    private void waehle(int a) { art = a; ziel = hinten(a) ? 205 : 25; y = Menu.Y + (a == Kosmetik.HAUSTIER ? 41 : 21); h = Menu.Y + Menu.LH - y; menu.oben(); }
+    private void waehle(int a) { art = a; ziel = hinten(a) ? 205 : 25; y = Menu.Y + (a == Kosmetik.HAUSTIER || a == OUTFITS ? 41 : 21); h = Menu.Y + Menu.LH - y; menu.oben(); }
 
     @Override String titel() { return "Garderobe"; }
 
     @Override String zeile() { return o.mods.kosmetik.available.getAsBoolean() ? "Ziehe die Figur mit der Maus, um sie zu drehen" : "Ohne Mod-Loader siehst du das nur hier, nicht im Spiel"; }
 
-    @Override String tipp() { return name.an ? "Enter übernimmt, Esc verwirft" : "Skin und eigene Umhänge wählst du im Launcher"; }
+    @Override String tipp() { return name.an ? "Enter übernimmt, Esc verwirft" : art == OUTFITS ? "Ein Klick zieht das ganze Outfit an" : "Rechtsklick macht ein Stück zum Favoriten, Favoriten stehen vorn"; }
 
-    @Override int hoechstens() { return (k.count(art) + REIHE - 1) / REIHE * (KH + LUECKE) + 12; }
+    @Override int hoechstens() { return ((art == OUTFITS ? Kosmetik.OUTFITS + 1 : k.count(art)) + REIHE - 1) / REIHE * (KH + LUECKE) + 12; }
 
     /** Umhang, Flügel und was auf dem Rücken sitzt, sieht man von hinten. */
     private static boolean hinten(int art) { return art == Kosmetik.UMHANG || art == Kosmetik.FLUEGEL || art == Kosmetik.RUECKEN; }
@@ -53,18 +58,24 @@ final class Kleiderschrank extends Menu.Seite {
             at += b + 2;
         }
         menu.fits(String.join("", Kosmetik.NAMEN), w - 2 * n - 2 * (n - 1));
-        menu.add(Menu.BACK, Menu.X + 4, Menu.Y + Menu.LH - 20, BREIT - 8, 16, "Laufen", "Lässt die Figur laufen oder stehen", laeuft, () -> laeuft = !laeuft);
-        Menu.label(fest, "Laufen", Menu.X + BREIT / 2, Menu.Y + Menu.LH - 16, laeuft);
+        int u = Menu.Y + Menu.LH - 38, halb = (BREIT - 10) / 2;
+        menu.add(Menu.BACK, Menu.X + 4, u, halb, 16, "Laufen", "Lässt die Figur laufen oder stehen", laeuft, () -> laeuft = !laeuft);
+        Menu.label(fest, "Laufen", Menu.X + 4 + halb / 2, u + 4, laeuft); menu.fits("Laufen", halb - 2);
+        menu.add(Menu.BACK, Menu.X + 6 + halb, u, halb, 16, "Zufall", "Würfelt ein Outfit, am liebsten aus deinen Favoriten", false, () -> { k.zufall(); angezogen(); });
+        Menu.label(fest, "Zufall", Menu.X + 6 + halb + halb / 2, u + 4, false); menu.fits("Zufall", halb - 2);
+        menu.add(Menu.BACK, Menu.X + 4, u + 18, BREIT - 8, 16, "Outfits", "Ganze Kombinationen merken und mit einem Klick wechseln", art == OUTFITS, () -> waehle(OUTFITS));
+        Menu.label(fest, "Outfits", Menu.X + BREIT / 2, u + 22, art == OUTFITS);
+        if (art == OUTFITS) return outfits(fest, l);
         if (art == Kosmetik.HAUSTIER) {
             fest.text("Name", x + 2, Menu.Y + 24, Menu.TEXT);
             menu.add(Menu.FIELD, x + 32, Menu.Y + 20, w - 32, 16, "Feld Tiername", "So heißt dein Haustier. Klicken und tippen", name.an, () -> name.rein(k.name())).still = true;
             menu.fits(name.male(fest, x + 32, Menu.Y + 20, name.an, k.name(), "Noch kein Name"), w - 38);
         }
         int nr = 0;
-        for (int i = 0; i < k.count(art); i++) {
-            if (!k.there(art, i)) continue;
+        for (int i : k.folge(art)) {
             int a = art, c = i, kx = nr % REIHE * (KB + LUECKE), ky = nr++ / REIHE * (KH + LUECKE); String name = k.label(art, i); boolean an = k.chosen(art) == i;
-            menu.add(Menu.TILE, kx, ky, KB, KH, name, "", an, () -> { k.pick(a, c); breite = 10; if (c > 0 && !o.mods.kosmetik.on) { o.mods.kosmetik.on = true; o.mods.save(); } ziel = hinten(a) ? 205 : 25; });
+            menu.add(Menu.TILE, kx, ky, KB, KH, name, "", an, () -> { k.pick(a, c); breite = 10; if (c > 0 && !o.mods.kosmetik.on) { o.mods.kosmetik.on = true; o.mods.save(); } ziel = hinten(a) ? 205 : 25; }).right = () -> k.favorisiere(a, c);
+            if (k.favorit(art, i)) l.icon(STERN, kx + KB - 11, ky + 4, Menu.ACCENT);
             if (i == 0) l.icon(KREUZ, kx + KB / 2 - 4, ky + 14, Menu.DIM);
             menu.fits(name, KB - 1);
             l.center(Punkteseite.kurz(name, KB - 1), kx + KB / 2, ky + KH - 11, an ? Menu.ACCENT : Menu.TEXT);
@@ -73,19 +84,62 @@ final class Kleiderschrank extends Menu.Seite {
         return (nr + REIHE - 1) / REIHE * (KH + LUECKE) - LUECKE;
     }
 
+    private void angezogen() { breite = 10; if (!o.mods.kosmetik.on) { o.mods.kosmetik.on = true; o.mods.save(); } }
+
+    private Kosmetik.Outfit getragen() { for (Kosmetik.Outfit a : k.outfits) if (k.an(a)) return a; return null; }
+
+    private int outfits(Canvas fest, Canvas l) {
+        Kosmetik.Outfit jetzt = getragen();
+        if (jetzt != null) {
+            menu.add(Menu.FIELD, x, Menu.Y + 20, w - 60, 16, "Feld Outfitname", "So heißt dieses Outfit. Klicken und tippen", name.an, () -> name.rein(jetzt.name)).still = true;
+            menu.fits(name.male(fest, x, Menu.Y + 20, name.an, jetzt.name, ""), w - 66);
+            menu.add(Menu.BACK, x + w - 57, Menu.Y + 20, 57, 16, "Outfit löschen", "Nur die Kombination, die Stücke bleiben", false, () -> k.loesche(jetzt));
+            Menu.label(fest, "Löschen", x + w - 29, Menu.Y + 24, false); menu.fits("Löschen", 55);
+        } else fest.text("Was du trägst, ist noch nicht gemerkt", x + 2, Menu.Y + 24, Menu.DIM);
+        int nr = 0;
+        for (Kosmetik.Outfit a : k.outfits) {
+            int kx = nr % REIHE * (KB + LUECKE), ky = nr++ / REIHE * (KH + LUECKE);
+            menu.add(Menu.TILE, kx, ky, KB, KH, a.name, "", a == jetzt, () -> { k.trage(a); angezogen(); });
+            l.center(Punkteseite.kurz(Sprache.roh(a.name), KB - 1), kx + KB / 2, ky + KH - 11, a == jetzt ? Menu.ACCENT : Menu.TEXT);
+        }
+        if (jetzt == null && nr < Kosmetik.OUTFITS) {
+            int kx = nr % REIHE * (KB + LUECKE), ky = nr++ / REIHE * (KH + LUECKE);
+            menu.add(Menu.TILE, kx, ky, KB, KH, "Merken", "Merkt sich, was du gerade trägst", false, () -> k.merke());
+            l.icon(PLUS, kx + KB / 2 - 4, ky + 14, Menu.ACCENT); l.center("Merken", kx + KB / 2, ky + KH - 11, Menu.TEXT);
+        }
+        return (nr + REIHE - 1) / REIHE * (KH + LUECKE) - LUECKE;
+    }
+
+    /** Je Outfit ein Bild aus allem, was dazugehört. Dieselbe Kombination hat immer dasselbe Bild. */
+    private void outfitBilder(Gl gl, float x, float y, int u, float f) {
+        int nr = 0; long t = System.nanoTime();
+        for (Kosmetik.Outfit a : k.outfits) {
+            int p = nr++; String s = String.join(",", a.ids); Gl.Tex b = ganze.get(s);
+            if (!frisch.contains(s)) {
+                if (System.nanoTime() - t > 3_000_000L) continue;
+                Figur g = new Figur(BILDB * fein, BILDH * fein); List<Kosmetik.Lage> alles = k.bild(a);
+                g.passend(205, 8, fein, z -> male(z, alles, Figur.EINS, Figur.EINS));
+                if (b == null) ganze.put(s, b = gl.new Tex());
+                b.set(g.bild); frisch.add(s);
+            }
+            gl.draw(b, x + (p % REIHE * (KB + LUECKE) + (KB - BILDB) / 2) * u, y + (p / REIHE * (KH + LUECKE) + 3) * u, BILDB * u, BILDH * u, f);
+        }
+    }
+
     private void texturen(Gl gl, int u) {
         int f = Figur.fein(u);
         if (owner == gl && fein == f) return;
-        owner = gl; fein = f; bild = gl.new Tex(); klein = new Gl.Tex[Kosmetik.ARTEN.length][]; figur = new Figur(BREIT * f, (Menu.LH - 24) * f); gemalt = 0;
+        owner = gl; fein = f; bild = gl.new Tex(); klein = new Gl.Tex[Kosmetik.ARTEN.length][]; figur = new Figur(BREIT * f, FH * f); gemalt = 0; ganze.clear(); frisch.clear();
         for (int i = 0; i < klein.length; i++) { klein[i] = new Gl.Tex[k.count(i)]; fertig[i] = new boolean[k.count(i)]; }
     }
 
     /** Die kleinen Bilder entstehen erst, wenn man sie sieht, je Bild des Spiels nur wenige. */
     @Override void bilder(Gl gl, float x, float y, int u, float f) {
         texturen(gl, u);
-        long t = System.nanoTime(); int nr = 1;
-        for (int i = 1; i < klein[art].length; i++) {
-            if (!k.there(art, i)) continue;
+        if (art == OUTFITS) { outfitBilder(gl, x, y, u, f); return; }
+        long t = System.nanoTime(); int nr = 0;
+        for (int i : k.folge(art)) {
+            if (i == 0) { nr++; continue; }
             int p = nr++, a = art, n = i; Gl.Tex b = klein[art][i];
             if (!fertig[art][i]) {
                 if (System.nanoTime() - t > 3_000_000L) { if (b == null) continue; break; }
@@ -110,19 +164,23 @@ final class Kleiderschrank extends Menu.Seite {
 
     private static void male(Figur f, List<Kosmetik.Lage> l, float[] rumpf, float[] kopf) { for (Kosmetik.Lage s : l) f.flaechen(s.v, s.rgb, s.n, Figur.mal(s.kopf ? kopf : rumpf, s.m)); }
 
-    private void fertig() { if (name.an && !name.text.trim().equals(k.name())) k.name(name.text); name.an = false; }
+    private void fertig() {
+        if (name.an && art == OUTFITS) { Kosmetik.Outfit a = getragen(); if (a != null && !name.text.trim().equals(a.name)) k.nenne(a, name.text); }
+        else if (name.an && !name.text.trim().equals(k.name())) k.name(name.text);
+        name.an = false;
+    }
 
     @Override boolean taste(int t, int ch) {
         if (!name.an) return false;
         if (t == 256) name.an = false;
         else if (t == 257 || t == 335) fertig();
-        else name.tippe(o, t, ch, s -> s.length() <= Kosmetik.NAME && !s.startsWith(" ") && !s.contains("  ") && Kosmetik.clean(s).equals(s.trim()));
+        else name.tippe(o, t, ch, s -> s.length() <= Kosmetik.NAME && !s.startsWith(" ") && !s.contains("  ") && (art == OUTFITS ? Kosmetik.outfitName(s) : Kosmetik.clean(s)).equals(s.trim()));
         return true;
     }
 
-    @Override void maus(boolean an, int x, int y) { if (an) fertig(); zieht = an && x >= Menu.X && x < Menu.X + BREIT && y >= Menu.Y && y < Menu.Y + Menu.LH - 22; griff = o.p.mx; }
+    @Override void maus(boolean an, int x, int y) { if (an) fertig(); zieht = an && x >= Menu.X && x < Menu.X + BREIT && y >= Menu.Y && y < Menu.Y + Menu.LH - 40; griff = o.p.mx; }
 
-    @Override void zu() { fertig(); zieht = false; for (boolean[] b : fertig) if (b != null) java.util.Arrays.fill(b, false); }
+    @Override void zu() { fertig(); zieht = false; for (boolean[] b : fertig) if (b != null) java.util.Arrays.fill(b, false); frisch.clear(); }
 
     @Override void rest(Gl gl, int x, int y, int u, float f) {
         texturen(gl, u);
@@ -155,7 +213,7 @@ final class Kleiderschrank extends Menu.Seite {
             }
             bild.set(figur.bild);
         }
-        gl.draw(bild, px, py, BREIT * u, (Menu.LH - 24) * u, f);
+        gl.draw(bild, px, py, BREIT * u, FH * u, f);
     }
 
     /** Steht und atmet oder läuft, tempo blendet dazwischen über. */
@@ -168,5 +226,5 @@ final class Kleiderschrank extends Menu.Seite {
     }
 
     /** Für die Tests */
-    String state() { return "art=" + Kosmetik.NAMEN[art] + " drehung=" + Math.round(drehung) + " skin=" + o.skins.woher; }
+    String state() { return "art=" + (art == OUTFITS ? "Outfits" : Kosmetik.NAMEN[art]) + " drehung=" + Math.round(drehung) + " skin=" + o.skins.woher; }
 }

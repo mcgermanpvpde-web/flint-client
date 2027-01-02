@@ -44,6 +44,9 @@ final class Menu {
         /** Steht unten, solange die Maus über nichts liegt */
         abstract String tipp();
 
+        /** Kurze Rückmeldung nach einem Klick, geht jedem Tipp vor. Leer: keine. */
+        String sagt() { return ""; }
+
         /** Baut alle Flächen und malt die Texte, liefert die Höhe des scrollbaren Teils. liste ist dafür hoch genug. */
         abstract int bauen(Canvas fest, Canvas liste);
 
@@ -81,7 +84,7 @@ final class Menu {
     private double dragX, dragY;
 
     static final class Area {
-        final int kind, x, y, w, h; final String name, tip; final Runnable run; boolean on, still; int rgb; Module mod;
+        final int kind, x, y, w, h; final String name, tip; final Runnable run; /** Rechtsklick */ Runnable right; boolean on, still; int rgb; Module mod;
         /** 0 bis 1, laufen weich hinterher: Maus darüber, eingeschaltet */
         float hot, lit;
         Area(int kind, int x, int y, int w, int h, String name, String tip, Runnable run) { this.kind = kind; this.x = x; this.y = y; this.w = w; this.h = h; this.name = name; this.tip = tip; this.run = run; }
@@ -153,7 +156,7 @@ final class Menu {
         if (p != null) p.rest(gl, l, t, s, f);
         if (listH > vh) { float h = vh * s * vh / (float) listH; gl.round(l + (vx + vw + 3) * s, t + vy * s + (vh * s - h) * (float) (scroll / (listH - vh)), 2 * s, h, s, 0, 0x60FFFFFF, 0x60FFFFFF, f); }
         gl.draw(tex, l, t, W * s, H * s, f);
-        String info = hover >= 0 && !areas.get(hover).tip.isEmpty() ? areas.get(hover).tip : p != null ? p.tipp() : set != null ? "Esc führt zurück zu den Modulen" : tab < HUD || !query.isEmpty() ? "Rechtsklick öffnet die Einstellungen eines Moduls" : "Esc schließt das Menü";
+        String info = p != null && !p.sagt().isEmpty() ? p.sagt() : hover >= 0 && !areas.get(hover).tip.isEmpty() ? areas.get(hover).tip : p != null ? p.tipp() : set != null ? "Esc führt zurück zu den Modulen" : tab < HUD || !query.isEmpty() ? "Rechtsklick öffnet die Einstellungen eines Moduls" : "Esc schließt das Menü";
         if (!info.equals(tipShown)) { tipShown = info; Canvas c = new Canvas(LW, 9); c.text(info, 0, 0, DIM); tip.set(c); }
         gl.draw(tip, l + X * s, t + (H - 15) * s, tip.w * s, tip.h * s, f);
     }
@@ -220,7 +223,7 @@ final class Menu {
             if (here) c.plain(TABS[i], 26, y + 4, INK); else c.text(TABS[i], 26, y + 4, TEXT);
         }
         add(SEARCH, 8, H - 26, 84, 17, "Suche", "Tippe einfach los. Ein Klick leert die Suche", !query.isEmpty(), () -> { query = ""; show(null); });
-        c.text(query.isEmpty() ? "Suchen" : query + "_", 14, H - 21, query.isEmpty() ? DIM : 0xFFFFFF);
+        c.text(query.isEmpty() ? "Suchen" : Sprache.roh(query + "_"), 14, H - 21, query.isEmpty() ? DIM : 0xFFFFFF);
         String find = query.trim();
         Seite p = page();
         if (p != null) {
@@ -243,7 +246,7 @@ final class Menu {
             return;
         }
         List<Module> show = new ArrayList<>();
-        for (Module x : m.all) if (find.isEmpty() ? tab == 0 || x.tab == tab : (x.name + " " + x.desc + " " + TABS[x.tab] + (x.hud() ? " größe hintergrund farbe" : "")).toLowerCase().contains(find)) show.add(x);
+        for (Module x : m.all) if (find.isEmpty() ? tab == 0 || x.tab == tab : sucht(x).contains(find)) show.add(x);
         if (tab < HUD || !find.isEmpty()) {
             listH = (show.size() + 2) / 3 * STEP - STEP + CARDH;
             l = new Canvas(LW, listH);
@@ -257,6 +260,13 @@ final class Menu {
         c.text(find.isEmpty() ? INFO[tab] : show.isEmpty() ? "Kein Modul gefunden" : show.size() == 1 ? "1 Modul gefunden" : show.size() + " Module gefunden", X, 31, TEXT);
         if (find.isEmpty() && tab == 1 && m.points.available.getAsBoolean()) { add(BACK, X + LW - 72, 11, 72, 17, "Wegpunkte verwalten", "Punkte setzen, ändern und löschen", false, () -> open(new Punkteseite(o, this, null))); c.center("Wegpunkte", X + LW - 36, 16, 0xFFFFFF); }
         finish(c, l, old);
+    }
+
+    /** Worin die Suche sucht, auf Englisch zählen beide Sprachen */
+    private static String sucht(Module x) {
+        StringBuilder b = new StringBuilder();
+        for (String s : new String[] {x.name, x.desc, TABS[x.tab], x.hud() ? "Größe" : "", x.hud() ? "Hintergrund" : "", x.hud() ? "Farbe" : ""}) b.append(s).append(' ').append(Sprache.t(s)).append(' ');
+        return b.toString().toLowerCase();
     }
 
     private void finish(Canvas c, Canvas l, List<Area> old) {
@@ -377,7 +387,7 @@ final class Menu {
     }
 
     private static String name(int k) {
-        if (k > 32 && k < 128) return String.valueOf((char) k);
+        if (k > 32 && k < 128) return Sprache.roh(String.valueOf((char) k));
         if (k >= 290 && k <= 301) return "F" + (k - 289);
         switch (k) { case 0: return "Keine"; case 32: return "Leertaste"; case 258: return "Tab"; case 340: return "Links-Shift"; case 341: return "Links-Strg"; case 342: return "Links-Alt"; case 345: return "Rechts-Strg"; case 346: return "Rechts-Alt"; default: return "Taste " + k; }
     }
@@ -419,7 +429,8 @@ final class Menu {
         if (b == 1 && on) { // Rechtsklick auf eine Karte oder auf ein Element beim Anordnen
             if (edit) { Module x = at(); if (x != null) { edit(false); show(x); } return; }
             point();
-            if (hover >= 0 && areas.get(hover).mod != null && areas.get(hover).run != null) show(areas.get(hover).mod);
+            if (hover >= 0 && areas.get(hover).right != null) { dirty = true; areas.get(hover).right.run(); }
+            else if (hover >= 0 && areas.get(hover).mod != null && areas.get(hover).run != null) show(areas.get(hover).mod);
         }
         if (b != 0) return;
         Seite p = page();
