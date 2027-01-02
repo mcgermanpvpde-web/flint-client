@@ -1,2 +1,2 @@
-2.3.1
-Knopf Abbrechen beim Installieren und Starten, NRC Mini verschwindet aus alten Profilen von selbst
+2.4.0
+Eigene Welt für Freunde übers Internet öffnen (ab Minecraft 1.18) und FlintSetup.exe zum Installieren
