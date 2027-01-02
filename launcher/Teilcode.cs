@@ -86,8 +86,8 @@ public sealed partial class Core
             {
                 var n = 0; await Parallel.ForEachAsync(mods, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (m, _) => { SafeName(m.File); await Download(Adresse(m), Path.Combine(dir, "mods", m.Datei), m.Sha1); log.Report(Üf($"Lade Datei {Interlocked.Increment(ref n)} von {mods.Count} …")); });
                 return mods;
-            });
-            Save(p = p with { Bild = c.Bild, Flint = c.Flint }); if (!c.Flint) await WriteProfile(p, ramGb);
+            }, c.Flint);
+            Save(p = p with { Bild = c.Bild });
         }
         else
         {

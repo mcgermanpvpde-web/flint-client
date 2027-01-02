@@ -31,6 +31,11 @@ public final class Sicht implements Opcodes {
     private static int x0, y0, x1, y1, nx0, ny0, nx1, ny1;
     private static boolean open;
 
+    /** Das Sichtfeld lässt sich beim Zeichnen ändern. Ab 1.19 kennt die Einstellung nur ganze Grad, damit würde der Zoom ruckeln. */
+    public static boolean fov;
+    /** So viel kleiner ist das Sichtfeld gerade, 1 = kein Zoom */
+    public static float fovScale = 1;
+
     /** Die Seite im Klassenlader des Spiels */
     public interface Tafel {
         /** Minecraft zeichnet gleich das Scoreboard. first ist der erste Parameter: PoseStack, GuiGraphics oder bis 1.15 etwas ohne Matrix. true = verschoben und vergrößert, danach kommt end(). */
@@ -43,6 +48,10 @@ public final class Sicht implements Opcodes {
     }
 
     // ---- Haken ----
+
+    public static float fov(float degrees) { return degrees * fovScale; }
+
+    public static double fov(double degrees) { return degrees * fovScale; }
 
     public static float fire(float y) { return y - fireDown; }
 
@@ -95,23 +104,23 @@ public final class Sicht implements Opcodes {
     // ---- Umbau ----
 
     private static final List<String> OBJECTIVE = Arrays.asList("net/minecraft/world/scores/Objective", "net/minecraft/class_266", "net/minecraft/scoreboard/ScoreObjective"), VALUE = Arrays.asList("formatValue", "method_55386", "m_304640_");
-    private static final int F024 = 1, F03N = 2, F052N = 4, F03 = 8, F04 = 16, TINT = 32, COLON = 64, BUFFER = 128, COLOR = 256, GOAL = 512;
+    private static final int F024 = 1, F03N = 2, F052N = 4, F03 = 8, F04 = 16, TINT = 32, COLON = 64, BUFFER = 128, COLOR = 256, GOAL = 512, F70 = 1024, INT = 2048;
 
     /** null = nichts zu tun. Läuft für jede Klasse von Minecraft und schaut deshalb zuerst nur in ihre Liste der festen Werte. */
     static byte[] transform(String name, byte[] bytes) {
         if (name.indexOf('/') >= 0 && !name.startsWith("net/minecraft/")) return null;
         try {
             int s = constants(bytes);
-            boolean f = has(s, F024 | F03N), h = has(s, F052N), t = has(s, F03 | BUFFER) || has(s, F04 | COLOR), b = has(s, COLON) && (has(s, TINT) || has(s, F03 | F04) || has(s, GOAL));
-            if (!f && !h && !t && !b) return null;
+            boolean f = has(s, F024 | F03N), h = has(s, F052N), t = has(s, F03 | BUFFER) || has(s, F04 | COLOR), b = has(s, COLON) && (has(s, TINT) || has(s, F03 | F04) || has(s, GOAL)), v = has(s, INT) && (has(s, F70) || name.equals("net/minecraft/client/Camera"));
+            if (!f && !h && !t && !b && !v) return null;
             ClassNode c = new ClassNode();
             new ClassReader(bytes).accept(c, 0);
-            boolean fires = f && fire(c), shields = h && shield(c), hits = t && hit(c), boards = b && board(c);
-            if (!fires && !shields && !hits && !boards) return null;
+            boolean fires = f && fire(c), shields = h && shield(c), hits = t && hit(c), boards = b && board(c), fovs = v && fov(c);
+            if (!fires && !shields && !hits && !boards && !fovs) return null;
             ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             c.accept(w);
             byte[] r = w.toByteArray();
-            fire |= fires; shield |= shields; hit |= hits; board |= boards;
+            fire |= fires; shield |= shields; hit |= hits; board |= boards; fov |= fovs;
             return r;
         } catch (Throwable x) {
             System.err.println("[Flint] " + name + " nicht angepasst: " + x);
@@ -130,16 +139,17 @@ public final class Sicht implements Opcodes {
                 if (len == 2 && b[p + 3] == ':' && b[p + 4] == ' ') r |= COLON;
                 else if (is(b, p + 3, len, "java/nio/FloatBuffer")) r |= BUFFER;
                 else if (is(b, p + 3, len, "glColor4f")) r |= COLOR;
+                else if (is(b, p + 3, len, "intValue")) r |= INT;
                 else for (String o : OBJECTIVE) if (is(b, p + 3, len, o)) r |= GOAL;
                 p += 3 + len; break;
             }
             case 3: if (word(b, p + 1) == 0x20FFFFFF) r |= TINT; p += 5; break;
             case 4: {
                 float v = Float.intBitsToFloat(word(b, p + 1));
-                r |= v == .24f ? F024 : v == -.3f ? F03N : v == -.52f ? F052N : v == .3f ? F03 : v == .4f ? F04 : 0; p += 5; break;
+                r |= v == .24f ? F024 : v == -.3f ? F03N : v == -.52f ? F052N : v == .3f ? F03 : v == .4f ? F04 : v == 70 ? F70 : 0; p += 5; break;
             }
             case 5: p += 9; i++; break;
-            case 6: if ((float) Double.longBitsToDouble((long) word(b, p + 1) << 32 | word(b, p + 5) & 0xFFFFFFFFL) == -.3f) r |= F03N; p += 9; i++; break;
+            case 6: float d = (float) Double.longBitsToDouble((long) word(b, p + 1) << 32 | word(b, p + 5) & 0xFFFFFFFFL); r |= d == -.3f ? F03N : d == 70 ? F70 : 0; p += 9; i++; break;
             case 7: case 8: case 16: case 19: case 20: p += 3; break;
             case 15: p += 4; break;
             default: p += 5; // Verweise auf Felder, Methoden und Namen
@@ -153,6 +163,18 @@ public final class Sicht implements Opcodes {
         if (len != s.length()) return false;
         for (int i = 0; i < len; i++) if (b[p + i] != s.charAt(i)) return false;
         return true;
+    }
+
+    /** Ab 1.19: getFov(Kamera, float, boolean) und ab 26.1 Camera.calculateFov(float) holen die Einstellung als ganze Zahl und rechnen dann mit Komma weiter. Genau dazwischen kommt der Zoom. */
+    private static boolean fov(ClassNode c) {
+        boolean found = false;
+        for (MethodNode m : c.methods) {
+            if (!m.desc.matches("\\(L[^;]+;FZ\\)[DF]") && !m.name.equals("calculateFov")) continue;
+            for (AbstractInsnNode i : m.instructions.toArray()) if ((i.getOpcode() == I2F || i.getOpcode() == I2D) && before(i) instanceof MethodInsnNode && ((MethodInsnNode) before(i)).name.equals("intValue")) {
+                m.instructions.insert(i, call("fov", i.getOpcode() == I2F ? "(F)F" : "(D)D")); found = true; break; // nur das erste: danach kommt höchstens das Alter des toten Spielers
+            }
+        }
+        return found;
     }
 
     /** Beide Flammen werden mit (±0.24, -0.3, 0) an ihren Platz geschoben, die -0.3 läuft ab jetzt durch den Haken. Zurückzunehmen gibt es so nichts. */

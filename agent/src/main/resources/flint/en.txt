@@ -201,6 +201,7 @@ Fadenkreuz => Crosshair
 Deutliches Fadenkreuz in deiner Farbe => Clear crosshair in your color
 Kein Regen => No rain
 Blendet Regen und Schnee nur für dich aus => Hides rain and snow, just for you
+Zeigt die Sättigung und wie satt dich ein Essen macht => Shows saturation and how much a food fills you up
 Kein Nebel, auch nicht in Wasser und Lava => No fog, not even in water and lava
 Lebenswarnung => Low health
 Roter Rand, wenn du wenig Leben hast => Red border when your health is low

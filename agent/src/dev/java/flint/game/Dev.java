@@ -22,6 +22,8 @@ final class Dev implements Runnable {
     Dev(Overlay o) { this.o = o; }
 
     private int[] ecken;
+    /** Je Bild die wirkliche Vergrößerung aus der Matrix des Spiels, null = misst gerade nicht */
+    private StringBuilder zoom;
 
     /** Der oberste feste Block neben dem Spieler */
     private int[] boden(int dx, int dz) {
@@ -44,6 +46,7 @@ final class Dev implements Runnable {
 
     @Override public void run() {
         frames++;
+        if (zoom != null) zoom.append(String.format(java.util.Locale.ROOT, " %.4f", o.punkte.blick.zoom));
         if (ecken != null && o.gl != null && o.punkte.blick.auge() != null) kanten();
         long now = System.currentTimeMillis();
         try {
@@ -93,6 +96,7 @@ final class Dev implements Runnable {
                 double[] at = o.game.position(); double x = ecken[0] + .5 - at[0], y = ecken[1] + 1 - at[1] - 1.62, z = ecken[2] + .5 - at[2];
                 o.game.set(o.game.player, "yaw", (float) Math.toDegrees(Math.atan2(-x, z)) + Float.parseFloat(c[1])); o.game.set(o.game.player, "pitch", (float) Math.toDegrees(-Math.atan2(y, Math.hypot(x, z))) + Float.parseFloat(c[2])); break;
             }
+            case "zoommessen": if (zoom == null) zoom = new StringBuilder("zoom"); else { out(zoom + " haken=" + flint.Sicht.fov); zoom = null; } break; // zweimal aufrufen, braucht einen Wegpunkt
             case "neuladen": java.nio.file.Files.setLastModifiedTime(dir.resolve("wegpunkte.txt"), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000)); break; // als hätte ein anderes Spiel geschrieben
             case "punkte": out("punkte " + o.punkte.state() + " datei=" + (Wegpunkte.pruefe().isEmpty() ? "ok" : Wegpunkte.pruefe())); break;
             case "trage": o.kosmetik.choose(Integer.parseInt(c[1]), c.length > 2 ? c[2] : ""); break;

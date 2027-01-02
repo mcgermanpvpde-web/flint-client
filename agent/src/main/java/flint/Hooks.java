@@ -21,6 +21,8 @@ public final class Hooks {
     public static boolean tab;
     /** Unter dieser Adresse ist die eigene Welt im Internet zu erreichen, null = noch keine. Kommt aus einem Netzwerk-Thread. */
     public static volatile String adresse;
+    /** AppleSkin ist da. noAppleSkin: im Flint-Menü gerade ausgeschaltet. */
+    public static boolean appleSkin, noAppleSkin;
     private static boolean cut, head;
     static String config;
     static JarFile core;
@@ -97,6 +99,8 @@ public final class Hooks {
     public static void view(Object[] args) { if (view && client != null && !dead) try { client.view(args); } catch (Throwable t) { noView(t); } }
 
     public static void projection(Object matrix) { if (view && client != null && !dead) try { client.projection(matrix); } catch (Throwable t) { noView(t); } }
+
+    public static boolean noAppleSkin() { return noAppleSkin; }
 
     /** Die Adresse, die e4mc gerade bekommen hat */
     public static void adresse(String s) { adresse = s; }

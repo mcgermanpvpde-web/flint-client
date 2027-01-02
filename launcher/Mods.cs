@@ -43,15 +43,15 @@ public sealed partial class Core
         ["1.7.10"] = ["SeOh2lEZ", "MzQxXQwD", "MQ7KocFH", "vLbPKQUk", "HagnT2ce", "SLiFyIon"],
         // EntityCulling, FoamFix, Phosphor
         ["1.8.9"] = ["WiIRU3UP", "MqLKfrk2", "EoRB0IqD"],
-        // MixinBooter, Red Core, Relictium (Sodium), VintageFix, Alfheim (Licht), EntityCulling, Gnetum (HUD), AI Improvements, Clumps, Ksyxis, Fullscreen Windowed
-        ["1.12.2"] = ["Sxi2Z9wV", "Y54POAPw", "tZMrs1hh", "CutuuVKA", "CbatFFab", "knltv3Vh", "a3gijsQd", "kOyZhvg3", "nZvGITpT", "kzLBJQLn", "EMFjX5cf"],
+        // MixinBooter, Red Core, Relictium (Sodium), VintageFix, Alfheim (Licht), EntityCulling, Gnetum (HUD), AI Improvements, Clumps, Ksyxis, Fullscreen Windowed, AppleSkin
+        ["1.12.2"] = ["Sxi2Z9wV", "Y54POAPw", "tZMrs1hh", "CutuuVKA", "CbatFFab", "knltv3Vh", "a3gijsQd", "kOyZhvg3", "nZvGITpT", "kzLBJQLn", "EMFjX5cf", "Tsz4BT2X"],
     };
 
     /// <summary>Modrinth-Namen, der erste vorhandene gewinnt (Embeddium, Radium, Oculus sind die Forge-Fassungen), und in welchen Versionen der Mod sinnvoll ist.</summary>
     static readonly (string Slugs, string From, string To)[] Performance =
     [
         ("fabric-api", "", ""), ("sodium|embeddium", "", ""), ("lithium|radium|canary", "", ""), ("ferrite-core", "", ""), ("entityculling", "", ""), ("immediatelyfast", "", ""), ("modernfix", "", ""), ("moreculling", "", ""),
-        ("krypton", "", ""), ("badoptimizations", "", ""), ("dynamic-fps", "", ""), ("ksyxis", "", ""), ("clumps", "", ""), ("iris|oculus", "", ""), ("modmenu", "", ""), ("cubes-without-borders", "", ""),
+        ("krypton", "", ""), ("badoptimizations", "", ""), ("dynamic-fps", "", ""), ("ksyxis", "", ""), ("clumps", "", ""), ("iris|oculus", "", ""), ("modmenu", "", ""), ("appleskin", "", ""), ("cubes-without-borders", "", ""),
         ("phosphor", "", "1.16.5"), ("starlight|starlight-forge", "1.17", "1.19.4"), ("scalablelux", "1.21", ""), // immer nur eine Licht-Engine
         ("lazydfu", "", "1.19.3"), // danach in Minecraft selbst behoben
         ("e4mc", "1.18", ""), // die eigene Welt für Freunde im Internet, bedient von Gastgeber.java. Ältere Fassungen lassen sich nicht abschalten

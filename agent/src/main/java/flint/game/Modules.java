@@ -1,6 +1,7 @@
 package flint.game;
 
 import flint.Hooks;
+import flint.Sicht;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -33,7 +34,7 @@ final class Modules {
     private static final int W = 87, A = 65, S = 83, D = 68, SPACE = 32;
 
     final List<Module> all = new ArrayList<>();
-    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes, kosmetik, points, ping;
+    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes, kosmetik, points, ping, apple;
     /** hudSize 0 = automatisch nach Fensterhöhe */
     int accent = 0, zoomKey = 67, watchKey = 74, emoteKey = 66, hudSize = 0;
     /** Fullbright: Helligkeit wie im Spiel gerechnet, dort ist 1 das Höchste. Lebenswarnung: ab so vielen Herzen */
@@ -55,7 +56,7 @@ final class Modules {
     private final float[] frameMs = new float[1024];
     private int frames, fps, frameAt;
     private long fpsAt = System.nanoTime(), textAt, speedAt, lowAt, blindAt, last = System.nanoTime(), watchStart, watchTime;
-    private double speed, zoomNow = 1, baseFov, baseSens, wheel = 1, walked;
+    private double speed, zoomNow = 1, zoomAt, zoomSpeed, baseFov, baseSens, wheel = 1, walked;
     private double[] speedPos, lastPos;
     private double savedGamma = Double.NaN;
     private boolean brightSet, paused, blind;
@@ -112,10 +113,11 @@ final class Modules {
         fog = mod(SICHT, "nofog", "NoFog", "Kein Nebel, auch nicht in Wasser und Lava", false, () -> Hooks.fog && g.has("effects", true));
         danger = mod(KAMPF, "danger", "Lebenswarnung", "Roter Rand, wenn du wenig Leben hast", true, () -> g.health() != null);
         kosmetik = mod(SICHT, "kosmetik", "Garderobe", "Umhang, Flügel, Hut, Rücken und Haustier, auch von anderen", true, () -> o.kosmetik.available());
+        apple = mod(KAMPF, "appleskin", "AppleSkin", "Zeigt die Sättigung und wie satt dich ein Essen macht", true, () -> Hooks.appleSkin);
         emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
         bild = new Bild(this, g);
         points = mod(WELT, "points", "Wegpunkte", "Markiert Orte und deine letzten Tode in der Welt", true, () -> o.punkte.available());
-        ping = mod(SERVER, "ping", "Ping-Markierung", "Taste drücken, und Freunde sehen kurz, wohin du schaust", true, () -> o.punkte.available());
+        ping = mod(SERVER, "pingmark", "Ping-Markierung", "Taste drücken, und Freunde sehen kurz, wohin du schaust", true, () -> o.punkte.available());
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();
     }
@@ -156,10 +158,13 @@ final class Modules {
         boolean z = zooming();
         if (z || zoomNow > 1) {
             if (zoomNow == 1) { baseFov = g.option("fov"); baseSens = g.option("sensitivity"); wheel = 1; }
-            double target = z ? Math.max(1.5, zoomFactor * wheel) : 1;
-            zoomNow += (target - zoomNow) * (1 - Math.exp(-dt * 18));
-            if (!z && zoomNow < 1.02 || g.screen != null) zoomNow = 1;
-            g.option("fov", baseFov <= 1 ? ((70 + 40 * baseFov) / zoomNow - 70) / 40 : baseFov / zoomNow); // bis 1.6: 0 bis 1 statt Grad
+            // Gedämpfte Feder auf der Vergrößerung als Logarithmus: fährt weich an und aus, und jede Stufe wirkt gleich schnell
+            double target = z ? Math.log(Math.max(1.5, zoomFactor * wheel)) : 0, off = zoomAt - target, push = (zoomSpeed + 24 * off) * dt, fade = Math.exp(-24 * dt);
+            zoomSpeed = (zoomSpeed - 24 * push) * fade; zoomAt = target + (off + push) * fade;
+            if (!z && zoomAt < .002 || g.screen != null) zoomAt = zoomSpeed = 0;
+            zoomNow = zoomAt <= 0 ? z ? 1.0001 : 1 : Math.exp(zoomAt);
+            Sicht.fovScale = (float) (1 / zoomNow);
+            if (!Sicht.fov) g.option("fov", baseFov <= 1 ? ((70 + 40 * baseFov) / zoomNow - 70) / 40 : baseFov / zoomNow); // bis 1.6: 0 bis 1 statt Grad
             if (!Double.isNaN(baseSens)) g.option("sensitivity", zoomNow == 1 ? baseSens : ((baseSens * .6 + .2) / Math.cbrt(zoomNow) - .2) / .6);
         }
 
@@ -173,6 +178,7 @@ final class Modules {
 
         g.rain(rain.on);
         if (fog.on && now - blindAt > 200_000_000L) { blindAt = now; blind = g.effect("blindness") || g.effect("darkness"); } // diese Tränke sollen die Sicht nehmen
+        Hooks.noAppleSkin = !apple.on;
         Hooks.noFog = fog.on && g.world && !blind && fog.available.getAsBoolean();
         bild.tick();
         moved(now);

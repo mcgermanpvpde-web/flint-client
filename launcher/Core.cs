@@ -154,13 +154,24 @@ public sealed partial class Core(string mc, string data)
         _ => [],
     };
 
+    /// <summary>Nur ein klares „gibt es nicht“ zählt als nein, bei Störungen versucht es der Download selbst.</summary>
+    static async Task<bool> Da(string url)
+    {
+        using var r = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Head, url));
+        return r.StatusCode != System.Net.HttpStatusCode.NotFound;
+    }
+
     static async Task<string> ForgeInstaller(string id, string fest)
     {
         var all = Json(ForgeFiles + "/maven-metadata.json");
         var promos = (await Json(ForgeFiles + "/promotions_slim.json"))["promos"]!;
         var build = fest != "" ? fest : (string)(promos[id + "-recommended"] ?? promos[id + "-latest"])!;
         var full = (await all)[id]!.AsArray().Select(x => (string)x!).LastOrDefault(x => x == $"{id}-{build}" || x.StartsWith($"{id}-{build}-")) ?? throw new IOException(Üf($"Forge {build} für {id} gibt es nicht.")); // manche tragen die Minecraft-Version noch einmal hinten
-        return $"{ForgeMaven}/{full}/forge-{full}-installer.jar";
+        string Url(string x) => $"{ForgeMaven}/{x}/forge-{x}-installer.jar";
+        if (fest != "" || await Da(Url(full))) return Url(full);
+        // Der Forge-Server antwortet ab und zu minutenlang mit 404 für einzelne Dateien. Eine andere Fassung tut es dann auch.
+        foreach (var x in (await all)[id]!.AsArray().Select(x => (string)x!).Reverse().Where(x => x != full).Take(10)) if (await Da(Url(x))) return Url(x);
+        return Url(full);
     }
 
     static async Task<string> NeoInstaller(string id, string fest)

@@ -55,6 +55,7 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
         if (name != null && TAB.contains(name)) return tab(name, bytes);
         if (PROJECTION.equals(name)) return projection(name, bytes);
         if (name != null && name.startsWith("link/e4mc/QuiclimeSession$")) return adresse(name, bytes);
+        if (name != null && name.matches("squeek/appleskin/client/(HUD|Tooltip)OverlayHandler")) return appleSkin(name, bytes);
         byte[] view = name == null ? null : Sicht.transform(name, bytes);
         if (view != null) return view;
         if (name == null || !name.startsWith("org/lwjgl/") && !name.equals(GRAPHICS)) return null;
@@ -106,6 +107,24 @@ public final class Transformer implements ClassFileTransformer, Opcodes {
             Hooks.fog = true;
             ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             c.accept(w);
+            return w.toByteArray();
+        } catch (Throwable t) {
+            System.err.println("[Flint] " + name + " nicht angepasst: " + t);
+            return null;
+        }
+    }
+
+    /** Ausgeschaltet zeichnet AppleSkin nichts und ergänzt nichts an den Hinweisen. Seine eigenen Einstellungen bleiben dabei unberührt. */
+    private static byte[] appleSkin(String name, byte[] bytes) {
+        try {
+            ClassNode c = new ClassNode();
+            new ClassReader(bytes).accept(c, 0);
+            boolean found = false;
+            for (MethodNode m : c.methods) if (m.desc.endsWith(")V") && (m.access & ACC_ABSTRACT) == 0 && m.name.matches("on(Pre)?Render.*|onItemTooltip|gatherTooltips|draw\\w+Overlay")) { InsnList in = new InsnList(); hook(in, "noAppleSkin", "()Z"); returnIf(c, m, in); m.instructions.insert(in); found = true; }
+            if (!found) return null;
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            c.accept(w);
+            Hooks.appleSkin = true;
             return w.toByteArray();
         } catch (Throwable t) {
             System.err.println("[Flint] " + name + " nicht angepasst: " + t);
