@@ -317,7 +317,7 @@ final class Menu {
         button(c, i++, "Lichtstrahl", "Ein Strahl bis in den Himmel über jedem Punkt", m.pointBeam ? "An" : "Aus", () -> m.pointBeam = !m.pointBeam);
         stepper(c, i++, "Todespunkte", "So viele bleiben je Welt, gilt ab dem nächsten Tod", m.pointDeaths == 0 ? "Keine" : "" + m.pointDeaths, d -> { m.pointDeaths = Math.max(0, Math.min(5, m.pointDeaths + d)); });
         button(c, i++, "Tode auf Servern", "Aus: Todespunkte gibt es nur in deinen eigenen Welten", m.pointServer ? "An" : "Aus", () -> m.pointServer = !m.pointServer);
-        button(c, i++, "Bereiche trennen", "Punkte aus der Lobby bleiben in der Lobby, ab 1.15", m.pointSplit ? "An" : "Aus", () -> m.pointSplit = !m.pointSplit);
+        button(c, i++, "Bereiche trennen", "Punkte aus der Lobby eines Servers bleiben in der Lobby", !o.game.trennbar() ? "Hier nicht möglich" : m.pointSplit ? "An" : "Aus", () -> m.pointSplit = !m.pointSplit);
         button(c, i++, "Nether umrechnen", "Zeigt Punkte der Oberwelt auch im Nether und umgekehrt", m.pointNether ? "An" : "Aus", () -> m.pointNether = !m.pointNether);
         return i;
     }

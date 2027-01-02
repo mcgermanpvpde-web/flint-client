@@ -74,6 +74,7 @@ final class Game {
         "singleServer|singleplayerServer|field_1766|field_3784|field_71437_Z,f_91007_", "storage|storageSource|field_23784||field_71310_m,f_129744_", "levelId|levelId|field_23769||field_237280_d_,f_78272_", "folder||method_3865|method_2028|func_71270_I",
         "dimension|dimension|method_27983||func_234923_W_,m_46472_", "dimensionOld||field_6026|field_5323,field_16696|field_71093_bK",
         "biomes|biomeManager|field_20639||field_226689_w_,f_46420_", "seed|biomeZoomSeed|field_20641||field_226833_b_,f_47863_",
+        "loading|overlay|field_18175||field_213279_p,f_91081_", "show||method_1507||func_147108_a", "connectScreen|net.minecraft.client.gui.screens.ConnectScreen|net.minecraft.class_412||net.minecraft.client.gui.screen.ConnectingScreen,net.minecraft.client.gui.screens.ConnectScreen",
         "skinModel|model|comp_1629||f_290793_", "modelName||method_3121|method_9716|func_175154_l,m_108564_",
         "component|net.minecraft.network.chat.Component|net.minecraft.class_2561||net.minecraft.network.chat.Component", "literal|literal|method_43470||m_237113_", "textComponent||net.minecraft.class_2585||net.minecraft.util.text.StringTextComponent,net.minecraft.network.chat.TextComponent", "append|append|method_10852||func_230529_a_,func_150257_a,m_7220_",
         "camera|cameraType|field_26677,field_1850|field_949|field_243228_bb,field_74320_O,f_92111_", "getId|getId|method_5628|method_8365|func_145782_y,m_142049_,m_19879_", "stateId|id|field_53528||",
@@ -108,6 +109,26 @@ final class Game {
         Object hide = options == null ? null : field(options, "hideGui");
         if (hide == null && gui != null) hide = field(field(gui, "hud"), "isHidden");
         hidden = Boolean.TRUE.equals(hide);
+        if (ziel != null) { if (world) ziel = null; else if (title && field(mc, "loading") == null) { String[] z = ziel.split(" "); ziel = null; try { verbinde(z[0], z[1], Integer.parseInt(z[2])); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { System.err.println("[Flint] Beitreten geht hier nicht: " + e); } } }
+    }
+
+    /** 1.14 bis 1.19: Dort verbindet sich --server schon, während noch geladen wird, und das Spiel stürzt dann gern ab. Deshalb geht Flint erst vom Titelbild aus auf den Server. Adresse, Host und Port. */
+    private String ziel = System.getProperty("flint.beitreten");
+
+    private void verbinde(String adresse, String host, int port) throws ReflectiveOperationException {
+        Class<?> c = null;
+        for (String n : names.get("connectScreen")) try { c = Class.forName(n, false, mc.getClass().getClassLoader()); break; } catch (ClassNotFoundException e) { /* anderer Name */ }
+        if (c == null) throw new ClassNotFoundException("ConnectScreen");
+        for (java.lang.reflect.Constructor<?> k : c.getDeclaredConstructors()) { Class<?>[] p = k.getParameterTypes(); if (p.length == 4 && p[2] == String.class && p[3] == int.class) { k.setAccessible(true); call(mc, "show", k.newInstance(screen, mc, host, port)); return; } } // bis 1.16
+        for (Method m : c.getDeclaredMethods()) { // ab 1.17: startConnecting(Screen, Minecraft, ServerAddress, ServerData)
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length != 4 || !java.lang.reflect.Modifier.isStatic(m.getModifiers()) || !p[1].isInstance(mc)) continue;
+            Object a = null;
+            for (Method q : p[2].getDeclaredMethods()) if (java.lang.reflect.Modifier.isStatic(q.getModifiers()) && q.getReturnType() == p[2] && q.getParameterTypes().length == 1 && q.getParameterTypes()[0] == String.class) { q.setAccessible(true); a = q.invoke(null, adresse); }
+            java.lang.reflect.Constructor<?> k = p[3].getDeclaredConstructor(String.class, String.class, boolean.class); k.setAccessible(true); m.setAccessible(true);
+            m.invoke(null, screen, mc, a, k.newInstance(adresse, adresse, false)); return;
+        }
+        throw new NoSuchMethodException("ConnectScreen");
     }
 
     boolean found() { return mc != null; }
@@ -459,7 +480,9 @@ final class Game {
         return "server:" + (ip.endsWith(":25565") ? ip.substring(0, ip.length() - 6) : ip) + bereich();
     }
 
-    /** Hinter einer Adresse liegen oft mehrere Welten, etwa Lobby und Survival. Ab 1.15 schickt der Server zu jeder eine Prüfzahl ihres Startwerts. Leer = nicht zu unterscheiden. */
+    boolean trennbar() { return level != null && member(level.getClass(), "biomes", false) != null; }
+
+    /** Hinter einer Adresse liegen oft mehrere Welten, etwa Lobby und Survival. Ab 1.15 schickt der Server zu jeder eine Prüfzahl ihres Startwerts, ab 26.4 behält Minecraft sie nicht mehr. Leer = nicht zu unterscheiden. */
     private String bereich() {
         Object s = field(field(level, "biomes"), "seed");
         return s instanceof Long && (Long) s != 0 ? "#" + Long.toHexString((Long) s) : "";

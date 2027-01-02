@@ -103,13 +103,15 @@ public sealed partial class Core
         return lauf;
     }
 
-    /// <summary>Argumente, mit denen Minecraft gleich auf einen Server geht: für Java und fürs Spiel. Ab 1.20 sucht es ihn selbst, bis 1.19 braucht es den aufgelösten Ort, und vor 1.6 kann es das noch nicht.</summary>
+    /// <summary>Argumente, mit denen Minecraft gleich auf einen Server geht: für Java und fürs Spiel. Ab 1.20 sucht es ihn selbst, vorher braucht es den aufgelösten Ort. Von 1.14 bis 1.19 verbindet Flint im Spiel, weil --server dort vor dem Ende des Ladens losrennt. Vor 1.6 geht es noch nicht.</summary>
     internal static (string[] Java, string[] Spiel) NachServer((string Host, int Port) a, bool schnell, Profil p)
     {
         var adresse = a.Port == 0 ? a.Host : $"{a.Host}:{a.Port}";
         if (schnell) return ([], ["--quickPlayMultiplayer", adresse]);
         if (p.V.Date < new DateTime(2013, 7, 1)) return ([], []);
-        var (host, port) = Server.Löse(a.Host, a.Port); return (p.Flint ? ["-Dflint.server=" + adresse] : [], ["--server", host, "--port", "" + port]); // das Spiel merkt sich dort keine Adresse, Flints Wegpunkte brauchen sie
+        var spät = p.V.Date >= new DateTime(2018, 10, 24); if (spät && !p.Flint) return ([], []);
+        var (host, port) = Server.Löse(a.Host, a.Port); if (spät) return (["-Dflint.server=" + adresse, $"-Dflint.beitreten={adresse} {host} {port}"], []);
+        return (p.Flint ? ["-Dflint.server=" + adresse] : [], ["--server", host, "--port", "" + port]); // das Spiel merkt sich dort keine Adresse, Flints Wegpunkte brauchen sie
     }
 
     /// <summary>Wartet, bis das Spiel ein Fenster hat. Bis 1.8.9 schreibt Minecraft beim Starten den Schlüssel des Kontos in sein Protokoll. Weil man Protokolle gern weitergibt, wird er dort überschrieben, das Spiel schreibt dahinter weiter.</summary>
