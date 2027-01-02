@@ -39,6 +39,7 @@ public sealed partial class Core
         foreach (var id in Directory.Exists(ordner) ? Directory.GetDirectories(ordner).Select(d => Path.GetFileName(d)!) : [])
             try
             {
+                OhneNrcMini(id);
                 if (File.Exists(ProfilDatei(id)))
                 {
                     var j = JsonNode.Parse(File.ReadAllText(ProfilDatei(id)))!;

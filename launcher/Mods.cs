@@ -63,6 +63,18 @@ public sealed partial class Core
 
     public List<Mod> Mods(string key) => File.Exists(ModList(key)) ? JsonSerializer.Deserialize<List<Mod>>(File.ReadAllText(ModList(key)))! : [];
 
+    /// <summary>NRC Mini hat Flint bis 1.6 selbst mitinstalliert, jetzt kommt er aus alten Profilen wieder heraus. Selbst hineingelegte Dateien bleiben.</summary>
+    void OhneNrcMini(string key)
+    {
+        try
+        {
+            var liste = Mods(key); var weg = liste.Where(m => m.Source == Source.NoRisk).ToList(); if (weg.Count == 0) return;
+            foreach (var m in weg) File.Delete(Path.Combine(InstanceDir(key), "mods", SafeName(m.File) + (m.Aus ? Aus : ""))); // erst die Datei, dann die Liste: ist sie gesperrt, bleibt beides
+            WriteAtomic(ModList(key), JsonSerializer.Serialize(liste.Except(weg), Pretty));
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { } // das Spiel läuft gerade: beim nächsten Mal
+    }
+
     // ---- Installieren ----
 
     /// <summary>Holt die neuesten Fassungen: unsere Performance-Mods und die selbst ausgesuchten.</summary>
@@ -378,7 +390,7 @@ public sealed partial class Core
     async Task<List<Mod>> Files(Source source, string project, McVersion v, Loader loader, bool alpha = true, Art art = Art.Mods)
     {
         IEnumerable<JsonNode> Sorted(IEnumerable<JsonNode?> newestFirst, Func<JsonNode, int> kind) => newestFirst.Select(f => f!).Where(f => alpha || kind(f) < 3).OrderBy(kind);
-        if (source == Source.NoRisk) return await NoRisk(v, loader) is { } nrc ? [nrc] : [];
+        if (source == Source.NoRisk) return [];
         if (source == Source.Modrinth)
         {
             var all = (await Json($"{Modrinth}/project/{project}/version?include_changelog=false{(art == Art.Mods ? $"&loaders=[\"{ModrinthLoader(loader)}\"]" : "")}&game_versions=[\"{Uri.EscapeDataString(v.Id)}\"]")).AsArray();
@@ -386,17 +398,6 @@ public sealed partial class Core
         }
         var files = (await Curse($"/v1/mods/{project}/files?gameVersion={Uri.EscapeDataString(v.Id)}{(art == Art.Mods ? CurseLoader(v, loader) : "")}&pageSize=50"))["data"]!.AsArray().OrderByDescending(f => (DateTime)f!["fileDate"]!);
         return [.. Sorted(files, f => (int)f["releaseType"]!).Select(y => FromCurse(y, project))];
-    }
-
-    /// <summary>NRC Mini, der NoRisk Client als einzelner Mod. Flint installiert ihn nicht mehr, das hier ist nur noch für Profile, die ihn schon haben: Beim nächsten „Neu einrichten“ verschwindet er auch dort. Kommt unverändert vom Server von NoRisk, so erlaubt es deren Lizenz für kostenlose Modpacks. null: Für diese Version gibt es ihn nicht.</summary>
-    async Task<Mod?> NoRisk(McVersion v, Loader loader)
-    {
-        if (loader is not (Loader.Fabric or Loader.Forge or Loader.NeoForge) || loader == Loader.Forge && InRange(v.Id, "1.20", "")) return null; // ab 1.20.1 lädt Forge die Datei nicht, auch ohne Flint
-        // shortcut: feste Fassung, bei einer neuen von NoRisk hier die Nummern ändern
-        var id = (v.Id is "26.4" or "26.4.1" ? "26.4.7685437-working" : "26.4.5142853") + $"+{ModrinthLoader(loader)}.{v.Id}"; var datei = $"nrc-mini-{id}.jar"; var url = $"https://maven.norisk.gg/repository/norisk-production/gg/norisk/nrc-mini/{id}/{datei}";
-        using var a = await Http.GetAsync(url + ".sha1");
-        if (a.StatusCode == HttpStatusCode.NotFound) return null;
-        return new Mod(Source.NoRisk, "nrc-mini", id, datei, url, (await a.EnsureSuccessStatusCode().Content.ReadAsStringAsync()).Trim(), false);
     }
 
     static Mod FromCurse(JsonNode y, string project) => new(Source.CurseForge, project, "" + y["id"], (string)y["fileName"]!, (string?)y["downloadUrl"], (string?)y["hashes"]!.AsArray().FirstOrDefault(h => (int)h!["algo"]! == 1)?["value"] ?? "", false)

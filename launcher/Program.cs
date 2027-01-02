@@ -35,6 +35,13 @@ static class Program
         var ids = string.Join(' ', core.Profile([v]).Select(p => p.Id).Order(StringComparer.Ordinal));
         if (ids != $"1.21.1-forge 1.21.1-forge-2 {new string('a', 40)} grosse-spass grosse-spass-2 profil profil-con") wrong.Add((ids, "Profil-Ordner", true));
         if (core.Profile([v]).Find(p => p.Id == "1.21.1-forge") is not { Loader: Loader.Forge, Name: "Minecraft 1.21.1 Forge" }) wrong.Add((ids, "altes Profil", true));
+        // NRC Mini: geht aus alten Profilen heraus, auch ausgeschaltet; ein selbst hineingelegter und andere Mods bleiben
+        var nrcOrdner = Path.Combine(core.InstanceDir("1.21.1-forge"), "mods"); Directory.CreateDirectory(nrcOrdner); foreach (var n in new[] { "nrc-mini-1.jar", "nrc-mini-2.jar.disabled", "nrc-mini-eigen.jar", "a.jar" }) File.WriteAllText(Path.Combine(nrcOrdner, n), n);
+        File.WriteAllText(Path.Combine(nrcOrdner, "..", "flint-mods.json"), System.Text.Json.JsonSerializer.Serialize(new[] { new Mod(Source.NoRisk, "nrc-mini", "1", "nrc-mini-1.jar", null, "", true), new Mod(Source.NoRisk, "nrc-mini", "2", "nrc-mini-2.jar", null, "", false, true), new Mod(Source.Modrinth, "a", "1", "a.jar", null, "", false) }));
+        using (File.Open(Path.Combine(nrcOrdner, "nrc-mini-1.jar"), FileMode.Open, FileAccess.Read, FileShare.Read)) core.Profile([v]); // wie bei laufendem Spiel: die Liste muss stehen bleiben
+        if (core.Mods("1.21.1-forge").Count != 3) wrong.Add(("gesperrt", "NRC Mini", false));
+        core.Profile([v]); var übrig = string.Join(' ', Directory.GetFiles(nrcOrdner).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)) + " | " + string.Join(' ', core.Mods("1.21.1-forge").Select(m => m.File));
+        if (übrig != "a.jar nrc-mini-eigen.jar | a.jar") wrong.Add((übrig, "NRC Mini", false));
         // Von außen: Profile anderer Launcher erkennen, ein Modpack darf nichts neben seinen Ordner legen
         void Lege(string pfad, string text) { var f = Path.Combine(mc, "fremd", pfad); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text); }
         Lege("instances/a/mmc-pack.json", """{"components":[{"uid":"net.minecraft","version":"1.21.1"},{"uid":"net.fabricmc.fabric-loader","version":"0.16.5"}]}"""); Lege("instances/a/instance.cfg", "[General]\nname=Mein Pack\n"); Lege("instances/a/.minecraft/options.txt", "");

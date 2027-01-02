@@ -90,16 +90,6 @@ public sealed partial class Core(string mc, string data)
         if (!File.Exists(options)) File.WriteAllText(options, Options);
         var modernfix = Path.Combine(dir, "config", "modernfix-mixins.properties"); // sonst hält es unter Forge bei jedem Start mit einem Hinweis auf LazyDFU an
         if (!File.Exists(modernfix)) WriteAtomic(modernfix, "mixin.feature.warn_missing_perf_mods=false\n");
-        if (Mods(p.Id).Any(m => m.Source == Source.NoRisk))
-        {
-            var update = Path.Combine(dir, "NoRiskClient", "standalone-update.properties"); // sonst tauscht der Mod seine Datei selbst aus, und Flint kennt sie nicht mehr
-            if (!File.Exists(update)) WriteAtomic(update, "autoUpdate=false\n");
-            foreach (var o in new[] { "resourcepacks", "screenshots", "shaderpacks" }) // leere Ordner ersetzt er durch Verknüpfungen, falls jemand die Java-Argumente ändert
-                if (Directory.CreateDirectory(Path.Combine(dir, o)) is { LinkTarget: null } d && !d.EnumerateFileSystemInfos().Any()) File.WriteAllText(Path.Combine(d.FullName, ".flint"), "");
-            const string taste = "key_norisk.ui.modules:"; // liegt sonst wie Flints Menü auf Rechts-Shift und wäre nicht zu öffnen
-            var alt = File.ReadAllText(options); // ohne version-Zeile hält Minecraft die Datei für uralt und versteht nur die Zahl, beim Namen verwirft es alle Einstellungen
-            if (!alt.Contains(taste)) File.AppendAllText(options, (alt.EndsWith('\n') ? "" : "\n") + taste + (InRange(p.V.Id, "1.13", "") && ("\n" + alt).Contains("\nversion:") ? "key.keyboard.right.control" : "157") + "\n");
-        }
         Save(p);
         WriteAtomic(Path.Combine(dir, "flint-version.txt"), start);
         await WriteProfile(p, ramGb);
@@ -249,7 +239,6 @@ public sealed partial class Core(string mc, string data)
             var bytes = Resource(n); var file = Path.Combine(data, n);
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
-        if (Mods(p.Id).Any(m => m.Source == Source.NoRisk)) Directory.CreateDirectory(Path.Combine(InstanceDir(p.Id), "mods", ".index")); // daran erkennt NRC Mini, dass ein Launcher seine Datei verwaltet, und meldet keine Updates mehr
         return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} {(Englisch ? "-Dflint.sprache=en " : "")}" : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
     }
 
