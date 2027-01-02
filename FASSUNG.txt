@@ -1,2 +1,2 @@
-2.1.0
-NoRisk-Packs (.noriskpack) lassen sich als neues Profil importieren, am selben Ort wie .mrpack und .zip
+2.2.0
+Lieblingsserver auf der Startseite mit Spielerzahl und Beitreten, Wegpunkte mit Taste N, Todespunkte auf Servern abschaltbar, Lobby und Spielwelten getrennt
