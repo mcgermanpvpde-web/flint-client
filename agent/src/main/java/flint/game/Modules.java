@@ -74,7 +74,7 @@ final class Modules {
     Modules(Overlay o, Game g, String dir) {
         this.o = o; this.g = g; file = Paths.get(dir == null || dir.isEmpty() ? "." : dir, "flint.properties");
         BooleanSupplier ok = () -> true, pos = () -> g.position() != null;
-        int WELT = 1, SICHT = 2, KAMPF = 3, LAUF = 4, ZEIT = 5, LEISTUNG = 6, SERVER = 7; // Reiter im Menü
+        int WELT = 1, SICHT = 2, KAMPF = 3, LAUF = 4, ZEIT = 5, LEISTUNG = 6, SERVER = 7; // Reiter im Menü, die letzten drei stehen zusammen unter Infos
         int LO = Module.LO, RO = Module.RO, LU = Module.LU, RU = Module.RU;
         coords = hud(WELT, "coords", "Koordinaten", "Position, Biom und Himmelsrichtung", true, LO, "X: 1909|\nY: 72|S\nZ: 963|+\nBiom: Plains", this::coords, pos);
         hud(LEISTUNG, "fps", "FPS", "Bilder pro Sekunde", true, LO, "FPS: 240", () -> "FPS: " + fps, ok);
@@ -117,7 +117,7 @@ final class Modules {
         emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
         bild = new Bild(this, g);
         points = mod(WELT, "points", "Wegpunkte", "Markiert Orte und deine letzten Tode in der Welt", true, () -> o.punkte.available());
-        ping = mod(SERVER, "pingmark", "Ping-Markierung", "Taste drücken, und Freunde sehen kurz, wohin du schaust", true, () -> o.punkte.available());
+        ping = mod(WELT, "pingmark", "Ping-Markierung", "Taste drücken, und Freunde sehen kurz, wohin du schaust", true, () -> o.punkte.available());
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();
     }

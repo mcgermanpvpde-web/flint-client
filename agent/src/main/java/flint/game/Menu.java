@@ -6,20 +6,26 @@ import java.util.List;
 /** Das Rechts-Shift-Menü und der HUD-Editor. Die Flächen zeichnet der Shader in jedem Bild, die Pixeltexte werden nur bei Änderungen neu gemalt. */
 final class Menu {
     /** Maße in Schriftpixeln: Fenster und darin der Ausschnitt mit den Karten */
-    static final int W = 416, H = 234, X = 104, Y = 46, LW = 304, LH = 166, TABH = 16, CARDW = 98, CARDH = 32, STEP = 36;
+    static final int W = 416, H = 234, X = 104, Y = 46, LW = 304, LH = 166, TABH = 18, CARDW = 98, CARDH = 32, STEP = 36;
     /** Farben: Feuerstein und Funken. INK ist die Schrift auf GLOW. */
     static final int TEXT = 0xD6D0CA, DIM = 0x8F877F, INK = 0x2A1304, ACCENT = 0xFFA24D;
     private static final int PANEL1 = 0xF2242120, PANEL2 = 0xF6131211, EDGE1 = 0x40FFFFFF, EDGE2 = 0x12FFFFFF, SIDE = 0x40000000, FACE = 0x16FFFFFF, HOVER = 0x16FFFFFF, GLOW1 = 0xFFFFA24D, GLOW2 = 0xFFF2762E;
-    static final int TAB = 0, CARD = 1, ROW = 2, BUTTON = 3, COLOR = 4, SEARCH = 5, BACK = 6, TILE = 7, FIELD = 8; // Arten von Flächen
-    private static final int WARDROBE = 8, HUD = 9, SETTINGS = 10;
-    private static final String[] TABS = {"Start", "Welt", "Sicht", "Kampf", "Bewegung", "Zeit", "Leistung", "Server", "Garderobe", "HUD", "Optionen"};
-    private static final String[] INFO = {"Tippe einfach los, um ein Modul zu suchen", "Wo du bist und wie du zurückfindest", "Sehen, was sonst verborgen bleibt", "Alles Wichtige, wenn es ernst wird", "Laufen und Schleichen ohne Krampf im Finger", "Uhren für das Spiel und für dich", "Wie schnell dein Spiel läuft", "Verbindung und Mitspieler", "", "Größe, Platz und Hintergrund der Anzeigen", "Farbe und Tasten"};
+    static final int TAB = 0, CARD = 1, ROW = 2, BUTTON = 3, COLOR = 4, SEARCH = 5, BACK = 6, TILE = 7, FIELD = 8, GEAR = 9; // Arten von Flächen
+    private static final int INFOS = 5, WARDROBE = 6, SETTINGS = 7;
+    private static final String[] TABS = {"Start", "Welt", "Sicht", "Kampf", "Bewegung", "Infos", "Garderobe", "Optionen"};
+    private static final String[] INFO = {"Tippe einfach los, um ein Modul zu suchen", "Wo du bist und wie du zurückfindest", "Sehen, was sonst verborgen bleibt", "Alles Wichtige, wenn es ernst wird", "Laufen und Schleichen ohne Krampf im Finger", "Zeit, Leistung und Server auf einen Blick", "", "Anzeigen, Farbe und Tasten"};
     private static final String[] ICONS = {
-        "....#.... ...###... ..#####.. .#######. ######### .#######. .##...##. .##...##. .##...##.", "..#####.. .##.#.##. ##..#..## ######### #...#...# ######### ##..#..## .##.#.##. ..#####..",
-        "......... ..#####.. .#.....#. #..###..# #..###..# #..###..# .#.....#. ..#####..", ".......## ......### .....###. ....###.. .#.###... .####.... ..##..... .#.##.... #........",
-        "......... ##..##... .##..##.. ..##..##. ...##..## ..##..##. .##..##.. ##..##...", "..#####.. .#.....#. #...#...# #...#...# #...###.# #.......# #.......# .#.....#. ..#####..",
-        ".....##.. ....##... ...##.... ..##..... .#######. .....##.. ....##... ...##.... ..##.....", "......##. ......##. ...##.##. ...##.##. ...##.##. ##.##.##. ##.##.##. ##.##.##.", ".##...##. ####.#### ######### #.#####.# ..#####.. ..#####.. ..#####.. ..#####.. ..#####..",
-        "####.#### ####.#### ####.#### ####.#### ......... ####.#### ####.#### ####.#### ####.####", "......... ..##..... ######### ..##..... ......... .....##.. ######### .....##.."};
+        "....#.... ...###... ..#####.. .#######. ######### .#######. .##...##. .##...##. .##...##.",
+        "..#####.. .##.#.##. ##..#..## ######### #...#...# ######### ##..#..## .##.#.##. ..#####..",
+        "......... ..#####.. .#.....#. #..###..# #..###..# #..###..# .#.....#. ..#####..",
+        ".......## ......### .....###. ....###.. .#.###... .####.... ..##..... .#.##.... #........",
+        "......... ##..##... .##..##.. ..##..##. ...##..## ..##..##. .##..##.. ##..##...",
+        ".....##.. ....##... ...##.... ..##..... .#######. .....##.. ....##... ...##.... ..##.....",
+        ".##...##. ####.#### ######### #.#####.# ..#####.. ..#####.. ..#####.. ..#####.. ..#####..",
+        "......... ..##..... ######### ..##..... ......... .....##.. ######### .....##.."};
+    private static final String ZAHNRAD = "....#.... .#.###.#. ..#####.. .###.###. ###...### .###.###. ..#####.. .#.###.#. ....#....", PFEILE = "....#.... ...###... ....#.... .#..#..#. ######### .#..#..#. ....#.... ...###... ....#....",
+        FAHNE = ".##...... .#####... .#######. .#######. .#####... .##...... .##...... .##...... .##......", LEUTE = "..#...... .###..#.. .###.###. ..#..###. .###..#.. #####.##. #####.### #####.### .........";
+    private static final String TIPP = "Ein Klick schaltet um, das Zahnrad öffnet die Einstellungen";
     boolean open, edit;
     private final Overlay o;
     private final Modules m;
@@ -75,7 +81,11 @@ final class Menu {
     private int bind;
     private boolean dirty;
     private long openedAt, last;
-    private double scroll, scrollTo;
+    private double scroll, scrollTo, davor;
+    /** Was beim Öffnen von Start eingeschaltet war. Wer dort etwas ausschaltet, soll die Karte nicht unter der Maus verlieren. */
+    private final List<Module> an = new ArrayList<>();
+    /** So weit nach unten sind die Zeilen durch Überschriften gerückt */
+    private int schub;
     private float pill;
     private Gl owner;
     private Gl.Tex tex, list, tip, black, white, hint;
@@ -94,7 +104,7 @@ final class Menu {
 
     Menu(Overlay o) { this.o = o; m = o.mods; wardrobe = new Kleiderschrank(o, this); }
 
-    void toggle(boolean on) { if (on) o.skins.neu(); open = on; query = ""; show(null); edit(false); }
+    void toggle(boolean on) { if (on) o.skins.neu(); open = on; query = ""; set = null; show(null); edit(false); }
 
     /** Die Seite, die gerade zu sehen ist */
     private Seite page() { return !open || edit ? null : page != null ? page : set == null && query.isEmpty() && tab == WARDROBE ? wardrobe : null; }
@@ -107,7 +117,21 @@ final class Menu {
 
     void garderobe() { show(null); query = ""; tab = WARDROBE; }
 
-    void show(Module x) { if (page != null) page.zu(); page = null; wardrobe.zu(); set = x; bind = 0; scroll = scrollTo = 0; dirty = true; }
+    /** Öffnet die Einstellungen eines Moduls. null = zurück zu den Karten, dorthin, wo man war */
+    void show(Module x) {
+        double hin = x == null && set != null ? davor : 0;
+        if (x != null && set == null) davor = scrollTo;
+        if (page != null) page.zu(); page = null; wardrobe.zu(); set = x; bind = 0; scroll = scrollTo = hin; dirty = true;
+        an.clear(); for (Module y : m.all) if (y.on && y != m.kosmetik) an.add(y);
+    }
+
+    /** Oberkante eines Reiters. Garderobe und Optionen stehen etwas abgesetzt, darin sind keine Module. */
+    private static int tabY(int i) { return 31 + i * TABH + (i >= WARDROBE ? 7 : 0); }
+
+    private static int reiter(Module x) { return Math.min(x.tab, INFOS); }
+
+    /** Überschrift, unter der ein Modul steht */
+    private static String gruppe(Module x) { return x.tab == 5 ? "Zeit" : x.tab == 6 ? "Leistung" : x.tab == 7 ? "Server" : x.hud() ? "Auf dem Bildschirm" : "Funktionen"; }
 
     void edit(boolean on) { edit = on; drag = null; bind = 0; dirty = true; openedAt = System.nanoTime(); }
 
@@ -141,7 +165,8 @@ final class Menu {
         gl.round(l, t, W * s, H * s, 9 * s, 0, PANEL1, PANEL2, f);
         gl.round(l, t, W * s, H * s, 9 * s, Math.max(1, s / 2f), EDGE1, EDGE2, f);
         gl.round(l + 5 * s, t + 5 * s, 90 * s, (H - 10) * s, 6 * s, 0, SIDE, SIDE, f);
-        if (query.isEmpty() && (p == null || p == wardrobe)) { pill += (tab * TABH - pill) * k; gl.round(l + 8 * s, t + Math.round((31 + pill) * s), 84 * s, 15 * s, 5 * s, 0, GLOW1, GLOW2, f); }
+        if (query.isEmpty() && (p == null || p == wardrobe)) { pill += (tabY(tab) - 31 - pill) * k; gl.round(l + 8 * s, t + Math.round((31 + pill) * s), 84 * s, (TABH - 1) * s, 5 * s, 0, GLOW1, GLOW2, f); }
+        gl.round(l + 14 * s, t + (tabY(WARDROBE) - 4) * s, 72 * s, Math.max(1, s / 2f), 0, 0, 0x28FFFFFF, 0x28FFFFFF, f);
         for (int i = 0; i < areas.size(); i++) {
             Area a = areas.get(i);
             a.hot += ((i == hover && a.run != null ? 1 : 0) - a.hot) * k; a.lit += ((a.on ? 1 : 0) - a.lit) * k;
@@ -156,7 +181,7 @@ final class Menu {
         if (p != null) p.rest(gl, l, t, s, f);
         if (listH > vh) { float h = vh * s * vh / (float) listH; gl.round(l + (vx + vw + 3) * s, t + vy * s + (vh * s - h) * (float) (scroll / (listH - vh)), 2 * s, h, s, 0, 0x60FFFFFF, 0x60FFFFFF, f); }
         gl.draw(tex, l, t, W * s, H * s, f);
-        String info = p != null && !p.sagt().isEmpty() ? p.sagt() : hover >= 0 && !areas.get(hover).tip.isEmpty() ? areas.get(hover).tip : p != null ? p.tipp() : set != null ? "Esc führt zurück zu den Modulen" : tab < HUD || !query.isEmpty() ? "Rechtsklick öffnet die Einstellungen eines Moduls" : "Esc schließt das Menü";
+        String info = p != null && !p.sagt().isEmpty() ? p.sagt() : hover >= 0 && !areas.get(hover).tip.isEmpty() ? areas.get(hover).tip : p != null ? p.tipp() : set != null ? "Esc führt zurück zu den Modulen" : tab != SETTINGS || !query.isEmpty() ? TIPP : "Esc schließt das Menü";
         if (!info.equals(tipShown)) { tipShown = info; Canvas c = new Canvas(LW, 9); c.text(info, 0, 0, DIM); tip.set(c); }
         gl.draw(tip, l + X * s, t + (H - 15) * s, tip.w * s, tip.h * s, f);
     }
@@ -166,6 +191,7 @@ final class Menu {
         float w = a.w * u, h = a.h * u, r = 5 * u, line = Math.max(1, u / 2f);
         switch (a.kind) {
             case TAB: gl.round(x, y, w, h, r, 0, HOVER, HOVER, f * a.hot); break;
+            case GEAR: gl.round(x, y, w, h, 4 * u, 0, 0x38FFFFFF, 0x38FFFFFF, f * a.hot); break;
             case SEARCH: gl.round(x, y, w, h, r, 0, FACE, FACE, f); gl.round(x, y, w, h, r, line, GLOW1, GLOW2, f * a.lit); break;
             case ROW: gl.round(x, y, w, h, r, 0, 0x0EFFFFFF, 0x0EFFFFFF, f); break;
             case COLOR: gl.round(x + 2 * u, y + 2 * u, w - 4 * u, h - 4 * u, 3 * u, 0, 0xFF000000 | a.rgb, 0xFF000000 | a.rgb, f); gl.round(x, y, w, h, 4 * u, u, 0xFFFFFFFF, 0xFFFFFFFF, f * Math.max(a.lit, a.hot * .5f)); break;
@@ -213,14 +239,15 @@ final class Menu {
 
     private void paint() {
         List<Area> old = new ArrayList<>(areas);
-        areas.clear(); wide.clear(); vx = X; vy = Y; vw = LW; vh = LH;
+        areas.clear(); wide.clear(); schub = 0; vx = X; vy = Y; vw = LW; vh = LH;
         Canvas c = new Canvas(W, H), l;
         c.text("Flint", 14, 11, ACCENT, 2);
         for (int i = 0; i < TABS.length; i++) {
-            int t = i, y = 31 + i * TABH; boolean here = tab == i && query.isEmpty() && (page == null || page == wardrobe);
-            add(TAB, 8, y, 84, 15, TABS[i], "", false, () -> { tab = t; query = ""; show(null); });
-            c.icon(ICONS[i], 13, y + 3, here ? INK : DIM);
-            if (here) c.plain(TABS[i], 26, y + 4, INK); else c.text(TABS[i], 26, y + 4, TEXT);
+            int t = i, y = tabY(i); boolean here = tab == i && query.isEmpty() && (page == null || page == wardrobe);
+            add(TAB, 8, y, 84, TABH - 1, TABS[i], "", false, () -> { tab = t; query = ""; set = null; show(null); });
+            c.icon(ICONS[i], 13, y + 4, here ? INK : DIM);
+            if (here) c.plain(TABS[i], 26, y + 5, INK); else c.text(TABS[i], 26, y + 5, TEXT);
+            fits(TABS[i], 64);
         }
         add(SEARCH, 8, H - 26, 84, 17, "Suche", "Tippe einfach los. Ein Klick leert die Suche", !query.isEmpty(), () -> { query = ""; show(null); });
         c.text(query.isEmpty() ? "Suchen" : Sprache.roh(query + "_"), 14, H - 21, query.isEmpty() ? DIM : 0xFFFFFF);
@@ -245,28 +272,64 @@ final class Menu {
             finish(c, l, old);
             return;
         }
+        boolean suche = !find.isEmpty(), start = tab == 0 && !suche;
         List<Module> show = new ArrayList<>();
-        for (Module x : m.all) if (find.isEmpty() ? tab == 0 || x.tab == tab : sucht(x).contains(find)) show.add(x);
-        if (tab < HUD || !find.isEmpty()) {
-            listH = (show.size() + 2) / 3 * STEP - STEP + CARDH;
-            l = new Canvas(LW, listH);
-            for (int i = 0; i < show.size(); i++) card(l, show.get(i), i % 3 * 103, i / 3 * STEP);
+        for (Module x : start ? an : m.all) if (start || (suche ? sucht(x).contains(find) : reiter(x) == tab && x != m.kosmetik)) show.add(x); // die Garderobe hat ihren eigenen Reiter
+        if (tab != SETTINGS || suche) {
+            if (!suche) show.sort((a, b) -> a.tab != b.tab ? a.tab - b.tab : Boolean.compare(a.hud(), b.hud()));
+            l = new Canvas(LW, listH = karten(null, show, start, suche));
+            karten(l, show, start, suche);
         } else {
-            listH = (tab == HUD ? 4 : 5) * 25;
-            l = new Canvas(LW, listH);
-            if (tab == HUD) hudRows(l); else settings(l);
+            l = new Canvas(LW, listH = 10 * 25 + 2 * KOPF);
+            options(l);
         }
-        c.text(find.isEmpty() ? TABS[tab] : "Suche", X, 11, 0xFFFFFF, 2);
-        c.text(find.isEmpty() ? INFO[tab] : show.isEmpty() ? "Kein Modul gefunden" : show.size() == 1 ? "1 Modul gefunden" : show.size() + " Module gefunden", X, 31, TEXT);
-        if (find.isEmpty() && tab == 1 && m.points.available.getAsBoolean()) { add(BACK, X + LW - 72, 11, 72, 17, "Wegpunkte verwalten", "Punkte setzen, ändern und löschen", false, () -> open(new Punkteseite(o, this, null))); c.center("Wegpunkte", X + LW - 36, 16, 0xFFFFFF); }
-        if (find.isEmpty() && (tab == 0 || tab == 7) && o.game.eigeneWelt() != null) { add(BACK, X + LW - 72, 11, 72, 17, "Für Freunde öffnen", "Freunde spielen in deiner Welt mit, auch übers Internet", false, () -> open(new Freundeseite(o, this))); c.center("Für Freunde", X + LW - 36, 16, 0xFFFFFF); }
+        scrollTo = Math.max(0, Math.min(listH - vh, scrollTo));
+        c.text(suche ? "Suche" : TABS[tab], X, 11, 0xFFFFFF, 2);
+        c.text(!suche ? INFO[tab] : show.isEmpty() ? "Kein Modul gefunden" : show.size() == 1 ? "1 Modul gefunden" : show.size() + " Module gefunden", X, 31, TEXT);
+        if (!suche) fits(INFO[tab], LW);
         finish(c, l, old);
+    }
+
+    private static final int KOPF = 15;
+
+    /** Karten in drei Spalten, neue Gruppen bekommen eine Überschrift. Liefert die Höhe, mit c = null nur die. */
+    private int karten(Canvas c, List<Module> show, boolean start, boolean suche) {
+        int y = 0, spalte = 0; String jetzt = "";
+        if (start) { if (c != null) schnell(c); y = CARDH + 8; }
+        boolean eine = !start; for (Module x : show) eine &= gruppe(x).equals(gruppe(show.get(0)));
+        for (Module x : show) {
+            String g = start ? "Eingeschaltet" : suche || eine ? "" : gruppe(x);
+            if (!g.equals(jetzt)) {
+                if (spalte > 0) { spalte = 0; y += STEP; }
+                if (!jetzt.isEmpty()) y += 4;
+                if (c != null) c.text(g, 2, y + 2, DIM);
+                jetzt = g; y += KOPF;
+            }
+            if (c != null) card(c, x, spalte * 103, y);
+            if (++spalte == 3) { spalte = 0; y += STEP; }
+        }
+        if (start && show.isEmpty()) { if (c != null) c.text("Noch ist nichts an. Links stehen alle Module nach Themen", 2, y + 2, DIM); return y + 12; }
+        return spalte > 0 ? y + CARDH : Math.max(1, y - STEP + CARDH);
+    }
+
+    /** Die drei Wege, für die man das Menü sonst noch öffnet */
+    private void schnell(Canvas c) {
+        boolean punkte = o.game.world && m.points.available.getAsBoolean(), welt = o.game.eigeneWelt() != null;
+        kachel(c, 0, PFEILE, "HUD anordnen", "Verschieben", "Elemente verschieben, sie rasten aneinander ein", () -> edit(true));
+        kachel(c, 1, FAHNE, "Wegpunkte", punkte ? "Verwalten" : "Geht hier nicht", "Punkte setzen, ändern und löschen", punkte ? () -> open(new Punkteseite(o, this, null)) : null);
+        kachel(c, 2, LEUTE, "Für Freunde", welt ? "Welt öffnen" : "Eigene Welt nötig", "Freunde spielen in deiner Welt mit, auch übers Internet", welt ? () -> open(new Freundeseite(o, this)) : null);
+    }
+
+    private void kachel(Canvas c, int i, String bild, String titel, String zeile, String tipp, Runnable r) {
+        int x = i * 103; add(TILE, x, 0, CARDW, CARDH, "Knopf " + titel, tipp, false, r);
+        c.icon(bild, x + 8, 11, r == null ? DIM : ACCENT); c.text(titel, x + 23, 7, r == null ? DIM : 0xFFFFFF); c.text(zeile, x + 23, 19, DIM);
+        fits(titel, CARDW - 26); fits(zeile, CARDW - 26);
     }
 
     /** Worin die Suche sucht, auf Englisch zählen beide Sprachen */
     private static String sucht(Module x) {
         StringBuilder b = new StringBuilder();
-        for (String s : new String[] {x.name, x.desc, TABS[x.tab], x.hud() ? "Größe" : "", x.hud() ? "Hintergrund" : "", x.hud() ? "Farbe" : ""}) b.append(s).append(' ').append(Sprache.t(s)).append(' ');
+        for (String s : new String[] {x.name, x.desc, TABS[reiter(x)], gruppe(x), x.hud() ? "Größe" : "", x.hud() ? "Hintergrund" : "", x.hud() ? "Farbe" : ""}) b.append(s).append(' ').append(Sprache.t(s)).append(' ');
         return b.toString().toLowerCase();
     }
 
@@ -279,6 +342,10 @@ final class Menu {
         boolean ok = x.available.getAsBoolean() || o.game.found() && !o.game.world, on = x.on && ok; // ohne Welt noch nicht entscheidbar
         add(CARD, cx, cy, CARDW, CARDH, x.name, ok ? x.desc : "In dieser Version nicht verfügbar", on, ok ? () -> x.on = !x.on : null).mod = x;
         c.text(x.name, cx + 7, cy + 7, !ok ? DIM : 0xFFFFFF);
+        if (ok) { // liegt über der Karte, ein Klick darauf schaltet das Modul also nicht um
+            add(GEAR, cx + CARDW - 45, cy + 16, 16, 14, "Zahnrad " + x.name, "Einstellungen: " + x.name, false, () -> show(x));
+            c.icon(ZAHNRAD, cx + CARDW - 41, cy + 18, 0xA8A098);
+        }
         c.text(!ok ? "Geht hier nicht" : on ? "An" : "Aus", cx + 7, cy + 19, on ? ACCENT : DIM);
     }
 
@@ -288,11 +355,11 @@ final class Menu {
         button(c, i++, "Modul", "Ein- und ausschalten", x.on ? "An" : "Aus", () -> x.on = !x.on);
         button(c, i++, "Taste", "Schaltet das Modul im Spiel um. Esc entfernt die Taste", bind == 3 ? "Taste drücken" : name(x.key), () -> bind = 3);
         if (x == m.zoom) i = zoomRows(c, i);
-        if (x == m.watch) watchRow(c, i++);
-        if (x == m.emotes) emoteRow(c, i++);
+        if (x == m.watch) taste(c, i++, "Stoppuhr-Taste", "Klicken und dann die neue Taste drücken", 2, m.watchKey);
+        if (x == m.emotes) taste(c, i++, "Emote-Taste", "Klicken und dann die neue Taste drücken", 4, m.emoteKey);
         if (x == m.kosmetik) button(c, i++, "Umziehen", "Im Reiter Garderobe mit Figur und Bildern", "Zur Garderobe", this::garderobe);
         if (x == m.points) i = pointRows(c, i);
-        if (x == m.ping) button(c, i++, "Ping-Taste", "Zeigt Freunden auf demselben Server, wohin du schaust", bind == 6 ? "Taste drücken" : name(m.pingKey), () -> bind = 6);
+        if (x == m.ping) taste(c, i++, "Ping-Taste", "Zeigt Freunden auf demselben Server, wohin du schaust", 6, m.pingKey);
         if (x == m.coords) button(c, i++, "Biom", "Zeigt unter den Koordinaten das Biom", m.biome ? "An" : "Aus", () -> m.biome = !m.biome);
         if (x == m.bright) stepper(c, i++, "Helligkeit", "15 ist taghell, 2 nur etwas heller als sonst", "" + m.gamma, d -> m.gamma = Math.max(2, Math.min(15, m.gamma + d)));
         if (x == m.danger) stepper(c, i++, "Warnen ab", "So viele Herzen hast du dann noch", m.hearts == 1 ? "1 Herz" : m.hearts + " Herzen", d -> m.hearts = Math.max(1, Math.min(9, m.hearts + d)));
@@ -325,7 +392,7 @@ final class Menu {
 
     private int pointRows(Canvas c, int i) {
         button(c, i++, "Deine Punkte", "Punkte setzen, ändern und löschen", "Verwalten", () -> open(new Punkteseite(o, this, null)));
-        button(c, i++, "Neuer Punkt", "Diese Taste setzt im Spiel einen Punkt, wo du stehst", bind == 5 ? "Taste drücken" : name(m.pointKey), () -> bind = 5);
+        taste(c, i++, "Neuer Punkt", "Diese Taste setzt im Spiel einen Punkt, wo du stehst", 5, m.pointKey);
         button(c, i++, "Lichtstrahl", "Ein Strahl bis in den Himmel über jedem Punkt", m.pointBeam ? "An" : "Aus", () -> m.pointBeam = !m.pointBeam);
         stepper(c, i++, "Todespunkte", "So viele bleiben je Welt, gilt ab dem nächsten Tod", m.pointDeaths == 0 ? "Keine" : "" + m.pointDeaths, d -> { m.pointDeaths = Math.max(0, Math.min(5, m.pointDeaths + d)); });
         button(c, i++, "Tode auf Servern", "Aus: Todespunkte gibt es nur in deinen eigenen Welten", m.pointServer ? "An" : "Aus", () -> m.pointServer = !m.pointServer);
@@ -336,44 +403,46 @@ final class Menu {
 
     void colors(Canvas c, int i, String tip, int now, java.util.function.IntConsumer r) {
         row(c, i, "Farbe");
-        for (int k = 0; k < Modules.COLORS.length; k++) { int n = k; add(COLOR, 299 - (Modules.COLORS.length - k) * 17, i * 25 + 3, 16, 16, "Farbe " + k, tip, now == k, () -> r.accept(n)).rgb = Modules.COLORS[k]; }
+        for (int k = 0; k < Modules.COLORS.length; k++) { int n = k; add(COLOR, 299 - (Modules.COLORS.length - k) * 17, i * 25 + 3 + schub, 16, 16, "Farbe " + k, tip, now == k, () -> r.accept(n)).rgb = Modules.COLORS[k]; }
     }
 
     private int zoomRows(Canvas c, int i) {
-        button(c, i++, "Zoom-Taste", "Klicken und dann die neue Taste drücken", bind == 1 ? "Taste drücken" : name(m.zoomKey), () -> bind = 1);
+        taste(c, i++, "Zoom-Taste", "Klicken und dann die neue Taste drücken", 1, m.zoomKey);
         stepper(c, i++, "Zoom-Stärke", "Beim Zoomen geht das auch mit dem Mausrad", Math.round(m.zoomFactor) + "x", d -> m.zoomFactor = Math.max(2, Math.min(10, m.zoomFactor + d)));
         return i;
     }
 
-    private void watchRow(Canvas c, int i) { button(c, i, "Stoppuhr-Taste", "Klicken und dann die neue Taste drücken", bind == 2 ? "Taste drücken" : name(m.watchKey), () -> bind = 2);
+    private void kopf(Canvas c, int i, String s) { c.text(s, 2, i * 25 + schub + 2, DIM); schub += KOPF; }
+
+    /** Was für alle Module gilt, und alle Tasten auf einen Blick */
+    private void options(Canvas c) {
+        int i = 0;
+        kopf(c, i, "Auf dem Bildschirm");
+        button(c, i++, "Anordnen", "Elemente verschieben, sie rasten aneinander ein", "Starten", () -> edit(true));
+        stepper(c, i++, "Größe", "Einzelne Elemente änderst du beim Anordnen per Mausrad", m.hudSize == 0 ? "Auto" : m.hudSize + "x", d -> m.hudSize = Math.max(0, Math.min(8, m.hudSize + d)));
+        colors(c, i++, "Gilt für HUD und Fadenkreuz", m.accent, n -> m.accent = n);
+        button(c, i++, "Hintergrund", "Gilt für alle. Einzeln geht es mit dem Zahnrad eines Moduls", m.background ? "An" : "Aus", () -> { m.background = !m.background; if (!m.background) for (Module x : m.all) if (x.box == 1) x.box = -1; });
+        button(c, i++, "Positionen", "Alle Elemente zurück an ihren Startplatz", "Zurücksetzen", () -> { for (Module x : m.all) { x.x = -1; x.size = 0; x.to = null; } });
+        kopf(c, i, "Tasten");
+        taste(c, i++, "Zoom-Taste", "Klicken und dann die neue Taste drücken", 1, m.zoomKey);
+        taste(c, i++, "Emote-Taste", "Klicken und dann die neue Taste drücken", 4, m.emoteKey);
+        taste(c, i++, "Neuer Punkt", "Diese Taste setzt im Spiel einen Punkt, wo du stehst", 5, m.pointKey);
+        taste(c, i++, "Ping-Taste", "Zeigt Freunden auf demselben Server, wohin du schaust", 6, m.pingKey);
+        taste(c, i, "Stoppuhr-Taste", "Klicken und dann die neue Taste drücken", 2, m.watchKey);
     }
 
-    private void emoteRow(Canvas c, int i) { button(c, i, "Emote-Taste", "Klicken und dann die neue Taste drücken", bind == 4 ? "Taste drücken" : name(m.emoteKey), () -> bind = 4); }
-
-    private void hudRows(Canvas c) {
-        button(c, 0, "Anordnen", "Elemente verschieben, sie rasten aneinander ein", "Starten", () -> edit(true));
-        stepper(c, 1, "Größe", "Einzelne Elemente änderst du beim Anordnen per Mausrad", m.hudSize == 0 ? "Auto" : m.hudSize + "x", d -> m.hudSize = Math.max(0, Math.min(8, m.hudSize + d)));
-        button(c, 2, "Hintergrund", "Gilt für alle. Einzeln geht es per Rechtsklick auf ein Modul", m.background ? "An" : "Aus", () -> { m.background = !m.background; if (!m.background) for (Module x : m.all) if (x.box == 1) x.box = -1; });
-        button(c, 3, "Positionen", "Alle Elemente zurück an ihren Startplatz", "Zurücksetzen", () -> { for (Module x : m.all) { x.x = -1; x.size = 0; x.to = null; } });
-    }
-
-    private void settings(Canvas c) {
-        colors(c, 0, "Gilt für HUD und Fadenkreuz", m.accent, n -> m.accent = n);
-        int i = zoomRows(c, 1);
-        watchRow(c, i++);
-        emoteRow(c, i);
-    }
+    private void taste(Canvas c, int i, String titel, String tipp, int nr, int jetzt) { button(c, i, titel, tipp, bind == nr ? "Taste drücken" : name(jetzt), () -> bind = nr); }
 
     /** Merkt für die Tests, was nicht passt. */
     void fits(String s, int room) { if (Canvas.width(s) > room) wide.add(s + " " + Canvas.width(s) + ">" + room); }
 
-    void row(Canvas c, int i, String title) { fits(title, 186); add(ROW, 0, i * 25, LW, 22, title, "", false, null); c.text(title, 9, i * 25 + 7, 0xFFFFFF); }
+    void row(Canvas c, int i, String title) { fits(title, 186); add(ROW, 0, i * 25 + schub, LW, 22, title, "", false, null); c.text(title, 9, i * 25 + 7 + schub, 0xFFFFFF); }
 
     void button(Canvas c, int i, String title, String tip, String label, Runnable r) {
         row(c, i, title);
         boolean on = label.equals("An"); fits(label, 98);
-        add(BUTTON, 199, i * 25 + 3, 102, 16, title, tip, on, r);
-        label(c, label, 250, i * 25 + 7, on);
+        add(BUTTON, 199, i * 25 + 3 + schub, 102, 16, title, tip, on, r);
+        label(c, label, 250, i * 25 + 7 + schub, on);
     }
 
     static void label(Canvas c, String s, int x, int y, boolean on) { if (on) c.plain(s, x - Canvas.width(s) / 2, y, INK); else c.center(s, x, y, 0xFFFFFF); }
@@ -382,10 +451,10 @@ final class Menu {
         row(c, i, title); fits(label, 60);
         for (int d = -1; d <= 1; d += 2) {
             int n = d, x = d < 0 ? 199 : 281;
-            add(BUTTON, x, i * 25 + 3, 20, 16, title + (d < 0 ? " -" : " +"), tip, false, () -> r.accept(n));
-            c.center(d < 0 ? "-" : "+", x + 10, i * 25 + 7, 0xFFFFFF);
+            add(BUTTON, x, i * 25 + 3 + schub, 20, 16, title + (d < 0 ? " -" : " +"), tip, false, () -> r.accept(n));
+            c.center(d < 0 ? "-" : "+", x + 10, i * 25 + 7 + schub, 0xFFFFFF);
         }
-        c.center(label, 250, i * 25 + 7, 0xFFFFFF);
+        c.center(label, 250, i * 25 + 7 + schub, 0xFFFFFF);
     }
 
     private static String name(int k) {
@@ -478,6 +547,7 @@ final class Menu {
         StringBuilder b = new StringBuilder();
         for (String s : wide) b.append(s).append(", ");
         for (Module x : m.all) { if (Canvas.width(x.name) > CARDW - 14) b.append(x.name).append(", "); if (Canvas.width(x.desc) > LW) b.append(x.desc).append(", "); }
+        if (Canvas.width(TIPP) > LW) b.append(TIPP).append(", ");
         for (Area a : areas) if (Canvas.width(a.tip) > LW) b.append(a.tip).append(", ");
         return b.toString();
     }

@@ -11,7 +11,7 @@ final class Module {
     /** HUD-Text, null = gerade nichts anzuzeigen. "links|rechts" setzt den zweiten Teil in eine rechte Spalte. Selbst null bei Modulen ohne HUD. */
     final Supplier<String> text;
     final BooleanSupplier available;
-    /** Reiter im Menü, siehe Menu.TABS */
+    /** Reiter im Menü, siehe Menu.reiter und Menu.gruppe */
     final int home, tab;
     boolean on;
     BiFunction<Module, String, Canvas> paint;

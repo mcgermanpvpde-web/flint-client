@@ -47,7 +47,9 @@ final class Kleiderschrank extends Menu.Seite {
     private static boolean hinten(int art) { return art == Kosmetik.UMHANG || art == Kosmetik.FLUEGEL || art == Kosmetik.RUECKEN; }
 
     @Override int bauen(Canvas fest, Canvas l) {
-        if (!o.mods.kosmetik.on) { menu.add(Menu.BACK, Menu.X + Menu.LW - 72, 11, 72, 17, "Anziehen", "Das Modul Garderobe ist aus, im Spiel trägst du gerade nichts davon", false, () -> { o.mods.kosmetik.on = true; o.mods.save(); }); fest.center("Einschalten", Menu.X + Menu.LW - 36, 16, 0xFFFFFF); }
+        boolean da = o.mods.kosmetik.on;
+        menu.add(Menu.BACK, Menu.X + Menu.LW - 72, 11, 72, 17, da ? "Ausziehen" : "Anziehen", da ? "Blendet im Spiel alles aus der Garderobe aus, auch bei anderen" : "Die Garderobe ist aus, im Spiel trägst du gerade nichts davon", false, () -> { o.mods.kosmetik.on = !da; o.mods.save(); });
+        fest.center(da ? "Ausschalten" : "Einschalten", Menu.X + Menu.LW - 36, 16, 0xFFFFFF);
         int breit = 0, n = Kosmetik.NAMEN.length;
         for (String s : Kosmetik.NAMEN) breit += Canvas.width(s);
         int rand = Math.max(2, (w - breit - 2 * (n - 1)) / n), at = x; // rechts und links zusammen
