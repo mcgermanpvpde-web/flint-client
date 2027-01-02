@@ -148,7 +148,7 @@ public final class Overlay implements Client {
     }
 
     void toggleMenu(boolean open) {
-        if (open == menu.open) return;
+        if (open == menu.open) return; if (open) toggleWheel(false);
         menu.toggle(open);
         if (open) { regrab = grabbed; if (grabbed) grab(false); }
         else { mods.save(); if (regrab) grab(true); }
