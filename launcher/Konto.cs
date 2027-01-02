@@ -49,7 +49,7 @@ public sealed partial class Core
     public void Wähle(Konto k)
     {
         if (Angemeldet() is { } alt && alt.Id != k.Id) Verschlüssele(AnderesKonto(alt.Id), JsonSerializer.Serialize(alt));
-        Verschlüssele(KontoDatei, JsonSerializer.Serialize(k)); File.Delete(AnderesKonto(k.Id));
+        Verschlüssele(KontoDatei, JsonSerializer.Serialize(k)); if (File.Exists(AnderesKonto(k.Id))) File.Delete(AnderesKonto(k.Id)); // File.Delete verzeiht eine fehlende Datei, aber keinen fehlenden Ordner
     }
 
     /// <summary>Öffnet die Anmeldeseite von Microsoft und wartet, bis der Browser mit dem Ergebnis zurückkommt.</summary>
