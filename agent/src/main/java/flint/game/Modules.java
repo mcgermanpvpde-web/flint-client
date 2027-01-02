@@ -41,9 +41,10 @@ final class Modules {
     float zoomFactor = 4;
     boolean background = true, biome = true;
     final Bild bild;
-    /** Wegpunkte: Taste für einen neuen, Lichtstrahl, so viele Tode bleiben, Nether und Oberwelt umrechnen */
-    int pointKey, pointDeaths = 3;
-    boolean pointBeam = true, pointNether;
+    /** Wegpunkte: Taste für einen neuen, Lichtstrahl, so viele Tode bleiben (0 = keine), Nether und Oberwelt umrechnen, Tode auch auf Servern, Lobby und Spielwelten eines Servers trennen */
+    private static final int POINT_KEY = 78; // N
+    int pointKey = POINT_KEY, pointDeaths = 3;
+    boolean pointBeam = true, pointNether, pointServer = true, pointSplit = true;
     private final Overlay o;
     private final Game g;
     private final Path file;
@@ -463,12 +464,17 @@ final class Modules {
             background = !"false".equals(p.getProperty("background")); biome = !"false".equals(p.getProperty("biome"));
             gamma = (int) clamp(p.getProperty("fullbrightGamma", "15"), 2, 15); hearts = (int) clamp(p.getProperty("dangerHearts", "3"), 1, 9);
             bild.load(p);
-            pointKey = (int) clamp(p.getProperty("pointKey", "0"), 0, 511); pointDeaths = (int) clamp(p.getProperty("pointDeaths", "3"), 1, 5); pointBeam = !"false".equals(p.getProperty("pointBeam")); pointNether = "true".equals(p.getProperty("pointNether"));
+            pointKey = (int) clamp(p.getProperty("pointKey2", p.getProperty("pointKey", "0")), 0, 511); pointDeaths = (int) clamp(p.getProperty("pointDeaths", "3"), 0, 5); pointServer = !"false".equals(p.getProperty("pointServer")); pointSplit = !"false".equals(p.getProperty("pointSplit")); pointBeam = !"false".equals(p.getProperty("pointBeam")); pointNether = "true".equals(p.getProperty("pointNether"));
             savedGamma = Double.parseDouble(p.getProperty("gamma", "NaN"));
             for (Module m : all) {
                 m.on = Boolean.parseBoolean(p.getProperty(m.id, "" + m.on));
                 m.key = (int) clamp(p.getProperty(m.id + ".key", "0"), 0, 511); m.rgb = (int) clamp(p.getProperty(m.id + ".rgb", "" + m.rgb), -1, COLORS.length - 1); m.box = (int) clamp(p.getProperty(m.id + ".box", "-1"), -1, 1);
                 m.x = clamp(p.getProperty(m.id + ".x", "-1"), -1, 1); m.y = clamp(p.getProperty(m.id + ".y", "0"), 0, 1); m.size = (int) clamp(p.getProperty(m.id + ".size", "0"), -8, 8);
+            }
+            if (pointKey == 0 && p.getProperty("pointKey2") == null) { // bis 2.1 gab es ab Werk keine Taste, die 0 hat also niemand gewählt
+                boolean frei = zoomKey != POINT_KEY && watchKey != POINT_KEY && emoteKey != POINT_KEY;
+                for (Module m : all) frei &= m.key != POINT_KEY;
+                if (frei) pointKey = POINT_KEY;
             }
             for (Module m : all) {
                 String[] d = p.getProperty(m.id + ".dock", "").split(",");
@@ -486,7 +492,7 @@ final class Modules {
         p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("emoteKey", "" + emoteKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
         p.setProperty("gamma", "" + savedGamma); p.setProperty("biome", "" + biome); p.setProperty("fullbrightGamma", "" + gamma); p.setProperty("dangerHearts", "" + hearts);
         bild.save(p);
-        p.setProperty("pointKey", "" + pointKey); p.setProperty("pointDeaths", "" + pointDeaths); p.setProperty("pointBeam", "" + pointBeam); p.setProperty("pointNether", "" + pointNether);
+        p.setProperty("pointKey2", "" + pointKey); p.setProperty("pointServer", "" + pointServer); p.setProperty("pointSplit", "" + pointSplit); p.setProperty("pointDeaths", "" + pointDeaths); p.setProperty("pointBeam", "" + pointBeam); p.setProperty("pointNether", "" + pointNether);
         for (Module m : all) { p.setProperty(m.id, "" + m.on); p.setProperty(m.id + ".key", "" + m.key); p.setProperty(m.id + ".rgb", "" + m.rgb); p.setProperty(m.id + ".box", "" + m.box); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
         try {
             Path tmp = file.resolveSibling("flint.properties." + System.nanoTime() + ".tmp"); // mehrere Instanzen können gleichzeitig laufen

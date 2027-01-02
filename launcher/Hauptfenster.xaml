@@ -507,6 +507,20 @@
         </Grid>
       </DockPanel></l:Glas>
 
+      <!-- Der Lieblingsserver, nur auf der Startseite. Platz 8 ist dann frei. -->
+      <l:Glas x:Name="Favorit" Platz="8" Quelle="1" CornerRadius="28" Milch=".6" Width="462" Height="58" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,76" Visibility="Collapsed"><Grid>
+        <DockPanel x:Name="ServerTeil" Margin="20,0,10,0">
+          <Button x:Name="Beitreten" DockPanel.Dock="Right" Style="{StaticResource Haupt}" Content="Beitreten" Click="ServerBeitreten" ToolTip="Startet das gewählte Profil und geht gleich auf den Server" VerticalAlignment="Center" Margin="6,0,0,0"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Symbol}" Click="ServerÄndern" ToolTip="Anderen Server eintragen" AutomationProperties.Name="Lieblingsserver ändern" VerticalAlignment="Center"><l:Pixel Text="✎"/></Button>
+          <Ellipse x:Name="ServerPunkt" Width="10" Height="10" Fill="Gray" VerticalAlignment="Center" Margin="0,0,14,0"/>
+          <StackPanel VerticalAlignment="Center"><TextBlock x:Name="ServerName" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ServerText" Style="{StaticResource Klein}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/></StackPanel>
+        </DockPanel>
+        <DockPanel x:Name="ServerFeld" Margin="12,0,10,0" Visibility="Collapsed">
+          <Button DockPanel.Dock="Right" Style="{StaticResource Haupt}" Content="Speichern" Click="ServerSpeichern" VerticalAlignment="Center" Margin="8,0,0,0"/>
+          <Border Style="{StaticResource Eingabe}" VerticalAlignment="Center"><TextBox x:Name="ServerAdresse" MaxLength="260" AutomationProperties.Name="Serveradresse" KeyDown="ServerTaste"/></Border>
+        </DockPanel>
+      </Grid></l:Glas>
+
       <!-- Unten, auf jeder Seite: wer spielt, was läuft gerade, welches Profil, los -->
       <DockPanel VerticalAlignment="Bottom" LastChildFill="False">
         <Grid Height="66" DockPanel.Dock="Left"><l:Glas Style="{StaticResource Tropfen}" Platz="3" CornerRadius="30"><Button Style="{StaticResource Blank}" Padding="16,0,24,0" Click="ZurGarderobe" AutomationProperties.Name="Garderobe"><StackPanel Orientation="Horizontal">

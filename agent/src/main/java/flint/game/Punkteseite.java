@@ -24,6 +24,7 @@ final class Punkteseite extends Menu.Seite {
     @Override String zeile() {
         if (p == null) return kurz(w.weltName(), 200) + (w.dim == null ? "" : ", " + Wegpunkte.ort(w.dim));
         String d = w.weit(p);
+        if (!w.da(p)) return "Liegt in einem anderen Bereich dieses Servers";
         return Wegpunkte.ort(p.dim) + (d.isEmpty() ? "" : ", " + d + " entfernt");
     }
 
@@ -40,10 +41,10 @@ final class Punkteseite extends Menu.Seite {
         List<Wegpunkte.Punkt> l = w.hier();
         if (l.isEmpty()) { c.text(LEER, 9, i * 25 + 7, Menu.DIM); menu.fits(LEER, Menu.LW - 9); return ++i * 25; }
         for (Wegpunkte.Punkt q : l) {
-            int y = i++ * 25; String d = w.weit(q), name = Wegpunkte.name(q); if (d.isEmpty()) d = kurz(Wegpunkte.ort(q.dim), 60);
+            int y = i++ * 25; String d = w.weit(q), name = Wegpunkte.name(q); boolean da = w.da(q); if (!da) d = "woanders"; else if (d.isEmpty()) d = kurz(Wegpunkte.ort(q.dim), 60);
             menu.add(Menu.ROW, 0, y, Menu.LW, 22, name, "", false, null);
             c.rect(9, y + 7, 8, 8, 0xFF000000 | Modules.COLORS[q.rgb]); c.frame(8, y + 6, 10, 10, 0x60000000);
-            c.text(kurz(name, 190 - Canvas.width(d) - 28), 23, y + 7, q.an ? 0xFFFFFF : Menu.DIM); c.text(d, 192 - Canvas.width(d), y + 7, Menu.DIM);
+            c.text(kurz(name, 190 - Canvas.width(d) - 28), 23, y + 7, q.an && da ? 0xFFFFFF : Menu.DIM); c.text(d, 192 - Canvas.width(d), y + 7, Menu.DIM);
             menu.add(Menu.BUTTON, 199, y + 3, 34, 16, "Zeigen " + name, q.an ? "Blendet den Punkt aus" : "Zeigt den Punkt in der Welt", q.an, () -> w.aendere(q, z -> z.an = !z.an)); Menu.label(c, q.an ? "An" : "Aus", 216, y + 7, q.an);
             menu.add(Menu.BUTTON, 237, y + 3, 64, 16, "Ändern " + name, q.x + " " + q.y + " " + q.z + " in " + Wegpunkte.ort(q.dim), false, () -> menu.open(new Punkteseite(o, menu, q))); c.center("Ändern", 269, y + 7, 0xFFFFFF);
         }
@@ -56,7 +57,7 @@ final class Punkteseite extends Menu.Seite {
         for (int i = 0; i < 3; i++) feld(c, 2 + i, 120 + i * 62, 28, 57, "xyz".substring(i, i + 1), "" + wert(i), "");
         menu.colors(c, 2, "Farbe der Markierung und des Strahls", p.rgb, n -> w.aendere(p, q -> q.rgb = n));
         menu.button(c, 3, "Anzeigen", "Zeigt den Punkt in der Welt", p.an ? "An" : "Aus", () -> w.aendere(p, q -> q.an = !q.an));
-        menu.button(c, 4, "Verschieben", "Setzt den Punkt dahin, wo du gerade stehst", "Hierher", () -> { double[] at = o.game.position(); if (at != null && w.dim != null) w.aendere(p, q -> { q.x = (int) Math.floor(at[0]); q.y = (int) Math.floor(at[1] + .01); q.z = (int) Math.floor(at[2]); q.dim = w.dim; }); });
+        menu.button(c, 4, "Verschieben", "Setzt den Punkt dahin, wo du gerade stehst", "Hierher", () -> { double[] at = o.game.position(); if (at != null && w.dim != null && w.welt != null) w.umzug(p, q -> { q.x = (int) Math.floor(at[0]); q.y = (int) Math.floor(at[1] + .01); q.z = (int) Math.floor(at[2]); q.dim = w.dim; }); });
         menu.button(c, 5, "Entfernen", "Lässt sich danach in der Liste rückgängig machen", "Löschen", () -> { w.loesche(p); menu.open(new Punkteseite(o, menu, null)); });
         return 6;
     }

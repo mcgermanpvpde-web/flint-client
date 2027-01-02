@@ -102,6 +102,7 @@ public partial class Hauptfenster : Window
         foreach (var an in new[] { true, false }) Animation.Children.Add(Wahl("bewegt", an ? "Bewegt" : "Standbild", an == Bewegt, () => { Schreibe("bewegt.txt", an ? "an" : "aus"); Bewegung(); }));
         SpielerName.Text = Lies("spieler.txt"); Datenordner.Text = data;
         ZeigeKonto();
+        BaueServer();
         if (Glas.Möglich) Grund.Effect = glas;
         Activated += (_, _) => { Bewegung(); Ordne(); LiesWahl(false); if (bereit) _ = LadeSkin(); if (PProfil.IsVisible) ZeigeKopf(); };
         Deactivated += (_, _) => Bewegung();
@@ -182,13 +183,14 @@ public partial class Hauptfenster : Window
         foreach (var x in new[] { PListe, PProfil }) Sichtbar(x, nr == 1 && ansicht == x);
         var dialog = nr == 1 && ansicht == Dialog;
         VersionsRaum.Height = Math.Clamp(ActualHeight - 400, 200, 350); PaketRaum.Height = VersionsRaum.Height + 30;
-        Sichtbar(POptionen, nr == 2); Sichtbar(PGarderobe, nr == 3); Sichtbar(Drehknopf, nr == 3); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
+        Sichtbar(POptionen, nr == 2); Sichtbar(PGarderobe, nr == 3); Sichtbar(Drehknopf, nr == 3); Sichtbar(Dialog, dialog && !liste); Sichtbar(Blatt, nr > 0 && !dialog && !liste); Sichtbar(Ordner, nr == 0 && !liste); Sichtbar(Profilliste, liste); Sichtbar(Fänger, liste); Sichtbar(LauncherFehlt, nr == 0 && Core.AppId == "" && Launcher() == null); Sichtbar(Favorit, nr == 0 && !liste && Core.AppId != "" && !Abgemeldet); Sichtbar(Willkommen, nr == 0 && !liste && Abgemeldet);
         Lava.Visibility = PProfil.Visibility == Visibility.Visible && !liste ? Visibility.Hidden : Visibility.Visible; // dort sitzt der Knopf oben beim Namen
         Bühne.Streifen = nr == 3 ? ActualWidth < 1200 ? 330 : 400 : 262; // in der Garderobe brauchen Flügel und Haustier Platz
         Blatt.Margin = new(nr == 1 && ActualWidth < 1200 ? 0 : Bühne.Streifen, 74, 0, 86);
         Kennzahlen.Visibility = ActualHeight < 720 ? Visibility.Collapsed : Visibility.Visible;
         Bühne.Fahre(nr == 3 ? 4 : nr == 2 ? 3 : nr == 1 && ansicht == PProfil ? 2 : nr);
         if (!läuft) Bühne.Bewege(0);
+        FrageServer();
     }
 
     void ListeZu(object s, MouseButtonEventArgs e) => Ordne();
@@ -706,7 +708,7 @@ public partial class Hauptfenster : Window
     {
         beschäftigt = !an;
         var da = Installiert;
-        Profilwahl.IsEnabled = Anlegen.IsEnabled = Schritte.IsEnabled = Karten.IsEnabled = Kacheln.IsEnabled = ModListe.IsEnabled = Fertig.IsEnabled = Einstellen.IsEnabled = KopfVersion.IsEnabled = KopfLoader.IsEnabled = KopfGruppe.IsEnabled = Weg.IsEnabled = an; Spielen.IsEnabled = an && P != null; Doppeln.IsEnabled = Neu.IsEnabled = an && da; ModOrdner.IsEnabled = ProfilOrdner.IsEnabled = Ordner.IsEnabled = da;
+        Profilwahl.IsEnabled = Anlegen.IsEnabled = Schritte.IsEnabled = Karten.IsEnabled = Kacheln.IsEnabled = ModListe.IsEnabled = Fertig.IsEnabled = Einstellen.IsEnabled = KopfVersion.IsEnabled = KopfLoader.IsEnabled = KopfGruppe.IsEnabled = Weg.IsEnabled = an; Spielen.IsEnabled = Beitreten.IsEnabled = an && P != null; Doppeln.IsEnabled = Neu.IsEnabled = an && da; ModOrdner.IsEnabled = ProfilOrdner.IsEnabled = Ordner.IsEnabled = da;
         Balken.Visibility = an ? Visibility.Collapsed : Visibility.Visible;
         ZeigeKnopf();
         ProfilTitel.Text = P?.Name ?? "Kein Profil"; Blockbild.Source = null; if (P is { } p) Male(Blockbild, p);
@@ -740,7 +742,7 @@ public partial class Hauptfenster : Window
     async void Start(object s, RoutedEventArgs e)
     {
         if (Abgemeldet) { await Melde(); return; }
-        if (P is { } q && Core.AppId != "") { await Spiele(q); return; }
+        if (P is { } q && Core.AppId != "") { await Starte(q); return; }
         if (P is not { } p || !LauncherZu(() => Start(s, e))) return;
         if (!await Arbeite(() => core.Installed(p.Id) ? core.WriteProfile(p, ram) : core.Install(p, ram, Fortschritt))) return;
         Merke(p.Id); LiesProfile(); Aktiv(true);
@@ -748,13 +750,13 @@ public partial class Hauptfenster : Window
     }
 
     /// <summary>Laden und starten ohne den offiziellen Launcher</summary>
-    async Task Spiele(Profil p)
+    async Task Starte(Profil p, string? server = null)
     {
         var log = Fortschritt; Process? spiel = null; Konto konto = null!; var seit = DateTime.Now;
         var gut = await Arbeite(async () =>
         {
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
-            konto = await core.Frisch(); seit = DateTime.Now; spiel = await Task.Run(() => core.Starte(p, ram, konto, log)); spiele++;
+            konto = await core.Frisch(); seit = DateTime.Now; spiel = await Task.Run(() => core.Starte(p, ram, konto, log, server)); spiele++;
             Merke(p.Id); Meldung.Text = $"{p.Name} startet …";
             await core.WarteAufFenster(spiel, p, konto); // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
         });
