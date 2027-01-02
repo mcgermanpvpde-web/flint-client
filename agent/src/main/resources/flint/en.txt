@@ -507,6 +507,8 @@ Gespeichert. CurseForge kannst du jetzt in jedem Profil benutzen. => Saved. You 
 
 # Launcher: Profil erstellen
 Abbrechen => Cancel
+Abgebrochen. => Cancelled.
+Wird abgebrochen … => Cancelling …
 Weiter => Next
 Profil erstellen => Create profile
 Neues Profil => New profile

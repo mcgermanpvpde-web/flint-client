@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace FlintClient;
 
+/// <summary>NoRisk steht nur noch in den Listen alter Profile, siehe OhneNrc.</summary>
 public enum Source { Modrinth, CurseForge, NoRisk }
 
 /// <summary>Eine Mod-Datei. Preset: kommt aus unserer Liste, sonst hat der Nutzer sie ausgesucht. Url ist null, wenn der Autor nur Downloads über die CurseForge-Seite erlaubt.</summary>
@@ -354,7 +355,7 @@ public sealed partial class Core
     static string Adresse(Mod m)
     {
         if (m.Url == null) throw new IOException(Üf($"{m.File} gibt es nur direkt auf der CurseForge-Seite. Lade die Datei dort und lege sie selbst in den Ordner."));
-        return new Uri(m.Url) is var u && (u is { Scheme: "https", Host: "cdn.modrinth.com" or "maven.norisk.gg" } || VonCurse(u)) ? m.Url : throw new InvalidDataException(Ü("Unerwartete Download-Adresse: ") + m.Url);
+        return new Uri(m.Url) is var u && (u is { Scheme: "https", Host: "cdn.modrinth.com" } || VonCurse(u)) ? m.Url : throw new InvalidDataException(Ü("Unerwartete Download-Adresse: ") + m.Url);
     }
 
     public async Task<List<Hit>> Search(Source source, string text, McVersion v, Loader loader, int offset, Art art = Art.Mods)
@@ -378,7 +379,7 @@ public sealed partial class Core
     async Task<List<Mod>> Files(Source source, string project, McVersion v, Loader loader, bool alpha = true, Art art = Art.Mods)
     {
         IEnumerable<JsonNode> Sorted(IEnumerable<JsonNode?> newestFirst, Func<JsonNode, int> kind) => newestFirst.Select(f => f!).Where(f => alpha || kind(f) < 3).OrderBy(kind);
-        if (source == Source.NoRisk) return await NoRisk(v, loader) is { } nrc ? [nrc] : [];
+        if (source == Source.NoRisk) return [];
         if (source == Source.Modrinth)
         {
             var all = (await Json($"{Modrinth}/project/{project}/version?include_changelog=false{(art == Art.Mods ? $"&loaders=[\"{ModrinthLoader(loader)}\"]" : "")}&game_versions=[\"{Uri.EscapeDataString(v.Id)}\"]")).AsArray();
@@ -388,15 +389,18 @@ public sealed partial class Core
         return [.. Sorted(files, f => (int)f["releaseType"]!).Select(y => FromCurse(y, project))];
     }
 
-    /// <summary>NRC Mini, der NoRisk Client als einzelner Mod. Flint installiert ihn nicht mehr, das hier ist nur noch für Profile, die ihn schon haben: Beim nächsten „Neu einrichten“ verschwindet er auch dort. Kommt unverändert vom Server von NoRisk, so erlaubt es deren Lizenz für kostenlose Modpacks. null: Für diese Version gibt es ihn nicht.</summary>
-    async Task<Mod?> NoRisk(McVersion v, Loader loader)
+    /// <summary>Bis 1.5 brachte Flint NRC Mini mit, den NoRisk Client als einzelnen Mod samt Shop. In Profilen von damals verschwindet er hiermit von selbst. Wer ihn selbst hineingelegt hat, behält ihn.</summary>
+    public void OhneNrc(string id)
     {
-        if (loader is not (Loader.Fabric or Loader.Forge or Loader.NeoForge) || loader == Loader.Forge && InRange(v.Id, "1.20", "")) return null; // ab 1.20.1 lädt Forge die Datei nicht, auch ohne Flint
-        // shortcut: feste Fassung, bei einer neuen von NoRisk hier die Nummern ändern
-        var id = (v.Id is "26.4" or "26.4.1" ? "26.4.7685437-working" : "26.4.5142853") + $"+{ModrinthLoader(loader)}.{v.Id}"; var datei = $"nrc-mini-{id}.jar"; var url = $"https://maven.norisk.gg/repository/norisk-production/gg/norisk/nrc-mini/{id}/{datei}";
-        using var a = await Http.GetAsync(url + ".sha1");
-        if (a.StatusCode == HttpStatusCode.NotFound) return null;
-        return new Mod(Source.NoRisk, "nrc-mini", id, datei, url, (await a.EnsureSuccessStatusCode().Content.ReadAsStringAsync()).Trim(), false);
+        try
+        {
+            if (Mods(id) is var liste && !liste.Any(m => m.Source == Source.NoRisk) || Läuft(id)) return;
+            var mods = Path.Combine(InstanceDir(id), "mods"); var index = Path.Combine(mods, ".index"); // den leeren Ordner hat Flint für ihn angelegt
+            if (Directory.Exists(mods)) foreach (var f in Directory.GetFiles(mods, "nrc-mini-*.jar*")) File.Delete(f); // er hat sich auch selbst aktualisiert, dann heißt die Datei anders als in der Liste
+            if (Directory.Exists(index) && !Directory.EnumerateFileSystemEntries(index).Any()) Directory.Delete(index);
+            WriteAtomic(ModList(id), JsonSerializer.Serialize(liste.Where(m => m.Source != Source.NoRisk), Pretty));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { } // beim nächsten Mal
     }
 
     static Mod FromCurse(JsonNode y, string project) => new(Source.CurseForge, project, "" + y["id"], (string)y["fileName"]!, (string?)y["downloadUrl"], (string?)y["hashes"]!.AsArray().FirstOrDefault(h => (int)h!["algo"]! == 1)?["value"] ?? "", false)
@@ -432,7 +436,7 @@ public sealed partial class Core
     {
         using var r = new HttpRequestMessage(HttpMethod.Get, url);
         if (VonCurse(r.RequestUri!)) return await MitSchlüssel(r, wann);
-        var a = await Http.SendAsync(r, wann);
+        var a = await Http.SendAsync(r, wann, Ab);
         return a.EnsureSuccessStatusCode();
     }
 
@@ -443,7 +447,7 @@ public sealed partial class Core
         try { key = CurseForge != CurseForgeApi ? "test" : Entschlüssele(KeyFile); }
         catch (CryptographicException) { throw new IOException(Ü("Der gespeicherte CurseForge-Schlüssel ist nicht lesbar. Bitte gib ihn neu ein.")); } // anderes Windows-Konto
         if (!r.Headers.TryAddWithoutValidation("x-api-key", key)) throw new IOException(Ü("Der CurseForge-Schlüssel enthält ungültige Zeichen."));
-        var a = await Http.SendAsync(r, wann);
+        var a = await Http.SendAsync(r, wann, Ab);
         if (a.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) throw new IOException(Ü("CurseForge hat den Schlüssel abgelehnt. Bitte gib ihn neu ein."));
         return a.EnsureSuccessStatusCode();
     }
