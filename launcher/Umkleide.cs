@@ -48,7 +48,7 @@ public partial class Hauptfenster
     async Task HoleFrei()
     {
         LiesFrei();
-        if (Core.Vermittler == "" || DateTime.Now - freiWann < TimeSpan.FromMinutes(10)) return;
+        if (Core.Vermittler == "" || !Teilen.Lies(data).An || DateTime.Now - freiWann < TimeSpan.FromMinutes(10)) return;
         freiWann = DateTime.Now;
         if (await core.Freigaben() is not { } liste) return;
         try { Core.Tausche(FreiDatei, System.Text.Encoding.UTF8.GetBytes(liste)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
