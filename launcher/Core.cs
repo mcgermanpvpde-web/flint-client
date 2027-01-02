@@ -72,12 +72,13 @@ public sealed partial class Core(string mc, string data)
     /// <summary>wechsel: Das Profil hatte vorher eine andere Version oder einen anderen Loader. Liefert einen Hinweis, falls ein selbst ausgesuchter Mod Ärger macht.</summary>
     public async Task<string> Install(Profil p, int ramGb, IProgress<string> log, bool wechsel = false)
     {
-        var (v, loader) = (p.V, p.Loader); var dir = InstanceDir(p.Id);
+        var (v, loader) = (p.V, p.Loader); var dir = InstanceDir(p.Id); OhneNrc(p.Id);
         Directory.CreateDirectory(Path.Combine(dir, "mods"));
         log.Report(Üf($"Hole {(loader == Loader.Vanilla ? Ü("Einstellungen") : loader)} für {v.Id} …"));
         var profile = await InstallLoader(p, log);
         log.Report(Ü("Suche passende Mods …"));
         var hint = await InstallMods(p, log, wechsel);
+        Ab.ThrowIfCancellationRequested();
         await Abschluss(p, profile, ramGb);
         return hint;
     }
@@ -90,16 +91,6 @@ public sealed partial class Core(string mc, string data)
         if (!File.Exists(options)) File.WriteAllText(options, Options);
         var modernfix = Path.Combine(dir, "config", "modernfix-mixins.properties"); // sonst hält es unter Forge bei jedem Start mit einem Hinweis auf LazyDFU an
         if (!File.Exists(modernfix)) WriteAtomic(modernfix, "mixin.feature.warn_missing_perf_mods=false\n");
-        if (Mods(p.Id).Any(m => m.Source == Source.NoRisk))
-        {
-            var update = Path.Combine(dir, "NoRiskClient", "standalone-update.properties"); // sonst tauscht der Mod seine Datei selbst aus, und Flint kennt sie nicht mehr
-            if (!File.Exists(update)) WriteAtomic(update, "autoUpdate=false\n");
-            foreach (var o in new[] { "resourcepacks", "screenshots", "shaderpacks" }) // leere Ordner ersetzt er durch Verknüpfungen, falls jemand die Java-Argumente ändert
-                if (Directory.CreateDirectory(Path.Combine(dir, o)) is { LinkTarget: null } d && !d.EnumerateFileSystemInfos().Any()) File.WriteAllText(Path.Combine(d.FullName, ".flint"), "");
-            const string taste = "key_norisk.ui.modules:"; // liegt sonst wie Flints Menü auf Rechts-Shift und wäre nicht zu öffnen
-            var alt = File.ReadAllText(options); // ohne version-Zeile hält Minecraft die Datei für uralt und versteht nur die Zahl, beim Namen verwirft es alle Einstellungen
-            if (!alt.Contains(taste)) File.AppendAllText(options, (alt.EndsWith('\n') ? "" : "\n") + taste + (InRange(p.V.Id, "1.13", "") && ("\n" + alt).Contains("\nversion:") ? "key.keyboard.right.control" : "157") + "\n");
-        }
         Save(p);
         WriteAtomic(Path.Combine(dir, "flint-version.txt"), start);
         await WriteProfile(p, ramGb);
@@ -196,7 +187,7 @@ public sealed partial class Core(string mc, string data)
             foreach (var a in new[] { "-Djava.awt.headless=true", "-jar", "installer.jar", "--installClient", mc }) start.ArgumentList.Add(a);
             using var p = Process.Start(start)!;
             var output = p.StandardOutput.ReadToEndAsync(); var error = p.StandardError.ReadToEndAsync();
-            await p.WaitForExitAsync();
+            try { await p.WaitForExitAsync(Ab); } catch (OperationCanceledException) { p.Kill(true); await p.WaitForExitAsync(CancellationToken.None); throw; }
             if (p.ExitCode != 0) throw new IOException(Ü("Der Installer des Mod-Loaders ist gescheitert: ") + string.Join(" ", ((await error) + (await output)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(3)));
         }
         finally { WriteAtomic(profiles, before); Directory.Delete(temp, true); }
@@ -249,7 +240,6 @@ public sealed partial class Core(string mc, string data)
             var bytes = Resource(n); var file = Path.Combine(data, n);
             if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) File.WriteAllBytes(file, bytes);
         }
-        if (Mods(p.Id).Any(m => m.Source == Source.NoRisk)) Directory.CreateDirectory(Path.Combine(InstanceDir(p.Id), "mods", ".index")); // daran erkennt NRC Mini, dass ein Launcher seine Datei verwaltet, und meldet keine Updates mehr
         return JavaArgs(java, p.Ram != 0 ? p.Ram : ramGb != 0 ? ramGb : Empfohlen(p.V, p.Loader), (p.Flint ? $"-javaagent:{Plain(Path.Combine(data, "flint.jar"))}={Plain(data)} -Dflint.profil={p.Id} {(Englisch ? "-Dflint.sprache=en " : "")}" : "") + "-Dnorisk.link.resourcepacks=false -Dnorisk.link.screenshots=false -Dnorisk.link.shaderpacks=false "); // sonst verknüpft NRC Mini diese Ordner mit dem echten .minecraft
     }
 
@@ -370,11 +360,16 @@ public sealed partial class Core(string mc, string data)
 
     static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
 
+    static readonly AsyncLocal<CancellationToken> ab = new();
+
+    /// <summary>Der Knopf „Abbrechen“. Gilt für alles, was die Aufgabe danach aufruft, und nur dort. Abgebrochen wird beim Laden, also genau da, wo auch das Internet ausfallen könnte.</summary>
+    public static CancellationToken Ab { get => ab.Value; set => ab.Value = value; }
+
     static async Task<JsonNode> Json(string url)
     {
         for (var i = 0; ; i++)
-            try { return JsonNode.Parse(await Http.GetStringAsync(url))!; }
-            catch (Exception e) when (i < 3 && e is HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError or System.Net.HttpStatusCode.TooManyRequests } or TaskCanceledException) { await Task.Delay(e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } ? 20_000 : 1000 << i); } // Modrinth erlaubt 300 Anfragen pro Minute
+            try { return JsonNode.Parse(await Http.GetStringAsync(url, Ab))!; }
+            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && e is HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError or System.Net.HttpStatusCode.TooManyRequests } or TaskCanceledException) { await Task.Delay(e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } ? 20_000 : 1000 << i); } // Modrinth erlaubt 300 Anfragen pro Minute
     }
 
     async Task Download(string url, string file, string sha1)
@@ -383,13 +378,13 @@ public sealed partial class Core(string mc, string data)
         for (var i = 0; ; i++)
             try
             {
-                using var a = await Hole(url); var b = await a.Content.ReadAsByteArrayAsync();
+                using var a = await Hole(url); var b = await a.Content.ReadAsByteArrayAsync(Ab);
                 if (sha1 != "" && Hash(b) != sha1) throw new InvalidDataException(Ü("Prüfsumme falsch: ") + url);
                 File.WriteAllBytes(file + ".tmp", b);
                 File.Move(file + ".tmp", file, true);
                 return;
             }
-            catch (Exception e) when (i < 3 && (e is HttpRequestException or TaskCanceledException or InvalidDataException)) { await Task.Delay(1000 << i); }
+            catch (Exception e) when (i < 3 && !Ab.IsCancellationRequested && (e is HttpRequestException or TaskCanceledException or InvalidDataException)) { await Task.Delay(1000 << i); }
     }
 
     static string Hash(byte[] b) => Convert.ToHexString(SHA1.HashData(b)).ToLowerInvariant();

@@ -264,7 +264,7 @@ Flamme => Flame
 Mondnacht => Moonlit night
 Galaxie => Galaxy
 Ozean => Ocean
-Kirschblüte => Cherry blossom
+Kirschblüte => Blossom
 Eis => Ice
 Regenbogen => Rainbow
 König => King
@@ -492,6 +492,7 @@ von Nocsy und Joshua => by Nocsy and Joshua
 Lizenz anzeigen => Show license
 Hüte, Rückenstücke und die Flügel aus Federn stammen aus dem Sumi Client (MIT-Lizenz) => Hats, back items and feather wings come from Sumi Client (MIT license)
 Dein Konto => Your account
+Microsoft-Konto => Microsoft account
 Abmelden => Sign out
 Nicht angemeldet => Not signed in
 Du bist als {0} angemeldet. => You are signed in as {0}.
@@ -506,6 +507,8 @@ Gespeichert. CurseForge kannst du jetzt in jedem Profil benutzen. => Saved. You 
 
 # Launcher: Profil erstellen
 Abbrechen => Cancel
+Abgebrochen. => Cancelled.
+Wird abgebrochen … => Cancelling …
 Weiter => Next
 Profil erstellen => Create profile
 Neues Profil => New profile

@@ -35,6 +35,18 @@ static class Program
         var ids = string.Join(' ', core.Profile([v]).Select(p => p.Id).Order(StringComparer.Ordinal));
         if (ids != $"1.21.1-forge 1.21.1-forge-2 {new string('a', 40)} grosse-spass grosse-spass-2 profil profil-con") wrong.Add((ids, "Profil-Ordner", true));
         if (core.Profile([v]).Find(p => p.Id == "1.21.1-forge") is not { Loader: Loader.Forge, Name: "Minecraft 1.21.1 Forge" }) wrong.Add((ids, "altes Profil", true));
+        // NRC Mini aus alten Profilen verschwindet, auch eine selbst aktualisierte Datei. Alles andere bleibt.
+        foreach (var (id, liste) in new[] { ("profil", "[{\"Source\":2,\"Project\":\"nrc-mini\",\"Id\":\"1\",\"File\":\"nrc-mini-1.jar\",\"Url\":null,\"Sha1\":\"\",\"Preset\":true},{\"Source\":0,\"Project\":\"a\",\"Id\":\"a\",\"File\":\"a.jar\",\"Url\":null,\"Sha1\":\"\",\"Preset\":true}]"), ("profil-con", "[]") })
+        {
+            var mods = Path.Combine(core.InstanceDir(id), "mods"); Directory.CreateDirectory(Path.Combine(mods, ".index")); File.WriteAllText(Path.Combine(core.InstanceDir(id), "flint-mods.json"), liste);
+            foreach (var n in new[] { "nrc-mini-1.jar", "nrc-mini-2.jar.disabled", "a.jar" }) File.WriteAllText(Path.Combine(mods, n), "");
+            core.OhneNrc(id); var rest = string.Join(' ', Directory.GetFileSystemEntries(mods).Select(Path.GetFileName).Order(StringComparer.Ordinal)) + " " + core.Mods(id).Count;
+            if (rest != (id == "profil" ? "a.jar 1" : ".index a.jar nrc-mini-1.jar nrc-mini-2.jar.disabled 0")) wrong.Add((rest, "NRC Mini", true));
+        }
+        // Abbrechen: hört sofort auf, legt nichts an und gilt nur für diese eine Aufgabe
+        async Task Ab() { Core.Ab = new CancellationToken(true); await core.Install(new("abbruch", "Abbruch", v, Loader.Fabric, "", "stone"), 0, new Progress<string>()); }
+        try { Ab().Wait(20_000); wrong.Add(("läuft weiter", "Abbrechen", false)); } catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
+        if (core.Installed("abbruch") || Core.Ab.CanBeCanceled) wrong.Add(("bleibt hängen", "Abbrechen", false));
         // Von außen: Profile anderer Launcher erkennen, ein Modpack darf nichts neben seinen Ordner legen
         void Lege(string pfad, string text) { var f = Path.Combine(mc, "fremd", pfad); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text); }
         Lege("instances/a/mmc-pack.json", """{"components":[{"uid":"net.minecraft","version":"1.21.1"},{"uid":"net.fabricmc.fabric-loader","version":"0.16.5"}]}"""); Lege("instances/a/instance.cfg", "[General]\nname=Mein Pack\n"); Lege("instances/a/.minecraft/options.txt", "");

@@ -10,11 +10,14 @@ function Foto($n) { $r = $script:f.Current.BoundingRectangle; $b = New-Object Dr
 for ($i = 0; $i -lt 60; $i++) { $w = Get-Process FlintClient -ErrorAction Ignore | Where-Object MainWindowHandle -ne 0; if ($w) { break }; Start-Sleep 1 }
 $h = $w.MainWindowHandle; $f = $A::FromHandle($h); [W]::MoveWindow($h, 60, 40, 1240, 780, $true) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null
 for ($i = 0; $i -lt 90 -and -not (Test-Path "$D/texturen/steve.png"); $i++) { Start-Sleep 1 }; Start-Sleep 12
-$en = Test-Path "$D/en"
-$L = if ($en) { @('Wardrobe','Options','Random','Save outfit','Crown','Home','Straw hat') } else { @('Garderobe','Optionen','Zufall','Outfit merken','Krone','Start','Strohhut') }
-$v = if ($en) { 'en-' } else { 'de-' }
-function Rolle($p) { foreach ($e in $script:f.FindAll($S::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) { $x = $null; if ($e.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$x) -and $x.Current.VerticallyScrollable) { $x.SetScrollPercent(-1, $p) } }; Start-Sleep 1 }
-Foto "${v}start"
-Wähle $L[0]; Wähle $L[4]; Wähle $L[3]; Foto "${v}garderobe1"; Wähle $L[2]; Wähle $L[3]; Rolle 45; Foto "${v}garderobe2"; Rolle 100; Foto "${v}garderobe3"
-Wähle $L[1]; Foto "${v}optionen1"; Rolle 60; Foto "${v}optionen2"; Rolle 100; Foto "${v}optionen3"
-foreach ($e in $script:f.FindAll($S::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -match '[äöüß]') { Write-Host "deutsch: $($e.Current.Name)" } }
+function Text($re) { foreach ($e in $script:f.FindAll($S::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -match $re) { return $e.Current.Name } } }
+function Warte($re, $sek) { $u = [Diagnostics.Stopwatch]::StartNew(); while ($u.Elapsed.TotalSeconds -lt $sek) { $x = Text $re; if ($x) { Write-Host ("{0:0.0}s: {1}" -f $u.Elapsed.TotalSeconds, $x); return $true }; Start-Sleep -Milliseconds 150 }; Write-Host "NICHT GEKOMMEN: $re"; Foto "fehlt"; return $false }
+function Klick($n) { $e = Finde $n; if ($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Write-Host "klick $n" } }
+function Java($wo) { $j = @(Get-CimInstance Win32_Process -Filter "Name='javaw.exe' or Name='java.exe'" | Where-Object CommandLine -match 'flint|installClient'); Write-Host "$wo java: $($j.Count) inst=$(Test-Path "$D/instances/*/flint-version.txt")" }
+Write-Host "NRC: $((Get-ChildItem "$D/instances/alt/mods").Name -join ' ')"
+Foto 0-vorher
+Klick Installieren; Warte '^Abbrechen$' 5; Start-Sleep -Milliseconds 700; Foto 1-laedt; Klick Abbrechen; Warte '^Abgebrochen' 15; Start-Sleep 1; Foto 2-abgebrochen; Java nach1
+Klick Installieren; Warte 'Lade Spieldateien' 120; Foto 3-spieldateien; Klick Abbrechen; Warte '^Abgebrochen' 15; Java nach2; Start-Sleep 1
+Klick Spielen; Warte 'startet' 240; Java startet; Start-Sleep -Milliseconds 300; Foto 4-startet; Klick Abbrechen; Warte '^Abgebrochen' 15; Java nach3; Start-Sleep 4; Foto 5-ende; Java nach4
+Get-ChildItem "$D/instances/*/logs/*.log" -ErrorAction Ignore | ForEach-Object { Write-Host "$($_.Name) Schluessel: $((Get-Content $_ -Raw) -match 'spiel1')" }
+[W]::MoveWindow($h, 60, 40, 1040, 640, $true) | Out-Null; Klick Spielen; Warte 'startet' 120; Foto 6-klein; Klick Abbrechen; Warte '^Abgebrochen' 15; Java ende

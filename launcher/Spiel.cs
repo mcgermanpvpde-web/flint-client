@@ -16,7 +16,7 @@ public sealed partial class Core
     {
         string id = File.ReadAllText(Path.Combine(InstanceDir(p.Id), "flint-version.txt")), spiel = InstanceDir(p.Id), libs = Path.Combine(mc, "libraries"), natives = Path.Combine(data, "natives", id);
         string Version(string v, string endung) => Path.Combine(mc, "versions", v, v + endung);
-        log.Report(Ü("Prüfe die Spieldateien …"));
+        OhneNrc(p.Id); log.Report(Ü("Prüfe die Spieldateien …"));
 
         // Die Versionsdatei des Mod-Loaders und dahinter die von Mojang, von der sie erbt
         await LadeAlle([new(p.V.Url, Version(p.V.Id, ".json"), new Uri(p.V.Url).Segments[^2].TrimEnd('/'), null)], log);
@@ -99,6 +99,7 @@ public sealed partial class Core
         foreach (var a in vorlage) start.ArgumentList.Add(Regex.Replace(a, @"\$\{(\w+)\}", m => werte.GetValueOrDefault(m.Groups[1].Value, m.Value)));
         if (p.Flint && await Ausweis(konto) is { } ausweis) start.Environment["FLINT_NETZ"] = ausweis; // nicht als Argument, die stehen in Protokollen
         TrageServerEin(p);
+        Ab.ThrowIfCancellationRequested();
         var lauf = Process.Start(start)!; MerkeLauf(p.Id, lauf);
         return lauf;
     }
@@ -117,7 +118,7 @@ public sealed partial class Core
     /// <summary>Wartet, bis das Spiel ein Fenster hat. Bis 1.8.9 schreibt Minecraft beim Starten den Schlüssel des Kontos in sein Protokoll. Weil man Protokolle gern weitergibt, wird er dort überschrieben, das Spiel schreibt dahinter weiter.</summary>
     public async Task WarteAufFenster(Process spiel, Profil p, Konto konto)
     {
-        for (var i = 0; i < 360 && !spiel.HasExited && !HatFenster(spiel); i++) await Task.Delay(500);
+        for (var i = 0; i < 360 && !spiel.HasExited && !HatFenster(spiel); i++) await Task.Delay(500, Ab);
         var token = Encoding.ASCII.GetBytes(konto.Token);
         foreach (var f in new[] { "", "logs" }.Select(o => Path.Combine(InstanceDir(p.Id), o)).Where(Directory.Exists).SelectMany(o => Directory.GetFiles(o, "*.log")))
             try
@@ -142,7 +143,7 @@ public sealed partial class Core
     async Task LadeAlle(IEnumerable<Datei> alle, IProgress<string> log, string was = "Spieldateien")
     {
         var fehlt = alle.DistinctBy(d => d.Pfad, StringComparer.OrdinalIgnoreCase).Where(d => !(new FileInfo(d.Pfad) is { Exists: true } da && (d.Größe != null ? da.Length == d.Größe : d.Sha1 == "" || Hash(File.ReadAllBytes(d.Pfad)) == d.Sha1))).ToList(); var fertig = 0;
-        await Parallel.ForEachAsync(fehlt, new ParallelOptions { MaxDegreeOfParallelism = 16 }, async (d, _) =>
+        await Parallel.ForEachAsync(fehlt, new ParallelOptions { MaxDegreeOfParallelism = 16, CancellationToken = Ab }, async (d, _) =>
         {
             Directory.CreateDirectory(Path.GetDirectoryName(d.Pfad)!);
             await Download(d.Url, d.Pfad, d.Sha1);
