@@ -109,6 +109,8 @@ final class Dev implements Runnable {
                 ImageIO.write(b, "png", o.kosmetik.ownCape().toFile()); break;
             }
             case "leute": out("leute " + o.leute.state()); break;
+            case "adresse": out("adresse " + Leute.oeffentlich(c.length > 1 ? c[1] : null)); break;
+            case "radseite": o.emotes.scroll(1); break;
             case "emote": o.emotes.play(Integer.parseInt(c[1])); break;
             case "emotes": out("emotes geht=" + o.emotes.available() + " rad=" + o.emotes.open + " läuft=" + o.emotes.playing() + " " + o.emotes.state()); break;
             case "passt": out("zu breit: " + o.menu.tooWide()); break;

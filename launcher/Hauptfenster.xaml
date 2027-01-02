@@ -383,12 +383,14 @@
           <DockPanel Margin="0,10,10,10"><TextBlock Text="{l:Ü 'Rücken'}" FontWeight="SemiBold" VerticalAlignment="Center" Width="84"/><WrapPanel x:Name="WerRücken"/></DockPanel><WrapPanel x:Name="FlintRücken"/>
           <StackPanel x:Name="TeilenTeil" Visibility="Collapsed"><Rectangle Height="1" Fill="{StaticResource Linie}" Margin="0,18,10,20"/>
             <l:Pixel Text="{l:Ü 'Freunde'}" Größe="2"/>
-            <TextBlock Style="{StaticResource Klein}" Margin="0,10,0,0" Text="{l:Ü 'Trage die Minecraft-Namen ein. Sie sehen dann, was oben auf „Freunde“ steht, wenn sie auch Flint haben und auf demselben Server sind. Die Liste bleibt auf diesem PC.'}"/>
+            <TextBlock Style="{StaticResource Klein}" Margin="0,10,0,0" Text="{l:Ü 'Trage die Minecraft-Namen ein. Sie sehen dann, was oben auf „Freunde“ steht, wenn sie auch Flint haben und auf demselben Server sind. Die Liste bleibt auf diesem PC, außer du schaltest unten „Freunde online“ ein.'}"/>
             <DockPanel HorizontalAlignment="Left" Margin="0,12,0,0"><Button DockPanel.Dock="Right" Content="{l:Ü 'Hinzufügen'}" Click="FreundGeklickt" Margin="8,0,0,0"/><Border Style="{StaticResource Eingabe}" Width="220"><Grid><TextBlock x:Name="FreundHinweis" Style="{StaticResource Hinweis}" Text="{l:Ü 'Minecraft-Name'}"/><TextBox x:Name="FreundName" MaxLength="16" AutomationProperties.Name="{l:Ü 'Name des Freundes'}" TextChanged="FreundGetippt" KeyDown="FreundTaste"/></Grid></Border></DockPanel>
             <TextBlock x:Name="FreundMeldung" Style="{StaticResource Rückmeldung}" Foreground="{StaticResource Glut}" Margin="0,6,0,0"/>
             <WrapPanel x:Name="Freunde" Margin="0,8,0,0"/>
             <DockPanel Margin="0,18,10,0"><CheckBox x:Name="NetzAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Checked="NetzGeklickt" Unchecked="NetzGeklickt" AutomationProperties.Name="{l:Ü 'Mit anderen Flint-Nutzern verbinden'}"/><StackPanel Margin="0,0,16,0"><TextBlock Text="{l:Ü 'Mit anderen Flint-Nutzern verbinden'}" FontWeight="SemiBold"/>
-              <TextBlock Style="{StaticResource Klein}" Margin="0,4,0,0" Text="{l:Ü 'Ihr seht gegenseitig eure Emotes und was ihr freigebt, und in der Tab-Liste steht vor euren Namen ein Otter. Dafür erfährt unser Vermittler auf Servern deine Minecraft-ID, die der Spieler um dich herum, gekürzt die aus der Tab-Liste und wer davon dein Freund ist. Er speichert nichts. Aus: Du siehst nur deine eigenen Sachen, andere sehen nichts von dir.'}"/></StackPanel></DockPanel></StackPanel>
+              <TextBlock Style="{StaticResource Klein}" Margin="0,4,0,0" Text="{l:Ü 'Ihr seht gegenseitig eure Emotes und was ihr freigebt, und in der Tab-Liste steht vor euren Namen ein Otter. Dafür erfährt unser Vermittler auf Servern deine Minecraft-ID, die der Spieler um dich herum, gekürzt die aus der Tab-Liste und wer davon dein Freund ist. Er speichert nichts. Aus: Du siehst nur deine eigenen Sachen, andere sehen nichts von dir.'}"/></StackPanel></DockPanel>
+            <DockPanel Margin="0,18,10,0"><CheckBox x:Name="ZeigenAn" DockPanel.Dock="Right" Style="{StaticResource Schalter}" Checked="ZeigenGeklickt" Unchecked="ZeigenGeklickt" AutomationProperties.Name="{l:Ü 'Freunde online'}"/><StackPanel Margin="0,0,16,0"><TextBlock Text="{l:Ü 'Freunde online'}" FontWeight="SemiBold"/>
+              <TextBlock Style="{StaticResource Klein}" Margin="0,4,0,0" Text="{l:Ü 'Auf der Startseite steht dann, welcher Freund gerade spielt, und mit einem Klick bist du dabei. Ihr müsst euch beide eintragen und es beide einschalten. Solange du spielst, erfährt unser Vermittler dafür die Minecraft-IDs deiner Freunde, deine Version und die Adresse des Servers oder deiner für Freunde geöffneten Welt. Gespeichert wird davon nichts.'}"/></StackPanel></DockPanel></StackPanel>
         </StackPanel></ScrollViewer>
         <ScrollViewer x:Name="POptionen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,28,24,20">
           <DockPanel><TextBlock x:Name="KontoTitel" Style="{StaticResource Feldname}" Text="{l:Ü 'Dein Skin'}" Margin="0,1,0,0"/><StackPanel>
@@ -539,6 +541,10 @@
           <Border Style="{StaticResource Eingabe}" VerticalAlignment="Center"><TextBox x:Name="ServerAdresse" MaxLength="260" AutomationProperties.Name="{l:Ü 'Serveradresse'}" KeyDown="ServerTaste"/></Border>
         </DockPanel>
       </Grid></l:Glas>
+
+      <!-- Freunde, die gerade spielen, über dem Lieblingsserver -->
+      <Border x:Name="FreundeDa" Background="#E6101828" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="24" Padding="20,10,12,10" Width="462" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,144" Visibility="Collapsed"><StackPanel>
+        <TextBlock Text="{l:Ü 'Freunde online'}" Style="{StaticResource Klein}" Margin="0,0,0,4"/><StackPanel x:Name="FreundeListe"/></StackPanel></Border>
 
       <!-- Nach einem Update: was neu ist -->
       <Border x:Name="Neues" Background="#E6101828" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="24" Padding="24,14,12,14" HorizontalAlignment="Center" VerticalAlignment="Top" MaxWidth="640" Margin="0,68,0,0" Visibility="Collapsed"><DockPanel>

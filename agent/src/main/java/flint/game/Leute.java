@@ -43,6 +43,13 @@ final class Leute {
     private final int[] who = new int[Kosmetik.ARTEN.length];
     private final Set<String> friends = new HashSet<>();
     private boolean on = true;
+    /** Freunde online: Die hier dürfen sehen, was und wo man spielt. Nur wer es im Launcher einschaltet. */
+    private boolean zeigen;
+    private final Map<String, String> ids = new LinkedHashMap<>();
+    private boolean kannOnline, kannPing;
+    private String sentOnline = "online";
+    private static final int FREUNDE = 50;
+    private final Path serverDatei; private String serverDa; private long serverNext, pingAt;
     private long seen = -1, next, sentAt;
     /** Wer aus der Tab-Liste Flint hat: die ersten zehn Stellen der UUID */
     private final Set<Long> otters = new HashSet<>();
@@ -58,7 +65,71 @@ final class Leute {
     /** Er nimmt auch lange Tab-Listen an, ein älterer würde bei mehr als 300 Namen auflegen. */
     private boolean many;
 
-    Leute(Overlay o, String dir) { this.o = o; g = o.game; file = Paths.get(dir, "teilen.txt"); }
+    Leute(Overlay o, String dir) { this.o = o; g = o.game; file = Paths.get(dir, "teilen.txt");
+        String profil = System.getProperty("flint.profil"); serverDatei = profil == null ? null : Paths.get(dir, "instances", profil, "flint-server.txt");
+    }
+
+    // ---- Freunde online ----
+
+    /** Für den Discord-Status im Launcher: nur, ob man auf germanpvp.de ist. Andere Server schreibt Flint nicht auf. */
+    private void merkeServer(long n) {
+        if (serverDatei == null || n < serverNext) return;
+        serverNext = n + 2000;
+        String a = g.world ? g.server() : null, h = a == null ? "" : host(a), s = h.equals("germanpvp.de") || h.endsWith(".germanpvp.de") ? "germanpvp.de" : "";
+        if (s.equals(serverDa)) return;
+        try { Files.write(serverDatei, s.getBytes(StandardCharsets.UTF_8)); serverDa = s; } catch (IOException e) { } // der Launcher liest gerade, beim nächsten Mal klappt es
+    }
+
+    private static String host(String a) { a = a.trim().toLowerCase(Locale.ROOT); int i = a.lastIndexOf(':'); if (i >= 0 && a.indexOf(':') == i) a = a.substring(0, i); return a.endsWith(".") ? a.substring(0, a.length() - 1) : a; }
+
+    /** Adresse, über die ein Freund dazukommen kann, sonst "-": im Einzelspieler und im eigenen Netz ginge es nicht, und niemanden geht es etwas an. */
+    static String oeffentlich(String a) {
+        if (a == null) return "-";
+        a = a.trim().toLowerCase(Locale.ROOT); String h = host(a);
+        boolean privat = h.indexOf('.') < 0 || h.indexOf(':') >= 0 || h.indexOf('[') >= 0 || h.matches("(127|10|0)\\..*|192\\.168\\..*|169\\.254\\..*|172\\.(1[6-9]|2\\d|3[01])\\..*|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\..*") || h.matches(".*\\.(local|lan|home|internal|localdomain|box|arpa)");
+        return privat || !a.matches("[a-z0-9.:_-]{1,100}") ? "-" : a;
+    }
+
+    private String wo() {
+        if (o.gastgeber.stand() == Gastgeber.Stand.OFFEN) return oeffentlich(o.gastgeber.adresse());
+        String a = g.server(); return a != null && host(a).endsWith(".e4mc.link") ? "-" : oeffentlich(a); // die Welt eines anderen: Wen er dazuholt, entscheidet er
+    }
+
+    private String online() {
+        if (!on || !zeigen || !g.world || ids.isEmpty()) return "online";
+        String v = System.getProperty("flint.version", "-"); StringBuilder b = new StringBuilder("online ").append(v.matches("[\\w.+-]{1,32}") ? v : "-").append(' ').append(wo());
+        int n = 0; for (String id : ids.values()) if (n++ < FREUNDE) b.append(' ').append(id);
+        return b.toString();
+    }
+
+    // ---- Ping: zeigt Freunden auf demselben Server kurz, wohin man schaut ----
+
+    void ping() {
+        long n = System.currentTimeMillis();
+        if (n - pingAt < 800) return;
+        pingAt = n;
+        double[] p = o.punkte.ziel();
+        if (p == null) { o.punkte.melde("Da ist nichts in Reichweite"); return; }
+        String dim = o.punkte.dim; if (dim == null) return;
+        StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "ping %.1f %.1f %.1f %s", p[0], p[1], p[2], dim)); int wen = 0;
+        if (net != null && net.open() && on && kannPing) for (Object i : g.tabList()) {
+            java.util.UUID id = g.tabId(i); Object name = g.call(g.call(i, "infoProfile"), "profileName");
+            if (id != null && name != null && wen < FREUNDE && otters.contains(kurz(id)) && friends.contains(name.toString().toLowerCase(Locale.ROOT))) { b.append(' ').append(id.toString().replace("-", "")); wen++; }
+        }
+        o.punkte.ping("", Sprache.t("Hier"), p, dim);
+        if (wen > 0) net.send(b.toString()); else o.punkte.melde("Hier ist gerade kein Freund mit Flint");
+    }
+
+    /** Nur von eigenen Freunden. Ob er einen auch eingetragen hat, zeigt schon, dass er etwas schickt. */
+    private void gezeigt(String[] s) {
+        if (!o.mods.ping.on) return;
+        for (Object i : g.tabList()) {
+            java.util.UUID id = g.tabId(i); Object name = g.call(g.call(i, "infoProfile"), "profileName");
+            if (id == null || name == null || !id.toString().replace("-", "").equals(s[1]) || !friends.contains(name.toString().toLowerCase(Locale.ROOT))) continue;
+            try { o.punkte.ping(s[1], name.toString(), new double[] {Double.parseDouble(s[2]), Double.parseDouble(s[3]), Double.parseDouble(s[4])}, s[5]); } catch (NumberFormatException e) { } // dann eben nicht
+            return;
+        }
+    }
 
     /** Der Spieler, den Minecraft gerade zeichnet: die Figur selbst oder ab 1.21.2 ihr Zustand. null = kein anderer mit Flint. */
     Mensch find(Object what) {
@@ -79,6 +150,7 @@ final class Leute {
     void emote(String name) { if (name.equals("-") && emote.equals("-")) return; emote = name; if (net != null && !sentSee.isEmpty()) net.send("emote " + name); }
 
     void tick() {
+        merkeServer(System.currentTimeMillis());
         if (net == null) return;
         for (String l; (l = net.in.poll()) != null; ) hear(l.split(" "));
         long n = System.currentTimeMillis();
@@ -88,12 +160,14 @@ final class Leute {
         look();
         Set<Long> tab = on ? tabIds(n) : new HashSet<>();
         if (on && (!near.isEmpty() || tab != null && tab.size() > 1)) net.want();
+        String online = online(); if (!online.equals("online")) net.want();
         if (!net.open()) return;
         if (tab != null && !sentTab.containsAll(tab) && n - tabAt > (tab.size() > MOST_TAB ? 30_000 : 15_000) || !on && !sentTab.isEmpty()) { // wer nur geht, ändert nichts: Er steht dann auch nicht mehr in der Liste
             StringBuilder b = new StringBuilder("liste "); for (long k : tab) b.append(String.format("%010x", k));
             if (on) net.send(b.toString()); else { net.send("liste " + String.format("%010x", me)); otters.clear(); }
             sentTab = tab; tabAt = n;
         }
+        if (kannOnline && !online.equals(sentOnline)) net.send(sentOnline = online);
         StringBuilder see = new StringBuilder("sehe"), wear = new StringBuilder("an");
         if (on) for (Map.Entry<String, Object> e : near.entrySet()) { see.append(' ').append(e.getKey()); if (friends.contains(name(e.getValue()))) see.append('*'); }
         for (int k = 0; k < 3; k++) { String id = o.kosmetik.worn(k); wear.append(' ').append(id.isEmpty() ? "-" : id).append(' ').append(who[k]); }
@@ -108,10 +182,11 @@ final class Leute {
 
     /** Eine Zeile vom Vermittler */
     void hear(String[] s) {
-        if (s[0].equals("getrennt")) { known.clear(); otters.clear(); more = many = false; }
-        else if (s[0].equals("da")) { sentSee = sentWear = sentMore = ""; more = many = false; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
-        else if (s[0].equals("kann")) { more = Arrays.asList(s).contains("mehr"); many = Arrays.asList(s).contains("viele"); tabNext = 0; }
+        if (s[0].equals("getrennt")) { known.clear(); otters.clear(); more = many = kannOnline = kannPing = false; }
+        else if (s[0].equals("da")) { sentSee = sentWear = sentMore = ""; sentOnline = "online"; more = many = kannOnline = kannPing = false; sentTab = new HashSet<>(); sentAt = tabAt = tabNext = 0; next = 0; if (!emote.equals("-")) net.send("emote " + emote); }
+        else if (s[0].equals("kann")) { more = Arrays.asList(s).contains("mehr"); many = Arrays.asList(s).contains("viele"); kannOnline = Arrays.asList(s).contains("online"); kannPing = Arrays.asList(s).contains("ping"); tabNext = 0; }
         else if (s[0].equals("auch") && s.length == 4) { Mensch m = known.get(s[1]); if (m != null) for (int k = 0; k < 2; k++) m.wearer.wear(Kosmetik.KOPF + k, s[2 + k]); }
+        else if (s[0].equals("ping") && s.length == 6) gezeigt(s);
         else if (s[0].equals("weg") && s.length == 2) known.remove(s[1]);
         else if (s[0].equals("mit") || s[0].equals("ohne")) for (int i = 1; i < s.length; i++) { long k = Long.parseLong(s[i], 16); if (s[0].equals("mit")) otters.add(k); else otters.remove(k); }
         else if (s[0].equals("von") && s.length == 7) {
@@ -200,21 +275,24 @@ final class Leute {
         try {
             long t = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
             if (t == seen) return;
-            Arrays.fill(who, 2); friends.clear(); on = true;
+            Arrays.fill(who, 2); friends.clear(); ids.clear(); on = true; zeigen = false;
             if (t > 0) for (String l : new String(Files.readAllBytes(file), StandardCharsets.UTF_8).split("\\r?\\n")) {
                 int i = l.indexOf('='); if (i < 0) continue;
                 String k = l.substring(0, i), v = l.substring(i + 1).trim(); int kind = Arrays.asList(Kosmetik.ARTEN).indexOf(k);
                 if (kind >= 0) who[kind] = v.equals("alle") ? 2 : v.equals("freunde") ? 1 : 0;
                 else if (k.equals("freunde")) for (String f : v.split(",")) friends.add(f.trim().toLowerCase(Locale.ROOT));
+                else if (k.equals("zeigen")) zeigen = v.equals("an");
+                else if (k.equals("freundeids")) { for (String f : v.split(",")) { int p = f.indexOf(':'); if (p > 0 && f.substring(p + 1).matches("[0-9a-f]{32}")) ids.put(f.substring(0, p).trim().toLowerCase(Locale.ROOT), f.substring(p + 1)); } }
                 else if (k.equals("netz")) on = !v.equals("aus");
             }
+            ids.keySet().retainAll(friends);
             seen = t;
         } catch (IOException e) { } // der Launcher schreibt gerade, beim nächsten Mal klappt es
     }
 
     /** Für die Tests */
     String state() {
-        StringBuilder b = new StringBuilder("netz=" + (net == null ? "ohne" : net.open()) + " nah=" + near.size() + " flint=" + known.size() + " tab=" + flint.Hooks.tab + " otter=" + otters.size() + " mehr=" + more);
+        StringBuilder b = new StringBuilder("netz=" + (net == null ? "ohne" : net.open()) + " nah=" + near.size() + " flint=" + known.size() + " tab=" + flint.Hooks.tab + " otter=" + otters.size() + " mehr=" + more + " zeigt=" + (sentOnline.length() > 6 ? sentOnline.substring(7) : "-"));
         for (Mensch m : known.values()) b.append(" [da=").append(m.entity != null).append(' ').append(m.wearer.label()).append(' ').append(m.play.now == null ? "-" : m.play.now.name).append(']');
         return b.toString();
     }

@@ -8,25 +8,36 @@
 //           sehe UUID UUID* ...                        wen dieser Spieler gerade sieht, * = sein Freund
 //           emote NAME
 //           liste KURZKURZ...                          alle in der Tab-Liste, je die ersten zehn Zeichen der UUID ohne Trennung
+//           online VERSION WO UUID UUID ...           ab 2.5, erst nach „kann online“: Diese Freunde dürfen sehen, was und wo er spielt. WO "-": nicht zum Beitreten. Ohne Angaben: niemand mehr
+//           ping X Y Z WELT UUID UUID ...             ab 2.5, erst nach „kann ping“: zeigt diesen Freunden eine Stelle, nur wenn sie sich gegenseitig in der Tab-Liste haben
+//           schau ...                                 wie ich, aber vom Launcher: verdrängt das Spiel nicht, niemand erfährt davon, und danach geht nur wo
+//           wo UUID UUID ...                          nur nach schau: wer von diesen spielt gerade und hat dem Fragenden das erlaubt?
 //   zurück: frage ZUFALL | ok | von UUID UMHANG FLÜGEL HAUSTIER EMOTE SEKUNDEN | weg UUID | mit KURZ KURZ ... | ohne KURZ ...   (mit/ohne: wer aus der Tab-Liste Flint hat)
 //           kann mehr viele                            „viele“: die Tab-Liste darf bis zu 1000 Namen haben, davor waren es 300
 //           kann mehr                                  gleich nach ok: dieser Vermittler versteht „mehr“. Ältere Clients überlesen die Zeile
+//           ping UUID X Y Z WELT
+//           da UUID VERSION WO ... und am Ende: ende   Antwort auf wo
 //           auch UUID KOPF RÜCKEN                      nur an Clients, die selbst schon „mehr“ geschickt haben. Kommt nach „von“, fehlt es, trägt der Spieler dort nichts
 // „an“ und „von“ haben je genau sechs Angaben, darauf verlassen sich Clients bis 1.10. Neues braucht deshalb eine eigene Zeile.
-// Weitergegeben wird nur zwischen zweien, die sich gegenseitig sehen oder gegenseitig in der Tab-Liste haben. So kann niemand nachforschen, ob ein Fremder spielt.
+// Umhänge zum Freischalten stehen in freigaben.json: Kennung -> Name -> Minecraft-UUID. Wer nicht dabei ist, trägt für andere keinen. Launcher und Spiel holen sich die Liste über /freigaben.
+// Weitergegeben wird, außer bei online, nur zwischen zweien, die sich gegenseitig sehen oder gegenseitig in der Tab-Liste haben. So kann niemand nachforschen, ob ein Fremder spielt.
 import { DurableObject } from 'cloudflare:workers';
+import FREIGABEN from './freigaben.json';
 
 /** Mojangs Schlüssel aus authlib, falls die aktuelle Liste gerade nicht zu bekommen ist */
 const MOJANG = 'MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==';
 const LISTE = 'https://api.minecraftservices.com/publickeys';
 const SEHE = 40, LISTE_MAX = 1000, KURZ = 10, JE_IP = 20, WARTE = 15_000;
 const UUID = /^[0-9a-f]{32}$/, WORT = /^(-|[a-zäöüß]{1,20})$/i;
+const MAL = /^(-?\d{1,8}(\.\d)?)$/, FREUNDE = 50, VERSION = /^[\w.+-]{1,32}$/, ORT = /^(-|[a-z0-9.:_[\]-]{1,100})$/i, WELT = /^[a-z0-9_.:/-]{1,80}$/;
+const glatt = id => String(id).replaceAll('-', '').toLowerCase();
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 
 export default {
   async fetch(q, env) {
     const weg = new URL(q.url).pathname, treff = env.TREFF.get(env.TREFF.idFromName('alle'), { locationHint: 'weur' });
     if (weg == '/v1' && q.headers.get('upgrade')?.toLowerCase() == 'websocket') return treff.fetch(q);
+    if (weg == '/freigaben') return new Response(Object.entries({ ...FREIGABEN, ...JSON.parse(env.FREIGABEN ?? '{}') }).map(([k, w]) => [k, ...Object.values(w).map(glatt)].join(' ') + '\n').join(''), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=60' } });
     if (weg == '/') return new Response(`Flint-Vermittler läuft. ${await treff.stand()}\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=10' } });
     return new Response('Hier gibt es nichts.\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   },
@@ -38,7 +49,8 @@ export class Treff extends DurableObject {
 
   constructor(ctx, env) {
     super(ctx, env);
-    for (const ws of ctx.getWebSockets()) { const s = ws.deserializeAttachment(); if (!s) continue; this.stände.set(ws, s); if (s.id) this.an(s.id, ws); }
+    this.frei = new Map(Object.entries({ ...FREIGABEN, ...JSON.parse(env.FREIGABEN ?? '{}') }).map(([k, w]) => [k, new Set(Object.values(w).map(glatt))]));
+    for (const ws of ctx.getWebSockets()) { const s = ws.deserializeAttachment(); if (!s) continue; this.stände.set(ws, s); if (s.id && !s.schau) this.an(s.id, ws); }
   }
 
   an(id, ws) { this.wer.set(id, ws); this.kurz.set(id.slice(0, KURZ), ws); }
@@ -62,8 +74,12 @@ export class Treff extends DurableObject {
     const s = this.stände.get(ws);
     if (!s || typeof text != 'string' || text.length > (s.id && text.startsWith('liste ') ? LISTE_MAX * KURZ + 6 : 4000) || !this.darf(ws)) return this.zu(ws, 4008, 'zu viel');
     const [was, ...a] = text.split(' ');
-    if (!s.id) return was == 'ich' && s.frage ? this.ausweis(ws, s, a) : this.zu(ws, 4003, 'nicht ausgewiesen');
-    if (was == 'an' && a.length == 6 && [0, 2, 4].every(i => WORT.test(a[i]) && /^[012]$/.test(a[i + 1]))) s.an = a;
+    if (!s.id) return (was == 'ich' || was == 'schau') && s.frage ? this.ausweis(ws, s, a, was == 'schau') : this.zu(ws, 4003, 'nicht ausgewiesen');
+    const freunde = l => l.length <= FREUNDE && l.every(x => UUID.test(x));
+    if (s.schau) return was == 'wo' && freunde(a) ? this.wo(ws, s, a) : this.zu(ws, 4000, 'unverständlich');
+    if (was == 'online' && (!a.length || VERSION.test(a[0]) && ORT.test(a[1] ?? '') && freunde(a.slice(2)))) { s.online = a.length > 2 ? a : undefined; return this.merke(ws, s); }
+    if (was == 'ping' && a.length > 4 && a.slice(0, 3).every(x => MAL.test(x)) && WELT.test(a[3]) && freunde(a.slice(4))) return this.ping(ws, s, a.slice(0, 4), a.slice(4));
+    if (was == 'an' && a.length == 6 && [0, 2, 4].every(i => WORT.test(a[i]) && /^[012]$/.test(a[i + 1]))) s.an = this.frei.get(a[0])?.has(s.id) === false ? ['-', ...a.slice(1)] : a;
     else if (was == 'mehr' && a.length == 4 && [0, 2].every(i => WORT.test(a[i]) && /^[012]$/.test(a[i + 1]))) return this.mehr(ws, s, a);
     else if (was == 'emote' && a.length == 1 && WORT.test(a[0])) { s.emote = a[0]; s.seit = Date.now(); }
     else if (was == 'sehe' && a.length <= SEHE && a.every(x => UUID.test(x.replace(/\*$/, '')))) return this.sehe(ws, s, a);
@@ -116,6 +132,15 @@ export class Treff extends DurableObject {
     for (const id of sah) { this.schicke(ws, 'weg ' + id); this.schicke(this.wer.get(id), 'weg ' + s.id); }
   }
 
+  /** Wer von diesen spielt und hat den Fragenden auf seiner Liste? Über alle anderen erfährt er nichts, auch nicht, dass es sie gibt. */
+  wo(ws, s, wen) {
+    for (const id of new Set(wen)) { const d = this.stände.get(this.wer.get(id))?.online; if (d?.indexOf(s.id, 2) >= 2) this.schicke(ws, `da ${id} ${d[0]} ${d[1]}`); }
+    this.schicke(ws, 'ende');
+  }
+
+  /** Eine Stelle für Freunde, die auf demselben Server sind */
+  ping(ws, s, stelle, wen) { const da = this.otter(ws, s); for (const id of new Set(wen)) if (da.has(id.slice(0, KURZ)) && this.wer.has(id)) this.schicke(this.wer.get(id), `ping ${s.id} ${stelle.join(' ')}`); }
+
   /** Wen diese Verbindung in der Tab-Liste hat */
   tab(ws) { let m = this.kennt.get(ws); if (!m) this.kennt.set(ws, m = new Set((this.stände.get(ws)?.liste ?? '').match(/.{10}/g))); return m; }
 
@@ -133,7 +158,7 @@ export class Treff extends DurableObject {
   }
 
   /** Mojang bestätigt jedem Konto einen Schlüssel. Wer damit unsere Zufallszahl unterschreibt, ist dieser Spieler. */
-  async ausweis(ws, s, [id, bis, key, mojang, unter]) {
+  async ausweis(ws, s, [id, bis, key, mojang, unter], schau) {
     const frage = s.frage; s.frage = null; // zählt nur einmal
     let gut = false;
     try {
@@ -149,9 +174,10 @@ export class Treff extends DurableObject {
     } catch { gut = false; } // kein gültiges Base64 oder kein Schlüssel
     if (!this.stände.has(ws)) return; // inzwischen getrennt
     if (!gut) return this.zu(ws, 4003, 'Ausweis gilt nicht');
+    if (schau) { this.merke(ws, { id, schau }); return this.schicke(ws, 'ok'); }
     const alt = this.wer.get(id);
     if (alt) this.zu(alt, 4001, 'woanders angemeldet');
-    this.an(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok'); this.schicke(ws, 'kann mehr viele');
+    this.an(id, ws); this.merke(ws, { id }); this.schicke(ws, 'ok'); this.schicke(ws, 'kann mehr viele online ping');
   }
 
   /** Mojangs Schlüssel, höchstens alle sechs Stunden neu geholt, nach einem Fehler alle zehn Minuten */

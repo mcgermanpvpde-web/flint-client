@@ -292,6 +292,7 @@ final class Menu {
         if (x == m.emotes) emoteRow(c, i++);
         if (x == m.kosmetik) button(c, i++, "Umziehen", "Im Reiter Garderobe mit Figur und Bildern", "Zur Garderobe", this::garderobe);
         if (x == m.points) i = pointRows(c, i);
+        if (x == m.ping) button(c, i++, "Ping-Taste", "Zeigt Freunden auf demselben Server, wohin du schaust", bind == 6 ? "Taste drücken" : name(m.pingKey), () -> bind = 6);
         if (x == m.coords) button(c, i++, "Biom", "Zeigt unter den Koordinaten das Biom", m.biome ? "An" : "Aus", () -> m.biome = !m.biome);
         if (x == m.bright) stepper(c, i++, "Helligkeit", "15 ist taghell, 2 nur etwas heller als sonst", "" + m.gamma, d -> m.gamma = Math.max(2, Math.min(15, m.gamma + d)));
         if (x == m.danger) stepper(c, i++, "Warnen ab", "So viele Herzen hast du dann noch", m.hearts == 1 ? "1 Herz" : m.hearts + " Herzen", d -> m.hearts = Math.max(1, Math.min(9, m.hearts + d)));
@@ -453,9 +454,10 @@ final class Menu {
     /** true = Taste wurde verbraucht, als neue Belegung oder zum Suchen. */
     boolean key(int k, int ch) {
         if (bind != 0) {
-            if (k > 0 && k != 256 && k != 344) { if (bind == 1) m.zoomKey = k; else if (bind == 2) m.watchKey = k; else if (bind == 4) m.emoteKey = k; else if (bind == 5) m.pointKey = k; else set.key = k; }
+            if (k > 0 && k != 256 && k != 344) { if (bind == 1) m.zoomKey = k; else if (bind == 2) m.watchKey = k; else if (bind == 4) m.emoteKey = k; else if (bind == 5) m.pointKey = k; else if (bind == 6) m.pingKey = k; else set.key = k; }
             else if (k == 256 && bind == 3) set.key = 0;
             else if (k == 256 && bind == 5) m.pointKey = 0;
+            else if (k == 256 && bind == 6) m.pingKey = 0;
             bind = 0;
         }
         else if (edit) return false;

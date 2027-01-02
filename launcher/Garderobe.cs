@@ -16,6 +16,14 @@ public sealed class Stück
     public static readonly string[] Arten = ["umhang", "fluegel", "haustier", "kopf", "ruecken"];
     public string Art = "", Id = "", Name = "";
     public bool Fliegt;
+    /// <summary>Nur für Spieler, die der Vermittler in seiner Liste hat (vermittler/src/freigaben.json)</summary>
+    public bool Sonder;
+    public bool Gesperrt => Sonder && !Frei.Contains(Id);
+    /// <summary>Was das gewählte Konto freigeschaltet hat</summary>
+    public static HashSet<string> Frei = [];
+
+    /// <summary>Zeilen „Kennung UUID UUID …“, das Spiel liest dieselbe Datei freigaben.txt</summary>
+    public static HashSet<string> LiesFrei(string liste, string? konto) => konto is not { Length: 32 } ? [] : [.. liste.Split('\n').Select(z => z.Trim().Split(' ')).Where(w => w.Skip(1).Contains(konto)).Select(w => w[0])];
     /// <summary>Umhang: Bilder in der Sekunde</summary>
     public double Tempo;
     /// <summary>Umhang und Flügel: Farben zeilenweise, -1 = leer. Beim Umhang folgt nach je 16 Zeilen das nächste Bild.</summary>
@@ -38,7 +46,7 @@ public sealed class Stück
             if (zeile == "" || zeile[0] == '#') continue;
             if (!Arten.Contains(zeile[..Math.Max(0, zeile.IndexOf(' '))])) { r[^1].roh!.Add(zeile); continue; }
             var w = zeile.Split(' ');
-            r.Add(new() { Art = w[0], Id = w[1], Name = w[2].Replace('_', ' '), Fliegt = w.Length > 3 && w[3] == "fliegt", Tempo = w[0] == "umhang" ? Z(w[3]) : 0, roh = [] });
+            r.Add(new() { Art = w[0], Id = w[1], Name = w[2].Replace('_', ' '), Fliegt = w.Length > 3 && w[3] == "fliegt", Tempo = w[0] == "umhang" ? Z(w[3]) : 0, Sonder = w.Length > 4 && w[4] == "sonder", roh = [] });
         }
         return r;
     }
@@ -97,7 +105,7 @@ public sealed class Stück
                 if (z.Split('=', 2) is not [var a, var id]) continue;
                 else if (a == "name") r[a] = Tiername(id);
                 else if (a is "favoriten" or "outfits") r[a] = id.Trim();
-                else if (r.ContainsKey(a) && (Alle.Any(s => s.Art == a && s.Id == id) || a == "umhang" && id == Eigenbild.Id && Eigenbild.Da(data))) r[a] = id;
+                else if (r.ContainsKey(a) && (Alle.Any(s => s.Art == a && s.Id == id && !s.Gesperrt) || a == "umhang" && id == Eigenbild.Id && Eigenbild.Da(data))) r[a] = id;
         }
         catch (IOException) { } // noch nie etwas ausgesucht
         return r;

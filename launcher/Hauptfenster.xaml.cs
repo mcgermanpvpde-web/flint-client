@@ -103,7 +103,7 @@ public partial class Hauptfenster : Window
         foreach (var an in new[] { true, false }) Animation.Children.Add(Wahl("bewegt", an ? Ü("Bewegt") : Ü("Standbild"), an == Bewegt, () => { Schreibe("bewegt.txt", an ? "an" : "aus"); Bewegung(); }));
         SpielerName.Text = Lies("spieler.txt"); Datenordner.Text = data;
         ZeigeKonto();
-        BaueServer();
+        BaueServer(); BaueFreunde();
         if (Glas.Möglich) Grund.Effect = glas;
         Activated += (_, _) => { Bewegung(); Ordne(); LiesWahl(false); if (bereit) _ = LadeSkin(); if (PProfil.IsVisible) ZeigeKopf(); };
         Deactivated += (_, _) => Bewegung();
@@ -191,7 +191,7 @@ public partial class Hauptfenster : Window
         Kennzahlen.Visibility = ActualHeight < 720 ? Visibility.Collapsed : Visibility.Visible;
         Bühne.Fahre(nr == 3 ? 4 : nr == 2 ? 3 : nr == 1 && ansicht == PProfil ? 2 : nr);
         if (!läuft) Bühne.Bewege(0);
-        FrageServer();
+        FrageServer(); FrageFreunde(); if (nr == 3) _ = HoleFrei();
     }
 
     void ListeZu(object s, MouseButtonEventArgs e) => Ordne();
@@ -765,7 +765,7 @@ public partial class Hauptfenster : Window
         var gut = await Arbeite(async () =>
         {
             if (!core.Installed(p.Id)) await core.Install(p, ram, log);
-            konto = await core.Frisch(); seit = DateTime.Now; spiel = await Task.Run(() => core.Starte(p, ram, konto, log, server)); spiele++;
+            konto = await core.Frisch(); seit = DateTime.Now; if (spiele == 0) VergissServer(p); spiel = await Task.Run(() => core.Starte(p, ram, konto, log, server)); spiele++;
             Merke(p.Id); Meldung.Text = Üf($"{p.Name} startet …");
             try { await core.WarteAufFenster(spiel, p, konto); Core.Ab.ThrowIfCancellationRequested(); } // vorher bleibt der Knopf aus, sonst startet ein zweiter Klick es noch einmal
             catch (OperationCanceledException)
@@ -869,6 +869,7 @@ public partial class Hauptfenster : Window
 
     void ZeigeKonto()
     {
+        _ = HoleFrei(); freundeWann = default; freundeZuletzt = null;
         var konto = core.Account(); var name = konto?.Name ?? Eingetragen; var eigene = Core.AppId != "";
         ZeigeKnopf(); Name.Text = name == "" ? "Steve" : name;
         Konto.Text = konto != null ? Ü("Microsoft-Konto") : Ü("Nicht angemeldet");

@@ -76,8 +76,23 @@ krone = bild(KRONE, dict(g='d9a520', y='ffd75e', r='3fa7ff', w='f4f0e8', k='2a25
 OTTER = ['..........', '.h......h.', '.hhhhhhhh.', 'hhhhhhhhhh', 'hkhhhhhhkh', 'hkhhwwhhkh', 'hhwwnnwwhh', 'hwwwnnwwwh', '.wwwwwwww.', '..hwwwwh..', '..........', 'b..b...b..', 'bbbbb.bbbb', 'bcbbbbbcbb', 'bbbcbbbbbb', 'bbbbbbcbbb']
 otter = bild(OTTER, dict(h='8a5a38', k='1c120c', w='ecd2ae', n='2b1a12', b='3fa0cf', c='8fd6f0'), lambda x, y: misch(f('f7c978'), f('f08f5a'), y / 11))
 
+# Die drei hier gibt es nur für Spieler aus vermittler/src/freigaben.json.
+def glanz(x, y, t, breit=1.6): d = abs((x + y * .6) - (-4 + 24 * t)); return max(0, 1 - d / breit) # ein Lichtstreif läuft einmal quer darüber
+
+POKAL = ['gggggggggg', 'g........g', 'g..yyyy..g', 'gyyyyyyyyg', 'gy.yhyy.yg', 'gy.yhyy.yg', 'g.yyhyyy.g', 'g..yyyy..g', 'g...yy...g', 'g...yy...g', 'g..dddd..g', 'g.dddddd.g', 'g........g', 'g.w.ww.w.g', 'g..w..w..g', 'gggggggggg']
+def meister(x, y, t): return misch(bild(POKAL, dict(g='c8921c', y='ffcf4a', h='fff3c0', d='8a5a12', w='ffe08a'), lambda x, y: misch(f('123a5c'), f('0a1a30'), y / 15))(x, y), f('ffffff'), .75 * glanz(x, y, t))
+
+STERN = ['..........', '....ss....', '....ss....', '...ssss...', 'ssssssssss', '.ssshhsss.', '..shhhhs..', '..ssssss..', '.sss..sss.', '.ss....ss.', '..........', '.k..kk..k.', '..k.kk.k..', '...kkkk...', '..........', '..........']
+def legende(x, y, t):
+    grund = misch(verlauf([(0, f('2a0f4a')), (.5, f('5b1a7a')), (1, f('1a0a2e'))], y / 15), f('c86bff'), .22 * (1 + welle(t, x * .05 + y * .08)) / 2 + .1 * zufall(x, y, 2))
+    return misch(bild(STERN, dict(s='ffd75e', h='fff6d0', k='d99a2b'), lambda x, y: grund)(x, y), f('ffffff'), .35 * (1 + welle(t)) / 2 if STERN[y][x] in 'sh' else 0)
+
+FLINT = ['oooooooooo', 'o........o', 'o.ffffff.o', 'o.ffffff.o', 'o.ff.....o', 'o.ff.....o', 'o.fffff..o', 'o.fffff..o', 'o.ff.....o', 'o.ff.....o', 'o.ff.....o', 'o.ff.....o', 'o........o', 'o........o', 'o........o', 'oooooooooo']
+def team(x, y, t): return misch(bild(FLINT, dict(o='f2762e', f='ffa24d'), lambda x, y: misch(f('2b201c'), f('14100e'), y / 15 + .1 * zufall(x, y)))(x, y), f('fff1d6'), .8 * glanz(x, y, t) * (FLINT[y][x] != '.'))
+
 # Zahl am Ende: Bilder in der Sekunde. Ohne Zahl bleibt das Muster ruhig, der Stoff weht trotzdem.
 UMHÄNGE = [('flamme', 'Flamme', flamme, 9), ('nacht', 'Mondnacht', nacht, 6), ('galaxie', 'Galaxie', galaxie, 5), ('ozean', 'Ozean', ozean, 7), ('lava', 'Lava', lava, 5), ('kirsche', 'Kirschblüte', kirsche, 5), ('eis', 'Eis', eis), ('regenbogen', 'Regenbogen', regenbogen), ('krone', 'König', krone), ('otter', 'Otter', otter)]
+SONDER = [('meister', 'Turniersieger', meister, 7), ('legende', 'Legende', legende, 7), ('team', 'Flint-Team', team, 7)]
 
 # ---- Flügel: 16 breit, 18 hoch, x = 0 am Rücken, zeigt nach außen ----
 
@@ -203,7 +218,7 @@ OTTERTEILE = dict(body='rumpf', h_head='kopf', tail='schwanz', front_leg_left='b
 
 def main():
     hex_ = lambda c: '-' if c is None else '%02x%02x%02x' % c; z = ['# Erzeugt von dev/kosmetik.py, dort ändern']
-    for id_, name, male, *tempo in UMHÄNGE: z += ['', f'umhang {id_} {name} {(tempo or [1])[0]}'] + [' '.join(hex_(male(x, y, *wann)) for x in range(10)) for wann in ([(n / BILDER,) for n in range(BILDER)] if tempo else [()]) for y in range(16)]
+    for id_, name, male, *tempo in UMHÄNGE + SONDER: z += ['', f'umhang {id_} {name} {(tempo or [1])[0]}' + ' sonder' * (id_ in [s[0] for s in SONDER])] + [' '.join(hex_(male(x, y, *wann)) for x in range(10)) for wann in ([(n / BILDER,) for n in range(BILDER)] if tempo else [()]) for y in range(16)]
     for id_, name, male in FLÜGEL: z += ['', f'fluegel {id_} {name}'] + [' '.join(hex_(male(x, y)) for x in range(16)) for y in range(18)]
     n = lambda v: ('%.3f' % (round(v, 3) + 0.)).rstrip('0').rstrip('.')
     for id_, name, gang, teile in [('otter', 'Otter', 'laeuft', blockbench(os.path.join(HIER, '..', 'launcher', 'otter.json'), OTTERTEILE))] + TIERE:
@@ -215,8 +230,8 @@ def main():
     with open(ziel, 'w', encoding='utf-8', newline='\n') as d: d.write('\n'.join(z) + '\n')
     if len(sys.argv) > 1:
         from PIL import Image
-        g = 12; b = Image.new('RGB', (11 * 10 * g, (17 + 19) * g + 10), (48, 52, 56))
-        for i, (_, _, m, *t) in enumerate(UMHÄNGE): [b.paste(m(x, y, *[0] * len(t)), ((i * 11 + x) * g, y * g, (i * 11 + x + 1) * g, (y + 1) * g)) for x in range(10) for y in range(16)]
+        g = 12; b = Image.new('RGB', (11 * 13 * g, (17 + 19) * g + 10), (48, 52, 56))
+        for i, (_, _, m, *t) in enumerate(UMHÄNGE + SONDER): [b.paste(m(x, y, *[.5] * len(t)), ((i * 11 + x) * g, y * g, (i * 11 + x + 1) * g, (y + 1) * g)) for x in range(10) for y in range(16)]
         for i, (_, _, m) in enumerate(FLÜGEL): [b.paste(m(x, y), ((i * 18 + x) * g, (17 + y) * g, (i * 18 + x + 1) * g, (18 + y) * g)) for x in range(16) for y in range(18) if m(x, y)]
         b.save(sys.argv[1])
 

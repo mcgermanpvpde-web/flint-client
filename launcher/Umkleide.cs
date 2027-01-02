@@ -32,6 +32,29 @@ public partial class Hauptfenster
         if (!läuft) Bühne.Bewege(0);
     }
 
+    string FreiDatei => Path.Combine(data, "freigaben.txt");
+
+    /// <summary>Welche Umhänge das gewählte Konto freigeschaltet hat, nach der zuletzt geholten Liste</summary>
+    void LiesFrei()
+    {
+        HashSet<string> neu = []; try { neu = Stück.LiesFrei(File.ReadAllText(FreiDatei), core.Angemeldet()?.Id); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // noch nie geholt
+        if (neu.SetEquals(Stück.Frei)) return;
+        Stück.Frei = neu; LiesWahl(); if (PGarderobe.IsVisible) ZeigeRegale();
+    }
+
+    DateTime freiWann;
+
+    /// <summary>Holt die Liste vom Vermittler, höchstens alle zehn Minuten. Der Launcher fragt nicht nach einem bestimmten Konto, sondern sucht selbst darin.</summary>
+    async Task HoleFrei()
+    {
+        LiesFrei();
+        if (Core.Vermittler == "" || DateTime.Now - freiWann < TimeSpan.FromMinutes(10)) return;
+        freiWann = DateTime.Now;
+        if (await core.Freigaben() is not { } liste) return;
+        try { Core.Tausche(FreiDatei, System.Text.Encoding.UTF8.GetBytes(liste)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+        LiesFrei();
+    }
+
     RadioButton Teil(string gruppe, string name, ImageSource? bild, bool an, Action tun)
     {
         var b = new RadioButton { Style = (Style)Resources["Kleidung"], GroupName = gruppe, Content = name, Tag = bild, IsChecked = an };
@@ -57,7 +80,7 @@ public partial class Hauptfenster
             regal.Children.Clear(); regal.IsEnabled = teilen.An;
             foreach (var (id, name) in Teilen.Stufen) { var b = Wahl("wer" + art, name, teilen.Wer[art] == id, () => { teilen.Wer[art] = id; MerkeTeilen(); }); System.Windows.Automation.AutomationProperties.SetName(b, $"{art}: {name}"); regal.Children.Add(b); }
         }
-        NetzAn.IsChecked = teilen.An; ZeigeFreunde();
+        NetzAn.IsChecked = teilen.An; ZeigenAn.IsChecked = teilen.Zeigen; ZeigenAn.IsEnabled = teilen.An; ZeigeFreunde();
     }
 
     void ZeigeFreunde()
@@ -66,7 +89,7 @@ public partial class Hauptfenster
         foreach (var f in teilen.Freunde)
         {
             var b = new Button { Content = f + "  ×", ToolTip = f + " entfernen", Margin = new(0, 0, 6, 6) };
-            b.Click += (_, _) => { teilen.Freunde.Remove(f); MerkeTeilen(); ZeigeFreunde(); };
+            b.Click += (_, _) => { teilen.Freunde.Remove(f); teilen.Ids.Remove(f); MerkeTeilen(); ZeigeFreunde(); };
             Freunde.Children.Add(b);
         }
     }
@@ -80,13 +103,13 @@ public partial class Hauptfenster
         var name = FreundName.Text.Trim();
         if (name.Length is < 3 or > 16 || name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '_'))) { FreundMeldung.Text = Ü("Ein Minecraft-Name hat 3 bis 16 Buchstaben, Ziffern oder Unterstriche."); return; }
         if (!teilen.Freunde.Contains(name, StringComparer.OrdinalIgnoreCase)) teilen.Freunde.Add(name);
-        FreundName.Text = ""; MerkeTeilen(); ZeigeFreunde();
+        FreundName.Text = ""; MerkeTeilen(); ZeigeFreunde(); freundeWann = default; _ = PrüfeNamen();
     }
 
     void NetzGeklickt(object s, RoutedEventArgs e)
     {
         var an = NetzAn.IsChecked == true; if (an == teilen.An) return;
-        teilen.An = an; MerkeTeilen(); foreach (var r in WerRegale.Values) r.IsEnabled = an;
+        teilen.An = an; ZeigenAn.IsEnabled = an; MerkeTeilen(); foreach (var r in WerRegale.Values) r.IsEnabled = an;
         if (an && spiele > 0 && FreundMeldung.Text == "") FreundMeldung.Text = Ü("Gilt spätestens, wenn du Minecraft neu startest.");
     }
 
@@ -98,8 +121,13 @@ public partial class Hauptfenster
             regal.Children.Clear();
             void Nimm(string id) { wahl[art] = id; MerkeStück(art, id); Drehe(art is not ("haustier" or "kopf")); ZeigeKleider(); ZeigeOutfits(); }
             regal.Children.Add(Teil(art, art switch { "umhang" or "kopf" => Ü("Keiner"), "fluegel" => Ü("Keine"), _ => Ü("Keins") }, null, wahl[art] == "", () => Nimm("")));
-            foreach (var s in Stück.Alle.Where(s => s.Art == art).OrderByDescending(s => IstFavorit(art, s.Id))) regal.Children.Add(MitHerz(Teil(art, Ü(s.Name), Kachelbild(s), wahl[art] == s.Id, () => Nimm(s.Id)), art, s.Id));
+            foreach (var s in Stück.Alle.Where(s => s.Art == art && !s.Gesperrt).OrderByDescending(s => IstFavorit(art, s.Id))) regal.Children.Add(MitHerz(Teil(art, Ü(s.Name), Kachelbild(s), wahl[art] == s.Id, () => Nimm(s.Id)), art, s.Id));
             if (art == "umhang" && Eigenbild.Zeilen(data) is { } meiner) regal.Children.Add(Teil(art, Ü("Eigener"), Schneider.Bildchen(new() { Art = art, Zeilen = meiner }), wahl[art] == Eigenbild.Id, () => Nimm(Eigenbild.Id)));
+            foreach (var s in Stück.Alle.Where(s => s.Art == art && s.Gesperrt && Core.Vermittler != ""))
+            {
+                var b = Teil(art, Ü(s.Name), Kachelbild(s), false, () => { }); b.IsEnabled = false; b.Opacity = .45; ToolTipService.SetShowOnDisabled(b, true);
+                b.ToolTip = s.Id switch { "meister" => Ü("Gesperrt. Den bekommen Turniersieger auf germanpvp.de"), "legende" => Ü("Gesperrt. Den bekommen besonders treue Spieler"), _ => Ü("Gesperrt. Den trägt nur das Team von Flint") }; regal.Children.Add(b);
+            }
         }
         EigenWeg.Visibility = Eigenbild.Da(data) ? Visibility.Visible : Visibility.Collapsed; EigenWählen.Content = Eigenbild.Da(data) ? Ü("Eigenes Bild austauschen") : Ü("Eigenes Bild auswählen");
         if (Stück.Tiername(TierName.Text) != wahl["name"]) TierName.Text = wahl["name"];

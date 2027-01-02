@@ -11,6 +11,9 @@ public sealed class Teilen
     public Dictionary<string, string> Wer = Stück.Arten.ToDictionary(a => a, _ => "alle");
     public List<string> Freunde = [];
     public bool An = true;
+    /// <summary>Freunde online: Name -> Spieler-ID, und ob Freunde sehen dürfen, wo man spielt. Von allein ist das aus.</summary>
+    public Dictionary<string, string> Ids = new(StringComparer.OrdinalIgnoreCase);
+    public bool Zeigen;
 
     public static Teilen Lies(string data)
     {
@@ -21,13 +24,15 @@ public sealed class Teilen
                 if (z.Split('=', 2) is not [var k, var v]) continue;
                 else if (t.Wer.ContainsKey(k) && Stufen.Any(s => s.Id == v)) t.Wer[k] = v;
                 else if (k == "freunde") t.Freunde = [.. v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+                else if (k == "zeigen") t.Zeigen = v == "an";
+                else if (k == "freundeids") { foreach (var f in v.Split(',')) if (f.Split(':') is [var n, { Length: 32 } id] && id.All(char.IsAsciiHexDigitLower)) t.Ids[n] = id; }
                 else if (k == "netz") t.An = v != "aus";
         }
         catch (IOException) { } // noch nie etwas geändert
         return t;
     }
 
-    public void Merke(string data) => Zettel.Setze(Path.Combine(data, "teilen.txt"), new(Wer) { ["freunde"] = string.Join(',', Freunde), ["netz"] = An ? "an" : "aus" });
+    public void Merke(string data) => Zettel.Setze(Path.Combine(data, "teilen.txt"), new(Wer) { ["freunde"] = string.Join(',', Freunde), ["netz"] = An ? "an" : "aus", ["zeigen"] = Zeigen ? "an" : "aus", ["freundeids"] = string.Join(',', Ids.Where(i => Freunde.Contains(i.Key, StringComparer.OrdinalIgnoreCase)).Select(i => i.Key + ":" + i.Value)) });
 }
 
 public sealed partial class Core

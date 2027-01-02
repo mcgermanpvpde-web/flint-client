@@ -33,7 +33,7 @@ final class Modules {
     private static final int W = 87, A = 65, S = 83, D = 68, SPACE = 32;
 
     final List<Module> all = new ArrayList<>();
-    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes, kosmetik, points;
+    final Module zoom, bright, sprint, sneak, cross, rain, danger, death, watch, frametime, distance, fog, coords, emotes, kosmetik, points, ping;
     /** hudSize 0 = automatisch nach Fensterhöhe */
     int accent = 0, zoomKey = 67, watchKey = 74, emoteKey = 66, hudSize = 0;
     /** Fullbright: Helligkeit wie im Spiel gerechnet, dort ist 1 das Höchste. Lebenswarnung: ab so vielen Herzen */
@@ -43,7 +43,8 @@ final class Modules {
     final Bild bild;
     /** Wegpunkte: Taste für einen neuen, Lichtstrahl, so viele Tode bleiben (0 = keine), Nether und Oberwelt umrechnen, Tode auch auf Servern, Lobby und Spielwelten eines Servers trennen */
     private static final int POINT_KEY = 78; // N
-    int pointKey = POINT_KEY, pointDeaths = 3;
+    private static final int PING_KEY = 72; // H
+    int pingKey = PING_KEY, pointKey = POINT_KEY, pointDeaths = 3;
     boolean pointBeam = true, pointNether, pointServer = true, pointSplit = true;
     private final Overlay o;
     private final Game g;
@@ -114,6 +115,7 @@ final class Modules {
         emotes = mod(LAUF, "emotes", "Emotes", "Winken, tanzen, Salto: Taste drücken und im Rad auswählen", true, () -> o.emotes.available());
         bild = new Bild(this, g);
         points = mod(WELT, "points", "Wegpunkte", "Markiert Orte und deine letzten Tode in der Welt", true, () -> o.punkte.available());
+        ping = mod(SERVER, "ping", "Ping-Markierung", "Taste drücken, und Freunde sehen kurz, wohin du schaust", true, () -> o.punkte.available());
         sprinting = new Toggle(sprint, "sprint"); sneaking = new Toggle(sneak, "sneak");
         load();
     }
@@ -201,6 +203,7 @@ final class Modules {
         for (Module m : all) if (m.key == k && k > 0 && m.available.getAsBoolean()) { m.on = !m.on; changed = true; }
         if (changed) save();
         if (k == pointKey && k > 0 && points.on && points.available.getAsBoolean()) o.punkte.setze();
+        if (k == pingKey && k > 0 && ping.on && ping.available.getAsBoolean()) o.leute.ping();
         if (k != watchKey || !watch.on) return;
         long now = System.currentTimeMillis();
         if (watchStart > 0) { watchTime = now - watchStart; watchStart = 0; } // läuft -> Stopp
@@ -465,6 +468,7 @@ final class Modules {
             gamma = (int) clamp(p.getProperty("fullbrightGamma", "15"), 2, 15); hearts = (int) clamp(p.getProperty("dangerHearts", "3"), 1, 9);
             bild.load(p);
             pointKey = (int) clamp(p.getProperty("pointKey2", p.getProperty("pointKey", "0")), 0, 511); pointDeaths = (int) clamp(p.getProperty("pointDeaths", "3"), 0, 5); pointServer = !"false".equals(p.getProperty("pointServer")); pointSplit = !"false".equals(p.getProperty("pointSplit")); pointBeam = !"false".equals(p.getProperty("pointBeam")); pointNether = "true".equals(p.getProperty("pointNether"));
+            pingKey = (int) clamp(p.getProperty("pingKey", "0"), 0, 511);
             savedGamma = Double.parseDouble(p.getProperty("gamma", "NaN"));
             for (Module m : all) {
                 m.on = Boolean.parseBoolean(p.getProperty(m.id, "" + m.on));
@@ -475,6 +479,11 @@ final class Modules {
                 boolean frei = zoomKey != POINT_KEY && watchKey != POINT_KEY && emoteKey != POINT_KEY;
                 for (Module m : all) frei &= m.key != POINT_KEY;
                 if (frei) pointKey = POINT_KEY;
+            }
+            if (p.getProperty("pingKey") == null) { // neu in 2.5, belegt niemandem eine Taste weg
+                boolean frei = zoomKey != PING_KEY && watchKey != PING_KEY && emoteKey != PING_KEY && pointKey != PING_KEY;
+                for (Module m : all) frei &= m.key != PING_KEY;
+                if (frei) pingKey = PING_KEY;
             }
             for (Module m : all) {
                 String[] d = p.getProperty(m.id + ".dock", "").split(",");
@@ -491,7 +500,7 @@ final class Modules {
         Properties p = new Properties();
         p.setProperty("accent", "" + accent); p.setProperty("zoomKey", "" + zoomKey); p.setProperty("watchKey", "" + watchKey); p.setProperty("emoteKey", "" + emoteKey); p.setProperty("hudSize", "" + hudSize); p.setProperty("zoomFactor", "" + zoomFactor); p.setProperty("background", "" + background);
         p.setProperty("gamma", "" + savedGamma); p.setProperty("biome", "" + biome); p.setProperty("fullbrightGamma", "" + gamma); p.setProperty("dangerHearts", "" + hearts);
-        bild.save(p);
+        bild.save(p); p.setProperty("pingKey", "" + pingKey);
         p.setProperty("pointKey2", "" + pointKey); p.setProperty("pointServer", "" + pointServer); p.setProperty("pointSplit", "" + pointSplit); p.setProperty("pointDeaths", "" + pointDeaths); p.setProperty("pointBeam", "" + pointBeam); p.setProperty("pointNether", "" + pointNether);
         for (Module m : all) { p.setProperty(m.id, "" + m.on); p.setProperty(m.id + ".key", "" + m.key); p.setProperty(m.id + ".rgb", "" + m.rgb); p.setProperty(m.id + ".box", "" + m.box); if (m.hud()) { p.setProperty(m.id + ".x", "" + m.x); p.setProperty(m.id + ".y", "" + m.y); p.setProperty(m.id + ".size", "" + m.size); if (m.to != null) p.setProperty(m.id + ".dock", m.to.id + "," + m.ax + "," + m.bx + "," + m.ox + "," + m.ay + "," + m.by + "," + m.oy); } }
         try {

@@ -101,6 +101,9 @@ public partial class Hauptfenster
 
     void DiscordGewählt(object s, RoutedEventArgs e) { if (IsLoaded) Schreibe("discord.txt", DiscordSchalter.IsChecked == true ? "an" : "aus"); }
 
+    /// <summary>Beim Start steht dort vielleicht noch etwas vom letzten Mal.</summary>
+    void VergissServer(Profil p) { try { File.Delete(Path.Combine(core.InstanceDir(p.Id), "flint-server.txt")); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+
     /// <summary>Wo das Spiel gerade ist, das schreibt es selbst auf, siehe Leute.java</summary>
     string SpieltAuf(Profil p) { try { return File.ReadAllText(Path.Combine(core.InstanceDir(p.Id), "flint-server.txt")).Trim(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; } }
 }

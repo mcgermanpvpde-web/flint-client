@@ -78,7 +78,7 @@ static class Program
             return File.Exists(f) ? File.ReadAllBytes(f) is var b && vorher != null && b.AsSpan().SequenceEqual(vorher) ? "gleich" : "" + b.Length : "keine";
         }
         foreach (var (ist, soll) in new[] { (ServerNach(null), "57"), (ServerNach([1, 2, 3]), "gleich"), (ServerNach(null, true), "keine"), (ServerNach(null, aus: true), "keine") }) if (ist != soll) wrong.Add((ist, "Serverliste " + soll, false));
-        wrong.AddRange(Serverliste.Prüfe().Concat(Server.Prüfe()).Concat(Outfit.Prüfe()).Concat(Sprache.Prüfe()).Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
+        wrong.AddRange(Serverliste.Prüfe().Concat(Server.Prüfe()).Concat(Outfit.Prüfe()).Concat(Freund.Prüfe()).Concat(Sprache.Prüfe()).Concat(AbsturzProben.Prüfe()).Select(f => (f, "", false)));
         foreach (var (jahr, schnell, port, soll) in new[] { (2024, true, 0, " | --quickPlayMultiplayer 127.0.0.1"), (2024, true, 9, " | --quickPlayMultiplayer 127.0.0.1:9"), (2015, false, 0, "-Dflint.server=127.0.0.1 | --server 127.0.0.1 --port 25565"), (2021, false, 9, "-Dflint.server=127.0.0.1:9 -Dflint.beitreten=127.0.0.1:9 127.0.0.1 9 | "), (2012, false, 0, " | ") })
             if (Core.NachServer(("127.0.0.1", port), schnell, new("s", "S", v with { Date = new(jahr, 1, 1) }, Loader.Fabric, "", "stone")) is var n && $"{string.Join(' ', n.Java)} | {string.Join(' ', n.Spiel)}" is var ist && ist != soll) wrong.Add((ist, "Beitreten", false));
         wrong.AddRange(core.PrüfeUpdates(v).Concat(core.PrüfeSicherung(v)).Concat(Hauptfenster.PrüfeNeues()).Concat(core.PrüfeKonten()).Concat(Teilcode.Prüfe()).Concat(Discord.Prüfe()).Select(f => (f, "", false)));

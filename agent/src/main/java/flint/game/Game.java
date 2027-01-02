@@ -37,7 +37,7 @@ final class Game {
         "pressed|isDown|field_1653|field_908|field_74513_e,f_90817_",
         "getX|getX|method_23317||m_20185_,func_226277_ct_", "getY|getY|method_23318||m_20186_,func_226278_cu_", "getZ|getZ|method_23321||m_20189_,func_226281_cx_",
         "x||field_5987|field_3252|field_70165_t", "y||field_6010|field_3253|field_70163_u", "z||field_6035|field_3254|field_70161_v",
-        "yaw|yRot|field_6031|field_3258|field_70177_z,f_19857_", "pitch|xRot|field_5965|field_3193|field_70125_A,f_19858_",
+        "bodyYaw|yBodyRot|field_6283||field_70761_aq,f_20883_", "yaw|yRot|field_6031|field_3258|field_70177_z,f_19857_", "pitch|xRot|field_5965|field_3193|field_70125_A,f_19858_",
         "uuid|getUUID|method_5667|method_6099|func_110124_au,m_20148_,m_142081_",
         "playerInfo|getPlayerInfo|method_2871|method_9655|func_175102_a,m_104949_",
         "latency|getLatency|method_2959|method_9683|func_178853_c,m_105330_",

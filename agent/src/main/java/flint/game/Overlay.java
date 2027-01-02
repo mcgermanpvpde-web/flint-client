@@ -200,7 +200,7 @@ public final class Overlay implements Client {
 
     boolean scroll(double d) {
         if (menu.open) { menu.scroll(d); return true; }
-        if (emotes.open) return true;
+        if (emotes.open) { emotes.scroll(d); return true; }
         if (mods.zooming()) { mods.zoomWheel(d); return true; }
         return false;
     }
