@@ -527,7 +527,7 @@ final class Menu {
             else if (k == 256 && bind == 3) set.key = 0;
             else if (k == 256 && bind == 5) m.pointKey = 0;
             else if (k == 256 && bind == 6) m.pingKey = 0;
-            bind = 0;
+            bind = 0; dirty = true; return true;
         }
         else if (edit) return false;
         else if (page() != null && page().taste(k, ch)) { dirty = true; return true; }
